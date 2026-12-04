@@ -387,12 +387,13 @@ async function render(el, ui, route) {
     const stepsEl = live ? (steps.length ? h('div', { class: 'steps' }, stepChips(steps, agentName, m.status).map(t => h('span', null, t))) : null) : rec ? h('div', { class: 'rec', 'data-record': '' }, rec) : null;
     const waitEl = live && m.meta?.wait ? h('span', { class: 'wait', 'data-wait': JSON.stringify(m.meta.wait) }, waitLine(m.meta.wait)) : null;
     const note = m.meta?.planNote ? h('div', { class: 'rec', 'data-plan-note': '' }, m.meta.planNote) : null;   // one quiet line: no plan, answered directly
+    const notice = !live && m.meta?.notice ? h('div', { class: 'rec', 'data-model-notice': '' }, m.meta.notice) : null;   // one plain line: the door handed the ask to another model
     const body = text ? mdc(text) : live ? h('div', { class: 'waiting' }, h('span', { class: 'typing' }, h('span'), h('span'), h('span')), waitEl) : null;
     const tagText = footTag(m);
     const foot = tagText ? pill(tagText, tagText === 'Offline' ? 'wait' : 'stop') : null;
     const speak = !live && text && window.apdVoice?.speak ? btn('Read aloud', { kind: 'ghost sm', onClick: () => window.apdVoice.speak(text) }) : null;
     const rate = !live && m.status === 'done' && !m.meta?.posted ? answerRating(m) : null;   // a welcome note or a module's own line is not rated
-    return h('div', { class: 'msg it' + (wide ? ' wide' : '') + (hasTable(text) ? ' tbl' : ''), 'data-role': 'assistant', 'data-agent-id': m.agentId || '', 'data-status': m.status, dataset: { id: m.id } }, who, note, body, stepsEl, ...(m.cards || []).map(c => cardEl(c, m)), foot || speak || rate ? h('div', { class: 'foot' }, foot, h('span', { class: 'sub time', style: { fontSize: '11px' } }, fmt.time(m.at)), rate, speak) : null);
+    return h('div', { class: 'msg it' + (wide ? ' wide' : '') + (hasTable(text) ? ' tbl' : ''), 'data-role': 'assistant', 'data-agent-id': m.agentId || '', 'data-status': m.status, dataset: { id: m.id } }, who, note, body, notice, stepsEl, ...(m.cards || []).map(c => cardEl(c, m)), foot || speak || rate ? h('div', { class: 'foot' }, foot, h('span', { class: 'sub time', style: { fontSize: '11px' } }, fmt.time(m.at)), rate, speak) : null);
   }
 
   // ---------- cards
@@ -413,7 +414,7 @@ async function render(el, ui, route) {
     const t = await ui.ask(`A name for your ${role}`, { value: '' });
     const name = String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (!name) { repaintSoon(); return; }
-    try { const a = await api(`agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name } }); const i = ui.state.agents.findIndex(x => x.id === id); if (i >= 0 && a?.id) ui.state.agents[i] = a; toast(`Your ${role} is now called ${name}.`, 'ok'); paintRail(); paintHeader(); paintPanel(); }
+    try { const a = await api(`agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name } }); const i = ui.state.agents.findIndex(x => x.id === id); if (i >= 0 && a?.id) ui.state.agents[i] = a; toast(`Your ${role} is now called ${name}.`, 'ok'); paintRail(); paintHeader(); paintDrawer(); }
     catch (e) { toast(e.message, 'err'); }
     repaintSoon();
   }

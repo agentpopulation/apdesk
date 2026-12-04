@@ -104,7 +104,8 @@ test('local engine: a 16 GB PC with 1.5 GB free gets a model, with a note to clo
   assert.equal(p.recommended, 'granite-4.2-3b'); assert.equal(p.model.id, 'granite-4.2-3b'); assert.equal(p.ok, true); assert.equal(p.reason, null);
   assert.equal(p.freeNote, 'Close some programs before you use it: it needs about 3.2 GB and about 1.5 GB is free right now.');
   assert.equal(p.choices.length, PINS.models.list.length, 'every model in the pin list');
-  for (const c of p.choices) { assert.ok(c.sizeText && c.needsGb > 0); assert.equal(c.fits, true, c.id); }
+  const auto = new Set(PINS.models.list.filter(m => m.auto !== false).map(m => m.id));   // the Downloads-list files are larger and only on request
+  for (const c of p.choices) { assert.ok(c.sizeText && c.needsGb > 0); if (auto.has(c.id)) assert.equal(c.fits, true, c.id); }
   const roomy = await planner({ ramGb: 16, ramFreeGb: 12, gpu: null }).plan(); assert.equal(roomy.freeNote, null, 'no note when there is room now');
 });
 

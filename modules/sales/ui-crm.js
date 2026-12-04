@@ -1,5 +1,6 @@
 // The CRM tabs of the Sales page: Contacts, Companies, Deals. Owner-only data; nothing here sends anything.
-export const CRM_STYLE = `
+import { mountCompanies, COMPANIES_STYLE } from './ui-companies.js';
+export const CRM_STYLE = COMPANIES_STYLE + `
 .salesv .crm-pane{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 .salesv [hidden]{display:none!important}
 .salesv .crm-pane .s-list{flex:1;min-height:0;overflow:auto}
@@ -49,7 +50,7 @@ const base64 = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i 
 
 export function mountCrm(pane, ui) {
   const { h, btn, pill, fmt, api, toast } = ui;
-  const st = { tab: 'contacts', data: null, coFilter: 0, dealMode: 0, q: { contacts: '', companies: '' }, sort: { contacts: 'name', companies: 'name' }, focusDeal: null };
+  const st = { tab: 'contacts', data: null, dealMode: 0, q: { contacts: '', companies: '' }, sort: { contacts: 'name', companies: 'name' }, focusDeal: null };
   const isUrl = (s) => /^https?:\/\//i.test(s || '');
   const NC = 'not checked'; const NS = 'not set';
   const dim = (t) => h('span', { class: 'sub' }, t);
@@ -233,29 +234,9 @@ export function mountCrm(pane, ui) {
       } }] });
   }
 
-  // ---------------- Companies and customers
-  function paintCompanies() {
-    const all = st.data.companies; const base = st.coFilter ? all.filter(c => c.customer) : all;
-    const nOf = new Map(); for (const c of st.data.contacts) if (c.companyId) nOf.set(c.companyId, (nOf.get(c.companyId) || 0) + 1);
-    const q = st.q.companies.trim().toLowerCase();
-    let rows = !q ? base : base.filter(c => [c.name, c.host, c.city, c.phone].some(x => String(x || '').toLowerCase().includes(q)));
-    const key = st.sort.companies;
-    rows = [...rows].sort(key === 'added' ? newest : by(key === 'source' ? (c) => c.sources[0]?.from || '' : key === 'site' ? (c) => c.host : (c) => c[key] || ''));
-    const imports = st.data.imports || [];
-    pane.replaceChildren(...kids(
-      h('div', { class: 'row' }, h('h3', { style: { margin: 0 } }, 'Companies'), ui.seg(['All', `Customers (${all.filter(c => c.customer).length})`], st.coFilter, (o, i) => { st.coFilter = i; paint(); }), h('span', { class: 'grow' }),
-        btn('Import customers', { kind: 'ghost sm', title: 'A CSV or .xlsx file. You match the columns and see every row before anything is saved.', onClick: importDialog }),
-        imports.length ? btn(`Imports (${imports.length})`, { kind: 'ghost sm', onClick: importsDialog }) : null,
-        btn('Export CSV', { kind: 'ghost sm', onClick: () => exportCsv('companies') }), btn('Add company', { kind: 'sm', onClick: () => companyDialog() })),
-      all.length ? toolbar('companies', [['name', 'name'], ['site', 'site'], ['city', 'city'], ['added', 'newest first'], ['source', 'where it came from']], q ? `${rows.length} of ${base.length}` : plural(base.length, 'company', 'companies')) : null,
-      h('div', { class: 'card s-list', style: { padding: '4px 8px' } }, bigList({ rows, sortKey: key, onSort: (k) => { st.sort.companies = k; paint(); }, onRow: (c) => companyDialog(c),
-        empty: q ? `No company matches "${st.q.companies.trim()}".` : st.coFilter ? 'No customers yet. Mark a company as a customer, or import a CSV.' : 'No companies yet. Add one, import customers, or press Add to CRM on a lead.',
-        cols: [
-          { label: 'Name', sort: 'name', render: (c) => h('b', null, c.name) }, { label: 'Site', sort: 'site', render: (c) => c.site ? h('a', { href: /^https?:/i.test(c.site) ? c.site : 'https://' + c.host, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation() }, c.host) : val('', c, 'Site') },
-          { label: 'City', sort: 'city', render: (c) => c.city }, { label: 'Customer', render: (c) => c.customer ? pill('Customer', 'ok') : '' },
-          { label: 'Contacts', render: (c) => String(nOf.get(c.id) || 0) }, { label: 'From', sort: 'source', render: firstFrom },
-        ] }))));
-  }
+  // ---------------- Companies: board, table, this week and each company's page (ui-companies.js)
+  const companies = mountCompanies(ui, { st, load, repaint: () => paint(), companyDialog, contactDialog, importDialog, importsDialog, exportCsv });
+  function paintCompanies() { companies.paint(pane); }
   function companyDialog(c = null) {
     const [fn, n] = field('Name', c?.name); const [fs, s] = field('Site', c?.site, 'text', { placeholder: 'company.com' });
     const [fp, p] = field('Phone', c?.phone, 'tel'); const [fc, city] = field('City', c?.city);
@@ -338,7 +319,7 @@ export function mountCrm(pane, ui) {
             bar.set(r.done / total); line.textContent = `Saving ${r.done} of ${total} rows…`;
           }
         } catch (e) { for (const b of m.box.querySelectorAll('.row button')) b.disabled = false; out.replaceChildren(h('p', { class: 'sub', role: 'alert' }, `Stopped: ${ui.plainError(e)}. ${importId ? 'What was saved so far is one import: you can take it back under Imports.' : 'Nothing was saved.'}`)); await load().catch(() => {}); return false; }
-        st.coFilter = 1; await load();
+        if (st.co) Object.assign(st.co, { view: 1, openId: null, filters: { ...st.co.filters, kind: 'buyer' } }); await load();   // the imported customers, as a table
         setTimeout(() => ui.modal({ title: 'Import done', body: h('div', { class: 'stack' },
           h('p', null, `${picked.fileName}: ${sumUp.added} added, ${sumUp.merged} merged into records you had, ${sumUp.already} already there, ${sumUp.skipped.length} skipped.`),
           sumUp.skipped.length ? h('div', null, h('h6', null, 'Skipped'), sumUp.skipped.slice(0, 200).map(x => h('div', { class: 'sub' }, `Line ${x.line}: ${x.why}`))) : null,

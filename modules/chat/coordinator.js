@@ -8,6 +8,7 @@ import { FACT_TOOLS, PAGE_TOOLS, needsOutsideFacts, verifyTable, pagesFrom, drop
 import { PLAN_SYSTEM, parsePlan, readPlanText, supported, answeredParts, dropUnsupported, notAnsweredLine, writerBrief, pagesBlock, SMALL_WRITER_LINE, RESEARCH_TURN_MS, PAGES_PER_PART, NO_PLAN_LINE, NOTHING_FOUND_LINE } from './research.js';
 import { usableReply, checkFigures, figuresIn, placeLine, afterNo, noAsRule, dropAttachClaims, ownFigures, NO_USABLE, FIGURES_LINE, CUT_LINE } from './output-check.js';
 import { who as whoOf, workOf as roleWork, parts, displayLine, ROLES } from './ui-names.js';
+import { foldOld, FOLD_CHARS } from './fold.js';
 
 /** Which agent does the work a tool stands for. Module id -> agent id; overridable per tool or module in kv 'handoff'. */
 export const HANDOFF = { search: 'scout', research: 'scout', sales: 'closer', mail: 'closer', calendar: 'closer', social: 'closer', channels: 'closer', browser: 'operator', payments: 'operator', network: 'operator', files: 'coder', office: 'coder', code: 'coder', connect: 'coder' };
@@ -142,7 +143,7 @@ export function makeCoordinator(ctx, store, bus) {
     const st = ctx.settings;
     const tz = zoneOf(st); const cur = st.get('currency');
     const when = new Date().toLocaleString('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-    const lines = [names().self(speaker), `Now: ${when} (${tz}).${cur ? ` Currency: ${cur}.` : ''}`, placeLine({ country: st.get('country'), currency: cur, locale: st.get('locale') })].filter(Boolean);
+    const lines = [names().self(speaker), placeLine({ country: st.get('country'), currency: cur, locale: st.get('locale') })].filter(Boolean);
     if (st.get('ownerName')) lines.push(`The owner's name is ${st.get('ownerName')}.`);
     const company = String(st.get('companyName') || '').replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 120);
     if (company) lines.push(`The owner's business is called "${company}".`);
@@ -181,14 +182,16 @@ export function makeCoordinator(ctx, store, bus) {
       const skills = await ctx.modules.api('agents')?.skillsFor?.(speaker);
       if (Array.isArray(skills) && skills.length) lines.push('Skills switched on for you (follow a skill\'s steps only when the owner asks for that piece of work; a greeting, thanks or a remark about himself or his business is not such an ask):\n' + skills.map(s => `### ${s.title}\n${String(s.body || '').slice(0, 1500)}`).join('\n\n'));
     } catch (e) { ctx.log('skills failed', e.message); }
-    try {
-      const mem = await ctx.modules.api('memory')?.forPrompt?.(speaker, userText);
-      if (mem && typeof mem === 'string') lines.push(mem);
-    } catch (e) { ctx.log('memory failed', e.message); }
     if (jsonPath && tools.length) {
       lines.push('Tools you can use:\n' + tools.map(t => `- ${t.name}: ${t.description}${paramText(t.parameters)}`).join('\n'));
       lines.push('Reply with ONE JSON object and nothing else. To use a tool: {"tool": "<name>", "args": { ... }}. To answer the owner: {"answer": "<your reply in plain words; markdown allowed>"}. Use a tool only when it is needed; after a tool result, answer.');
     }
+    // what changes every turn comes last, so the unchanged start can be reused by a local model from one turn to the next
+    lines.push(`Now: ${when} (${tz}).${cur ? ` Currency: ${cur}.` : ''}`);
+    try {
+      const mem = await ctx.modules.api('memory')?.forPrompt?.(speaker, userText);
+      if (mem && typeof mem === 'string') lines.push(mem);
+    } catch (e) { ctx.log('memory failed', e.message); }
     return ctx.agents.systemPrompt(speaker, lines.join('\n'));
   }
 
@@ -367,6 +370,9 @@ export function makeCoordinator(ctx, store, bus) {
       const msgs = [{ role: 'system', content: sys }, ...hist.messages];
       if ((quiet || again || detached || resume) && !hist.restored && modelText && !(msgs.at(-1)?.role === 'user' && msgs.at(-1).content === modelText)) msgs.push({ role: 'user', content: modelText });
       if (!msgs.some(m => m.role === 'user')) msgs.push({ role: 'user', content: modelText || 'Hello' });
+      // what this turn's tools add after the owner's words: older results are shortened before a model call once it is long
+      const foldFrom = msgs.length; const foldChars = Math.max(8000, Number(ctx.kv.get('turnPromptChars', FOLD_CHARS)) || FOLD_CHARS);
+      const folded = (list) => foldOld(list, { keepLast: 2, limitChars: foldChars, from: foldFrom });
       let deliverHint = '';
       const toJson = async () => { jsonPath = true; msgs[0] = { role: 'system', content: (await systemFor(chat, speaker, userText, tools, true, held, member)) + deliverHint + (hist.shown.length ? `\nCards the desk itself showed the owner earlier in this chat: ${hist.shown.join('; ')}.` : '') + (hist.partial.length ? `\nEarlier in this chat ${hist.partial.join('; ')}. That work is done; do not repeat it unless asked.` : '') }; };
       // The deliverable comes first: if the ask names something only a tool can make, the turn is not done until that tool succeeded.
@@ -617,7 +623,7 @@ export function makeCoordinator(ctx, store, bus) {
           if (!jsonPath) {
             let r;
             try {
-              r = await callModel({ messages: msgs, tools: offer.length ? defsOf(offer) : undefined, purpose: 'chat', signal, onDelta: push });
+              r = await callModel({ messages: folded(msgs), tools: offer.length ? defsOf(offer) : undefined, purpose: 'chat', signal, onDelta: push });
             } catch (e) {
               if (signal.aborted || e.code === 'aborted' || e.code === 'halted' || !tools.length || !/tool|function/i.test(e.message)) throw e;
               reset(); await toJson(); continue;   // this model cannot call tools: same loop, JSON decisions
@@ -644,7 +650,7 @@ export function makeCoordinator(ctx, store, bus) {
               msgs.push({ role: 'tool', tool_call_id: tc.id, name: tc.name, content });   // every call, each with its own result
             }
           } else {
-            const r = await callModel({ messages: msgs, json: true, purpose: 'chat', signal });
+            const r = await callModel({ messages: folded(msgs), json: true, purpose: 'chat', signal });
             label = r.label; smallBy = !!r.small; attempts.push(...(r.attempts || []));
             let d = r.json && typeof r.json === 'object' && !Array.isArray(r.json) ? r.json : null;
             if (!d?.tool && !d?.answer && r.toolCalls?.length) d = { tool: r.toolCalls[0].name, args: r.toolCalls[0].args };   // some router models answer with a native call anyway
@@ -668,7 +674,7 @@ export function makeCoordinator(ctx, store, bus) {
       };
       /** One last plain answer with what the tools found (no tools offered). */
       const sumUp = async (why) => {
-        const r = await callModel({ messages: [...msgs, { role: 'user', content: why }], purpose: 'chat', signal, onDelta: jsonPath ? undefined : push, ...(jsonPath ? { json: true } : {}) });
+        const r = await callModel({ messages: folded([...msgs, { role: 'user', content: why }]), purpose: 'chat', signal, onDelta: jsonPath ? undefined : push, ...(jsonPath ? { json: true } : {}) });
         label = r.label; smallBy = !!r.small; attempts.push(...(r.attempts || [])); if (jsonPath) push(r.json?.answer || looseAnswer(r.text) || r.text);
       };
       /** Forced deliverable step: native with only the deliverable tools, then a JSON decision over a flat summary of what the tools found. */
@@ -682,7 +688,7 @@ export function makeCoordinator(ctx, store, bus) {
         const order = `You have gathered enough. Call ${want[0].name} now${deliver.kind === 'file' ? ' with the columns the owner asked for and one row per item, filled from the tool results above. Write "not checked" in any cell the results do not confirm' : ''}. Do not search again.`;
         if (!jsonPath) {
           try {
-            const r = await callModel({ messages: [...msgs, { role: 'user', content: order }], tools: defsOf(want), purpose: 'chat', signal });
+            const r = await callModel({ messages: folded([...msgs, { role: 'user', content: order }]), tools: defsOf(want), purpose: 'chat', signal });
             label = r.label; smallBy = !!r.small; attempts.push(...(r.attempts || []));
             const tc = (r.toolCalls || []).find(x => deliver.tools.includes(x.name));
             if (tc) { msgs.push({ role: 'user', content: order }); msgs.push(typeof ctx.model.toolMessage === 'function' ? ctx.model.toolMessage({ ...r, toolCalls: [tc] }) : { role: 'assistant', content: '', tool_calls: [{ id: tc.id, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args || {}) } }] }); msgs.push({ role: 'tool', tool_call_id: tc.id, name: tc.name, content: await runTool(tc.name, tc.args, { forced: true }) }); if (delivered()) return true; }
@@ -910,7 +916,7 @@ export function makeCoordinator(ctx, store, bus) {
       if (blocked && !unfinished) unfinished = cleanReply(text);
       const extraCards = (blocked && tools.length) || unusable ? [{ kind: 'actions', actions: [{ label: 'Try again', retry: true }] }] : [];
       const cur = store.message(reply.id);
-      save({ text: text.trim() || (steps.some(s => s.status === 'done') ? 'Done.' : 'The model gave an empty answer. Ask again, or pick another model for this agent.'), label, status: unusable ? 'error' : text.trim() || steps.some(s => s.status === 'done') ? 'done' : 'error', cards: [...cur.cards, ...extraCards], meta: { steps, flagged, calls: callIds, ...(unusable ? { unusable: true } : {}), ...(lastBy?.cutOff ? { cut: true } : {}), ...(planNote ? { planNote } : {}), models: attempts.slice(-8), ...(blocked ? { blocked } : {}), ...(unfinished ? { unfinished } : {}), ...(jobOf ? { jobOf } : {}), ...(research ? { research } : {}), ...(smallBy && (research || steps.some(st => FACT_TOOLS.test(st.tool))) ? { smallWriter: true } : {}), ...(searcher && label && searcher !== label ? { searcher } : {}) } });
+      save({ text: text.trim() || (steps.some(s => s.status === 'done') ? 'Done.' : 'The model gave an empty answer. Ask again, or pick another model for this agent.'), label, status: unusable ? 'error' : text.trim() || steps.some(s => s.status === 'done') ? 'done' : 'error', cards: [...cur.cards, ...extraCards], meta: { steps, flagged, calls: callIds, ...(unusable ? { unusable: true } : {}), ...(lastBy?.cutOff ? { cut: true } : {}), ...(planNote ? { planNote } : {}), ...(lastBy?.notice ? { notice: plain(lastBy.notice) } : {}), models: attempts.slice(-8), ...(blocked ? { blocked } : {}), ...(unfinished ? { unfinished } : {}), ...(jobOf ? { jobOf } : {}), ...(research ? { research } : {}), ...(smallBy && (research || steps.some(st => FACT_TOOLS.test(st.tool))) ? { smallWriter: true } : {}), ...(searcher && label && searcher !== label ? { searcher } : {}) } });
     } catch (e) {
       if (e.code === 'already_done' && !signal.aborted) {
         // one line written by code: what is done, when, and where the result is; the owner may still run it again
@@ -932,7 +938,7 @@ export function makeCoordinator(ctx, store, bus) {
       const stopped = signal.aborted || e.code === 'aborted' || e.code === 'halted' || e.name === 'AbortError';
       const noLocal = !stopped && ctx.settings.get('online') === false && ['offline', 'no_provider', 'all_failed'].includes(e.code);
       const said = cleanReply(text);
-      const why = e.code === 'timeout' || e.code === 'markup' ? plain(e.message) : ctx.plainFailure(e).line;   // the desk's own time-out and markup lines stand; anything else is one plain line
+      const why = e.code === 'timeout' || e.code === 'markup' || e.why === 'too_long' ? plain(e.message) : ctx.plainFailure(e).line;   // the desk's own time-out and markup lines, and the door's too-much-text line, stand; anything else is one plain line
       if (!stopped) ctx.log('turn failed', e?.message || e);
       const retryCard = !stopped && !noLocal && !quiet && !inJob && !note ? [{ kind: 'actions', actions: [{ label: 'Try again', retry: true }] }] : [];   // re-runs the ask with its attachments
       save({ cards: [...(store.message(reply.id)?.cards || []), ...retryCard], text: stopped ? (said ? said + '\n\nStopped.' : 'Stopped.') : noLocal ? 'The desk is offline and no local model is running. Start Ollama, or switch Online on.' : (said ? said + '\n\n' : '') + why, label: noLocal ? null : label || expected, status: stopped ? 'stopped' : 'error', meta: { steps, flagged, calls: callIds, expectedLabel: !label, ...(stopped ? {} : { unfinished: noLocal ? 'The desk is offline and no local model is running.' : why }), ...(jobOf ? { jobOf } : {}), ...(noLocal ? { offline: true } : {}), models: [...attempts, ...(e.attempts || [])].slice(-8) } });

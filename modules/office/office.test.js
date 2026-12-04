@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { asCell, normalizeTable, slug, blocksOf } from './make.js';
+import { asCell, normalizeTable, slug, blocksOf, fileNameOf } from './make.js';
 import { testDesk } from '../../test/helpers/desk.js';
 const ExcelJS = createRequire(import.meta.url)('exceljs');
 
@@ -45,5 +45,26 @@ test('a tool call ignores any folder it is given: tables go to tables, documents
     assert.equal((await t.core.modules.api('office').makeDoc({ title: 'Note', markdown: 'x', format: 'md', dir: 'reports/week' })).path, 'reports/week/note.md');
     const tools = [...t.core.modules.tools.values()];
     assert.match(tools.find(x => x.name === 'table_file').description, /Not for the owner's customer records: contacts, companies and deals live in the desk's own CRM/);
+  } finally { await t.close(); }
+});
+
+test('makeDoc fileName: kept as written, cleaned of characters no file name may hold, never out of its folder', async () => {
+  assert.equal(fileNameOf('NDA-Acme-Tools-DRAFT'), 'NDA-Acme-Tools-DRAFT');
+  assert.equal(fileNameOf('a/b\\c:d*e?f"g<h>i|j\u0001k', 'docx'), 'abcdefghijk');
+  assert.equal(fileNameOf('../../etc/passwd'), 'etcpasswd');
+  assert.equal(fileNameOf('..'), '');
+  assert.equal(fileNameOf('CON'), '_CON'); assert.equal(fileNameOf('com1.txt'), '_com1.txt');
+  assert.equal(fileNameOf('Report.docx', 'docx'), 'Report');
+  const t = await testDesk({ modules: ['files', 'office'] });
+  try {
+    const office = t.core.modules.api('office');
+    assert.equal((await office.makeDoc({ title: 'x', fileName: 'NDA-Acme-Tools-DRAFT', markdown: '# x', dir: 'deals/Acme-Tools' })).path, 'deals/Acme-Tools/NDA-Acme-Tools-DRAFT.docx');
+    for (const fileName of ['../../../escape', '/etc/escape', 'C:\\Windows\\escape', '..', 'CON', '.hidden']) {
+      const r = await office.makeDoc({ title: 'Safe', fileName, markdown: '# x', format: 'md', dir: 'deals/D' });
+      assert.match(r.path, /^deals\/D\/[^/\\]+\.md$/, fileName);
+      assert.ok(!r.name.startsWith('.') && !/^con\.md$/i.test(r.name), r.name);
+    }
+    const fs = await import('node:fs');
+    assert.ok(!fs.existsSync(path.join(t.dataDir, 'escape.md')) && !fs.existsSync(path.join(t.dataDir, 'workspace', 'escape.md')));
   } finally { await t.close(); }
 });

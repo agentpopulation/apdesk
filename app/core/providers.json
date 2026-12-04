@@ -1,5 +1,5 @@
 {
- "note": "Keyed providers the model door knows. OpenAI-compatible unless api says otherwise. Prices are USD per million tokens, rough, for the spend estimate only; in and out both 0 means the provider lists the model as free. tier: paid means every call is billed; free-signup means the same key may be on a free tier or billed, so the door records the cost as not known unless the owner marks the key or the provider says it is free tier. A model not on the price list counts against the spend limit at the highest price here.",
+ "note": "Keyed providers the model door knows. OpenAI-compatible unless api says otherwise. Prices are USD per million tokens, rough, for the spend estimate only; in and out both 0 means the provider lists the model as free. tier: paid means every call is billed; free-signup means the same key may be on a free tier or billed, so the door records the cost as not known unless the owner marks the key or the provider says it is free tier. A model not on the price list counts against the spend limit at the highest price here. visionModels: a pattern of model ids that can read pictures; a provider without it is never sent a picture. appOnlyModels: ids the maker allows only inside its own app; the desk never lists or calls them. modelsUrl: where the model list is read when it is not baseUrl/models.",
  "providers": {
   "openai": {
    "name": "OpenAI",
@@ -9,7 +9,8 @@
    "defaultModel": "gpt-4.1-mini",
    "signup": "https://platform.openai.com/api-keys",
    "tier": "paid",
-   "streamUsage": true
+   "streamUsage": true,
+   "visionModels": "gpt-4\\.1|gpt-4o|gpt-5|^o[34]"
   },
   "anthropic": {
    "name": "Anthropic",
@@ -18,7 +19,8 @@
    "env": "ANTHROPIC_API_KEY",
    "defaultModel": "claude-sonnet-5-5",
    "signup": "https://console.anthropic.com/",
-   "tier": "paid"
+   "tier": "paid",
+   "visionModels": "^claude-"
   },
   "openrouter": {
    "name": "OpenRouter",
@@ -32,8 +34,9 @@
     "google/gemma-4-26b-a4b-it:free"
    ],
    "tier": "free-signup",
-   "freeNote": "Free models only (ids ending in :free). About 50 requests a day on a new account.",
-   "listsWithoutKey": true
+   "freeNote": "Free models only (ids ending in :free). Read 4 Dec 2026: 20 requests a minute; 50 a day until 10 credits have been bought on the account, then 1,000 a day. Some free models may keep what you send to train on it.",
+   "listsWithoutKey": true,
+   "visionModels": "nemotron-3\\.5-super-vl|gemma-4|particle-1"
   },
   "groq": {
    "name": "Groq",
@@ -44,7 +47,7 @@
    "signup": "https://console.groq.com/keys",
    "tier": "free-signup",
    "streamUsage": true,
-   "freeNote": "Free tier: about 30 requests a minute per model."
+   "freeNote": "Read 4 Dec 2026: the free plan covers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b at about 30 requests a minute and 1,000 a day each. Groq says it keeps nothing by default, but may keep logs for up to 30 days to look into errors or abuse."
   },
   "gemini": {
    "name": "Google Gemini",
@@ -61,7 +64,8 @@
    ],
    "tier": "free-signup",
    "streamUsage": true,
-   "freeNote": "Free tier from Google AI Studio. Google may use free-tier prompts to improve its models."
+   "freeNote": "Free tier from Google AI Studio. Read 4 Dec 2026: Google says content sent on the free tier is used to improve its products, so do not send private or customer data on a free key.",
+   "visionModels": "^gemini-"
   },
   "mistral": {
    "name": "Mistral",
@@ -71,7 +75,7 @@
    "defaultModel": "mistral-small-latest",
    "signup": "https://console.mistral.ai/api-keys",
    "tier": "free-signup",
-   "freeNote": "Free experiment tier with low limits."
+   "freeNote": "Read 4 Dec 2026: no free API use. On the free plan, calls fail until pay-as-you-go credit or a paid plan is added."
   },
   "deepseek": {
    "name": "DeepSeek",
@@ -112,7 +116,7 @@
    "signup": "https://cloud.cerebras.ai/",
    "tier": "free-signup",
    "streamUsage": true,
-   "freeNote": "Free tier with daily token limits."
+   "freeNote": "Read 4 Dec 2026: no lasting free tier. A trial gives a small credit that ends after 30 days; after that every call is paid."
   },
   "xai": {
    "name": "xAI",
@@ -132,7 +136,8 @@
    "defaultModel": "nvidia/nemotron-3.5-lightning-30b-a3b",
    "signup": "https://build.nvidia.com/settings/api-keys",
    "tier": "free-signup",
-   "freeNote": "Free credits on sign-up. Limits vary by model."
+   "freeNote": "Free credits on sign-up. Limits vary by model.",
+   "visionModels": "-vl\\b|-vl-"
   },
   "zai": {
    "name": "Z.ai GLM",
@@ -163,6 +168,19 @@
    "signup": "https://dash.cloudflare.com/profile/api-tokens",
    "tier": "free-signup",
    "freeNote": "Daily free allowance. Needs your account id in the base URL: https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1"
+  },
+  "opencode": {
+   "name": "OpenCode",
+   "baseUrl": "https://opencode.ai/inference/openai/v1",
+   "modelsUrl": "https://opencode.ai/inference/v1/models",
+   "api": "openai",
+   "env": "OPENCODE_API_KEY",
+   "defaultModel": "glm-5.3-flash",
+   "signup": "https://opencode.ai/console",
+   "tier": "paid",
+   "listsWithoutKey": true,
+   "appOnlyModels": "-free$|^big-pickle$",
+   "freeNote": "Paid only: a key and credit bought from OpenCode. Read 4 Dec 2026: its free models, Seaglass Alpha among them, work only inside the OpenCode app by its maker's rule, so the desk lists and calls only its paid models."
   },
   "custom": {
    "name": "Custom (OpenAI-compatible)",
@@ -249,6 +267,16 @@
    "match": "grok",
    "in": 0.3,
    "out": 0.5
+  },
+  {
+   "match": "glm-5.3-flash",
+   "in": 0.15,
+   "out": 0.5
+  },
+  {
+   "match": "qwen3.8-flash",
+   "in": 0.15,
+   "out": 0.47
   },
   {
    "match": ":free",

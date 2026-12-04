@@ -69,7 +69,7 @@ function pickerSelect(ui, groups, current, { noneLabel, apd }) {
     sel.append(og);
   }
   sel.missing = !found;
-  const tip = () => { const o = sel.selectedOptions[0]; sel.title = o ? (o.title || o.textContent) : ''; };   // the whole choice, for when the box cuts it
+  const tip = () => { const o = sel.selectedOptions?.[0]; sel.title = o ? (o.title || o.textContent) : ''; };   // the whole choice, for when the box cuts it
   sel.addEventListener('change', tip); tip();
   return sel;
 }
@@ -242,8 +242,8 @@ export const pages = {
       const act = ui.h('div', { class: 'mdl-cards', 'data-apd': 'active-cards' });
       const body = ui.h('div', { class: 'mdl-tabbody' });
       body.addEventListener('focusout', () => setTimeout(() => { if (st.dirty && st.tab === 0 && !body.contains(document.activeElement)) { st.dirty = false; drawProviders(); } }, 0));
-      const TAB_HELP = { Router: 'The free models the desk uses when you have no key of your own', LoRAs: 'Small add-on files that change how a local model answers', Nodes: 'Other PCs on your network that run models' };
-      const TABS = ['Providers and keys', 'Per agent', 'Router', 'Local models', 'LoRAs', 'Nodes', 'Usage'];
+      const TAB_HELP = { Downloads: 'Models listed by what they are for, with what fits this PC', Router: 'The free models the desk uses when you have no key of your own', LoRAs: 'Small add-on files that change how a local model answers', Nodes: 'Other PCs on your network that run models' };
+      const TABS = ['Providers and keys', 'Per agent', 'Router', 'Local models', 'Downloads', 'LoRAs', 'Nodes', 'Usage'];
       const tabs = ui.h('div', { class: 'tabbar', role: 'tablist' }, TABS.map((t, i) => ui.h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === 0), onclick: () => goTab(i), title: TAB_HELP[t] || null }, t)));
       const goTab = (i) => { st.tab = i; [...tabs.children].forEach((b, k) => b.setAttribute('aria-selected', String(k === i))); drawTab(); };
       el.replaceChildren(head, ui.h('div', { class: 'lbl' }, 'Active now'), act, ui.card({ class: 'mdl-area' }, tabs, body));
@@ -376,9 +376,10 @@ export const pages = {
         try { await testing(`Testing the ${name} key…`, test); } catch (e) { ui.toast(e.message, 'err'); }
         finally { if (k) delete st.testing[k]; await load(); }
       }
-      function workPanel(id, name, sub, chip, boxes) {
+      function workPanel(id, name, sub, chip, boxes, note = null) {
         return ui.h('div', { class: 'work mdl-work', 'data-apd': 'work-panel' },
-          ui.h('div', { class: 'work-head' }, mono(ui, id, name), ui.h('div', { class: 'grow' }, ui.h('h3', null, name), ui.h('div', { class: 'sub' }, sub)), chip),
+          ui.h('div', { class: 'work-head' }, mono(ui, id, name), ui.h('div', { class: 'grow' }, ui.h('h3', null, name), ui.h('div', { class: 'sub' }, sub),
+            note ? ui.h('p', { class: 'mdl-note', 'data-apd': 'provider-note' }, note) : null), chip),
           ui.h('div', { class: 'work-body' }, ui.h('div', { class: 'mdl-wb' }, ...boxes)));
       }
       // the head says whether the provider answers: any key that works says yes; else the newest result
@@ -416,7 +417,7 @@ export const pages = {
             ui.h('div', { class: 'mdl-fields' + (base ? ' wide' : '') }, field(ui, 'Label', label), field(ui, 'Key', value), base ? field(ui, 'Base URL', base) : null, cmodel ? field(ui, 'Model', cmodel) : null, base ? null : add),
             ui.h('div', { class: 'mdl-save' }, base ? add : null, mark),
             ui.h('p', { class: 'mdl-note' }, 'Your data: ', p.terms, p.signup ? [' ', ui.h('a', { href: p.signup, target: '_blank', rel: 'noopener noreferrer' }, 'Get a key')] : null)),
-          ui.h('div', { class: 'box' }, ui.h('h5', null, 'Models'), paid, modelBox(p))]);
+          ui.h('div', { class: 'box' }, ui.h('h5', null, 'Models'), paid, modelBox(p))], p.freeNote);
       }
       function serviceWork(v) {
         if (!v) return null;
@@ -492,8 +493,8 @@ export const pages = {
         if (i === 0) { if (st.data) drawProviders(); return; }
         body.replaceChildren(ui.spinner());
         try {
-          const el2 = await [null, tabAgents, tabRouter, tabLocal, tabLoras, tabNodes, tabUsage][i]();
-          if (st.tab === i) body.replaceChildren(...[].concat(el2));
+          const el2 = await [null, tabAgents, tabRouter, tabLocal, tabDownloads, tabLoras, tabNodes, tabUsage][i]();
+          if (st.tab === i) body.replaceChildren(...[].concat(el2).filter(x => x != null));   // a skipped part is left out, never shown as "null"
         } catch (e) { body.replaceChildren(ui.empty(ui.plainError(e))); }
       }
       let wasNarrow = window.matchMedia('(max-width:820px)').matches;
@@ -505,7 +506,23 @@ export const pages = {
         const rows = agents.map(a => { const r = agentModelRow(ui, a, st.groups); return ui.h('tr', null, ui.h('td', null, ui.h("b", null, ui.agentLine(a)), r.note.textContent ? ui.h('div', null, r.note) : null), ui.h('td', null, r.main), ui.h('td', null, r.fb), ui.h('td', { class: 'mk' }, r.mark)); });
         return [...groupNotes(ui, st.groups), ui.h('div', { class: 'scroll' }, ui.h('table', { class: 'mdl-agents' }, ui.h('thead', null, ui.h('tr', null, ui.h('th', null, 'Agent'), ui.h('th', null, 'Main model'), ui.h('th', null, 'Fallback'), ui.h('th', null, ''))), ui.h('tbody', null, rows))),
           ui.h('p', { class: 'mdl-note', 'data-apd': 'saved-as-made', style: { marginTop: '8px' } }, 'Each choice is saved as you make it.'),
-          ui.h('p', { class: 'sub', style: { marginTop: '4px' } }, `Main model, then fallback, then the ${(st.groups.defaultLabel || 'desk default').replace(/^Desk default/, 'desk default')}. Only models that answer or are installed now are offered.`)];
+          ui.h('p', { class: 'sub', style: { marginTop: '4px' } }, `Main model, then fallback, then the ${(st.groups.defaultLabel || 'desk default').replace(/^Desk default/, 'desk default')}. Only models that answer or are installed now are offered.`),
+          smallChoice(st.groups)];
+      }
+      /** The small helper model: quick side jobs (search words, short checks) go to it first. Saved as the setting model.small. */
+      function smallChoice(groups) {
+        const cur = ui.state.settings?.['model.small'] || null;
+        const sel = pickerSelect(ui, groups, cur && cur.provider ? cur : null, { noneLabel: 'None: each agent\'s own model does it', apd: 'model-small' });
+        sel.setAttribute('aria-label', 'Small helper model');
+        let old = sel.value;
+        sel.addEventListener('change', async () => {
+          const v = decode(sel.value) || '';
+          try { await ui.api('settings', { body: { 'model.small': v } }); ui.state.settings['model.small'] = v; old = sel.value; ui.toast(v ? `Saved. Quick side jobs go to ${v.model || 'auto'} first.` : 'Saved. Quick side jobs use each agent\'s own model.', 'ok'); }
+          catch (e) { sel.value = old; ui.toast(`Not saved: ${e.message}`, 'err'); }
+        });
+        return ui.h('div', { class: 'well mdl-small', 'data-apd': 'small-choice', style: { marginTop: '12px' } },
+          ui.h('b', null, 'Small helper model'), sel,
+          ui.h('span', { class: 'sub' }, sel.missing ? `The saved choice ${savedName(ui, groups, cur)} is not reachable now.` : 'Quick side jobs, such as search words and short checks, go to this model first. A small model on this PC keeps them fast and free.'));
       }
       const coolWords = (c) => c.why === 'not_online' ? 'not reached: this PC is not online' : c.why === 'unavailable' ? 'Unavailable at the host' : c.why === 'busy' ? `busy, tried again after ${ui.fmt.time(c.until)}` : c.why === 'timeout' ? `slow, tried again after ${ui.fmt.time(c.until)}` : c.why === 'no_credit' ? `out of credit, tried again after ${ui.fmt.time(c.until)}` : `skipped until ${ui.fmt.time(c.until)}`;
       async function tabRouter() {
@@ -550,6 +567,91 @@ export const pages = {
           ui.h('div', { class: 'row', style: { marginTop: '8px' } }, other, ui.btn('Download', { kind: 'ghost sm', disabled: !o.ok, onClick: () => other.value.trim() && pull(other.value.trim()) })),
           ui.h('p', { class: 'sub', style: { marginTop: '6px' } }, 'Every download asks you first and can be stopped with Panic. Sizes are about, from the Ollama library.'),
         ];
+      }
+      // ----- Downloads by category: what each kind of model is for, on this PC and online. Nothing here was tried on this desk.
+      async function tabDownloads() { [st.dl, st.eng] = await Promise.all([ui.api(API + 'categories'), ui.api('local-engine').catch(() => null)]); return drawDownloads(st.dl); }
+      function drawDownloads(d) {
+        const cat = d.categories.find(c => c.id === st.cat) || d.categories[0];
+        if (!cat) return [ui.empty('No categories to show.')];
+        st.cat = cat.id;
+        const redraw = () => body.replaceChildren(...drawDownloads(st.dl));
+        const chips = ui.h('div', { class: 'chips mdl-dlchips', role: 'group', 'aria-label': 'Kinds of model' }, d.categories.map(c =>
+          ui.h('button', { type: 'button', class: 'chip', 'data-apd': 'dl-chip', 'aria-pressed': String(c.id === cat.id), title: c.say, onclick: () => { st.cat = c.id; redraw(); } }, c.name)));
+        const local = ui.h('div', { class: 'mdl-dlcol', 'data-apd': 'dl-local' }, ui.h('h4', null, 'On this PC'),
+          ...(cat.local.length ? cat.local.map(p => dlRow(p, d)) : [ui.h('p', { class: 'sub' }, cat.noneLocal || 'Nothing listed for this PC.')]));
+        const online = ui.h('div', { class: 'mdl-dlcol', 'data-apd': 'dl-online' }, ui.h('h4', null, 'Online'),
+          d.online ? ui.h('p', { class: 'sub' }, 'Each needs that service\'s key, added under Providers and keys. Paid ones cost money per use and stay inside your spend limits.') : ui.h('p', { class: 'mdl-warn' }, 'The desk is offline, so online models are not used now.'),
+          ...(cat.online.length ? cat.online.map(p => dlRow(p, d)) : [ui.h('p', { class: 'sub' }, cat.noneOnline || 'Nothing listed online.')]));
+        return [
+          ui.h('p', { class: 'sub', 'data-apd': 'dl-what' }, `Models listed by what they are for. Each one is described in its maker's or a public list's own words, read on ${day(d.checked)}. None has been tried on this desk yet. Every download asks you first and stops with Panic.`),
+          d.hardware?.line ? ui.h('p', { class: 'sub', 'data-apd': 'dl-hw' }, d.hardware.line) : null,
+          ui.h('p', { class: 'sub', 'data-apd': 'dl-no-ollama' }, 'Ollama is not needed: a pick with "Download for the built-in engine" runs in the desk\'s own engine (llama.cpp). Ollama is a free extra program for the other picks.'),
+          chips,
+          ui.h('p', { class: 'mdl-note', style: { margin: '10px 0 4px' } }, cat.say + (cat.note ? ' ' + cat.note : '')),
+          cat.id === 'ocr' ? ocrChoice(d) : null,
+          ui.h('div', { class: 'mdl-dlcols' }, local, online),
+        ].filter(Boolean);
+      }
+      const day = (s) => { const [y, m, dd] = String(s || '').split('-').map(Number); if (!y) return 'a date not given'; try { return new Date(Date.UTC(y, m - 1, dd, 12)).toLocaleDateString(ui.state.settings?.locale || undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch { return s; } };
+      const sizeText = (gb) => gb == null ? 'size not listed' : gb < 1 ? `about ${Math.round(gb * 1000)} MB` : `about ${gb} GB`;
+      const USE_WORDS = { works: ['Works with the desk', 'ok'], 'after-build': ['Works after a desk update', 'wait'], 'download-only': ['Can be downloaded; nothing on the desk uses it yet', ''], 'link-only': ['Not run by the desk; see its page', ''] };
+      function priceText(p, currency) {
+        const m = (v) => ui.fmt.money(v, currency); const pr = p.price;
+        const paid = !pr ? null : pr.eachMinor != null ? `${m(pr.eachMinor)} per ${pr.per}` : pr.outMinor != null ? `${m(pr.inMinor)} in, ${m(pr.outMinor)} out per million tokens` : pr.inMinor != null ? `${m(pr.inMinor)} per million tokens` : null;
+        if (p.free) return paid ? `Free plan; after that about ${paid} (list price)` : 'Free';
+        return paid ? `About ${paid} (list price)` : 'Price not listed';
+      }
+      function dlRow(p, d) {
+        const local = !p.provider;
+        const name = local ? (p.tag || p.file || p.repo) : p.model;
+        const [useWord, useKind] = USE_WORDS[p.use] || [p.use, ''];
+        const facts = local
+          ? [sizeText(p.gb), p.fits === true ? 'fits this PC' : p.fits === false ? 'Too large for this PC' : 'fit not known', p.kind === 'ollama' ? 'from Ollama' : p.file ? `file from ${p.repo}` : 'from Hugging Face', p.released ? 'released ' + day(p.released) : null]
+          : [p.providerName || p.provider, priceText(p, d.currency)];
+        const inEngine = !!(p.engineId && st.eng?.model?.here && st.eng.model.id === p.engineId);
+        const job = local && Object.values(st.jobs).find(x => x.input?.model === p.tag && ['running', 'waiting'].includes(x.status));
+        const right = !local ? null
+          : p.installed ? ui.pill('On this PC', 'ok')
+          : job ? ui.h('span', { class: 'row', style: { minWidth: '140px' } }, ui.meter(job.progress || 0, { live: true }), ui.h('span', { class: 'sub' }, job.status === 'waiting' ? 'Waiting for you' : ui.fmt.pct(job.progress)))
+          : p.canDownload || p.canEngine || inEngine ? ui.h('span', { class: 'mdl-dlbtns' },
+            p.canDownload ? ui.btn('Download with Ollama', { kind: 'ghost sm', 'data-apd': 'dl-get', disabled: !d.ollama?.ok || !d.online, title: !d.online ? 'The desk is offline' : d.ollama?.ok ? null : 'Start Ollama first', onClick: () => getModel(p.tag) }) : null,
+            inEngine ? ui.pill('In the built-in engine', 'ok') : p.canEngine ? ui.btn('Download for the built-in engine', { kind: 'ghost sm', 'data-apd': 'dl-engine', disabled: !d.online, title: d.online ? null : 'The desk is offline', onClick: () => getForEngine(p) }) : null)
+          : (p.kind === 'ollama' || p.engineId) && p.fits === false ? ui.h('span', { class: 'val' }, 'Not for this PC') : null;
+        // one plain line: the licence informs, the owner decides; it never hides a pick or its button
+        const lic = `Licence: ${p.licence || 'not checked'}${p.commercial === false ? ' · personal use only, per its maker' : ''}`;
+        return ui.h('div', { class: 'line mdl-dlrow', 'data-apd': 'dl-row' },
+          ui.h('div', null, ui.h('b', null, name), ui.h('span', { class: 'd' }, facts.filter(Boolean).join(' · ')),
+            ui.h('span', { class: 'd' }, ui.h('span', { class: 'mdl-use ' + useKind }, useWord), p.note ? ' · ' + p.note : ''),
+            ui.h('span', { class: 'd' }, `${p.maker ? p.maker + ': ' : ''}${p.said}`),
+            local || p.licence ? ui.h('span', { class: 'd', 'data-apd': 'dl-licence' }, lic) : null,
+            ui.h('span', { class: 'd mdl-src' }, `As listed by its maker on ${day(p.checked)}; not yet tried on this desk. ${p.use === 'link-only' ? 'Where to get it' : 'Source'}: ${p.source}`)),
+          right);
+      }
+      async function getModel(tag) {
+        try { const j = await ui.api(API + 'ollama/pull', { body: { model: tag } }); st.jobs[j.id] = j; ui.toast(`Download of ${tag} is waiting for your approval.`); drawTab(); }
+        catch (e) { ui.toast(e.message, 'err'); }
+      }
+      /** The desk's own engine keeps one model: the one it has now is replaced once the new one is checked. Each download asks first. */
+      async function getForEngine(p) {
+        const had = st.eng?.model?.here && st.eng.model.id !== p.engineId ? st.eng.model.name : null;
+        if (had && !await ui.confirm(`The built-in engine keeps one model. When this one is downloaded and checked, ${had} is removed to free its space.`, { title: 'Download for the built-in engine?', ok: 'Download' })) return;
+        try { st.eng = await ui.api('local-engine/get', { body: { model: p.engineId } }); ui.toast(`Download of ${p.file || p.tag} for the built-in engine is waiting for your approval. You can keep working meanwhile.`, 'ok'); st.plan = null; }
+        catch (e) { ui.toast(`Not started: ${e.message}`, 'err'); }
+      }
+      function ocrChoice(d) {
+        const models = d.ollama?.models || [];
+        const sel = ui.h('select', { 'aria-label': 'Model on this PC that reads scans', 'data-apd': 'ocr-model', disabled: !d.ollama?.ok },
+          ui.h('option', { value: '', selected: !d.ocr?.model }, 'Let the desk choose (the first installed model that can read pictures)'),
+          ...models.map(m => ui.h('option', { value: m, selected: m === d.ocr?.model }, m)));
+        sel.onchange = async () => {
+          const v = sel.value;
+          try { await ui.api('settings', { body: { 'ocr.model': v } }); d.ocr = { ...d.ocr, model: v }; ui.toast(v ? `Saved. Scans are read by ${v} on this PC.` : 'Saved. The desk chooses the model that reads scans.', 'ok'); }
+          catch (e) { sel.value = d.ocr?.model || ''; ui.toast(`Not saved: ${e.message}`, 'err'); }
+        };
+        return ui.h('div', { class: 'well mdl-ocr', 'data-apd': 'ocr-choice' },
+          ui.h('b', null, 'Which model on this PC reads scans'), sel,
+          ui.h('span', { class: 'sub' }, [d.ollama?.ok ? (models.length ? null : 'No Ollama model is installed yet; download one below.') : 'Start Ollama to choose a model.',
+            'Online reading is chosen per file on the Files page, never here.', d.ocr?.door ? null : 'The scan reader is not part of this desk yet; your choice is kept for when it is.'].filter(Boolean).join(' ')));
       }
       // ----- the desk's own local model (llama.cpp's llama-server and one model, fetched in the background)
       async function drawEngine() {
@@ -678,10 +780,10 @@ export const pages = {
       ui.on('job', (j) => {
         if (!j || !String(j.kind || '').startsWith('models.')) return;
         st.jobs[j.id] = j;
-        if (j.kind === 'models.pull' && st.tab === 3) drawTab();
+        if (j.kind === 'models.pull' && (st.tab === 3 || st.tab === 4)) drawTab();
         // a model just installed tests itself, so its card shows whether it answers
         if (j.kind === 'models.pull' && j.status === 'done' && j.input?.model) testing('Testing the local model…', () => ui.api(API + 'test', { body: { provider: 'ollama', model: j.input.model, auto: true } })).then(() => load()).catch(() => {});
-        if (j.kind === 'models.lora' && st.tab === 4 && j.status !== 'running' && j.status !== 'waiting') drawTab();
+        if (j.kind === 'models.lora' && st.tab === 5 && j.status !== 'running' && j.status !== 'waiting') drawTab();
         if (j.status === 'failed') ui.toast(`${j.title}: ${j.error}`, 'err');
       });
       await load();

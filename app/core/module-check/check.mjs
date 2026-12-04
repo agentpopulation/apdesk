@@ -445,6 +445,8 @@ export async function checkModule(dir, { keys = null, trusted = null, runner = n
   return { id, manifest: m, sections, ...counts, doors, hashes, label: labelOf(m, { tools, hosts: [...new Set([...[...declared].filter((d) => d !== '*'), ...outside])], anyHost, routes, tables: [...tables.keys()].filter((t) => own && t.startsWith(own)), modelCalls, approvals, actions: [...actions], jobs, secrets: [...secretsNamed], used: [...used], sig }) };
 }
 
+// the approval kinds a module may ask for, in the words the owner reads on a card
+const ACT_WORDS = { 'file.write': 'to write a file', 'file.delete': 'to delete a file', 'file.read.outside': 'to open a folder', 'shell.run': 'to run a command', 'browser.open': 'to open a site', 'browser.act': 'to act in the browser', 'net.post': 'to send data', 'send.person': 'to send to a person', spend: 'to spend money', 'calendar.write': 'to change the calendar', 'record.change': 'to change your records', login: 'to sign in' };
 /** The label in plain words, for a screen: what it can do, what leaves the PC, the tools it adds, who signed it. */
 function labelOf(m, x) {
   const can = [];
@@ -452,7 +454,7 @@ function labelOf(m, x) {
   if (pages.length) can.push(`adds ${pages.length === 1 ? 'a place' : 'places'} in the menu: ${pages.join(', ')}`);
   if (x.tables.length) can.push('keeps its own records in the desk\'s database');
   if (x.modelCalls) can.push('asks a model (through the desk\'s model door)');
-  if (x.approvals) can.push(`asks you before it acts (${x.actions.join(', ') || 'custom'})`);
+  if (x.approvals) can.push(`asks you before it acts (${x.actions.map((a) => ACT_WORDS[a] || 'for its own kind of action').join(', ') || 'for its own kind of action'})`);
   if (x.jobs) can.push('runs work in the background as tasks');
   if (x.secrets.length) can.push('keeps a password or key of its own');
   if (x.used.includes('node:fs')) can.push('reads or writes files');

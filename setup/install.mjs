@@ -13,6 +13,8 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import readline from 'node:readline/promises';
 import { DEFAULT_PORT } from './check.mjs';
 import { retrying } from './apply-update.mjs';
+import { BANNER, look, detect, deskFacts, intro, heading, stepLine, stopLine, endPanel, endMenu } from './visual.mjs';
+export { BANNER };
 
 export const APP = 'AP Desk';
 export const PUBLISHER = 'AgentPopulation';
@@ -122,6 +124,8 @@ export function shortcuts(dir, folders, node = path.join(dir, 'runtime', 'node',
     ],
     menuFolder: menu,
     desktop: { ...start, lnk: path.join(folders.desktop, 'AP Desk.lnk') },
+    // the window says in one line that the desk stopped, and closes by itself after a few seconds
+    desktopStop: { target: path.join(dir, 'stop.bat'), dir, icon, style: 1, desc: 'Stop AP Desk', lnk: path.join(folders.desktop, 'Stop AP Desk.lnk') },
     // starts with Windows: in the background, without opening the desk's window
     startup: { ...start, args: `${bg} open nowindow`, desc: 'Start AP Desk when you sign in', lnk: path.join(folders.startup, 'AP Desk.lnk') },
   };
@@ -159,19 +163,12 @@ export async function consoleAsk(q) {
 
 const yes = (a, def) => a === '' ? def : /^(y|yes)$/i.test(a);
 
-// The console banner: plain ASCII, so it shows the same in every console font.
-export const BANNER = [
-  '     _    ____    ____            _    ',
-  '    / \\  |  _ \\  |  _ \\  ___  ___| | __',
-  '   / _ \\ | |_) | | | | |/ _ \\/ __| |/ /',
-  '  / ___ \\|  __/  | |_| |  __/\\__ \\   < ',
-  ' /_/   \\_\\_|     |____/ \\___||___/_|\\_\\',
-];
-
 // One install. Every outside effect goes through run (commands), say (lines for the user) and ask (questions).
 // The installer page passes answers (desktop, apps, autostart, start, anyway) instead of asking, and step, which
 // hears each named step as it starts: copy, packages, shortcuts, done.
-export async function install({ argv = [], env = process.env, source = HERE, run = realRunner, ask = consoleAsk, say = console.log, isRunning = deskAnswers, answers = null, step = () => {}, banner = true, files = {}, tick = (t = '.') => { if (process.stdout.isTTY) process.stdout.write(t); } } = {}) {
+// banner: the name and what the desk is, at the top (the console install). show: where each step's tricolour bar goes
+// once that step has really finished (the console, also while the page installs); st: the console's colours.
+export async function install({ argv = [], env = process.env, source = HERE, run = realRunner, ask = consoleAsk, say = console.log, isRunning = deskAnswers, answers = null, step = () => {}, banner = true, show = banner ? say : null, st = look(detect()), files = {}, tick = (t = '.') => { if (process.stdout.isTTY) process.stdout.write(t); } } = {}) {
   const opt = parseArgs(argv); const ver = version(source); const dry = opt.dryRun;
   const exec = async (c) => { if (dry) { say(`  would ${c.what}: ${c.cmd} ${c.args.join(' ')}`); return { code: 0, stdout: '' }; } return await run(c); };
   const q = async (text, def, key) => opt.yes ? def : answers && key in answers ? !!answers[key] : yes(await ask(`${text} ${def ? '[Y/n]' : '[y/N]'} `), def);
@@ -179,12 +176,7 @@ export async function install({ argv = [], env = process.env, source = HERE, run
   if (opt.autostart) return autostart(opt.autostart === 'on', { dir: source, run, say });
 
   if (banner) {
-    say('');
-    for (const l of BANNER) say(l);
-    say('');
-    say(`  ${APP} ${ver}  (Agent Population Desk)`);
-    say('  Your own desk of AI agents. It runs on this PC and answers only on this PC.');
-    say('');
+    for (const l of intro(deskFacts(source, { port: portOf(null, env) }), st)) say(l);
     say('  This installs AP Desk for you only. It copies the program into a folder you choose, adds');
     say('  AP Desk to your Start menu (and, if you like, your Desktop and your list of apps), and can');
     say('  start it at the end. It changes nothing for other users and needs no administrator rights.');
@@ -216,20 +208,29 @@ export async function install({ argv = [], env = process.env, source = HERE, run
   const wantAutostart = await q('  Start AP Desk when you sign in to Windows?', false, 'autostart');
   const wantStart = await q('  Start AP Desk when the install is done?', true, 'start');
   say('');
+  // the bar: each step draws it once that step has really finished; a step that fails stops it and says why
+  let at = 0; let doing = 'Getting ready';
+  const mark = (pct, label) => { at = pct; if (show) show(stepLine(pct, label, st)); };
+  const now = (label) => { doing = label; };
+  if (show) for (const l of heading(st)) show(l);
+  mark(10, `Node.js ${process.versions.node} is ready`);
+  mark(20, `The folder is ready: ${dir}`);
 
   // From here on every line also goes to data\install.log in the folder, with npm's whole output.
   const log = dry ? null : path.join(dir, 'data', 'install.log');
   const tell = (l) => { say(l); if (log) try { fs.mkdirSync(path.dirname(log), { recursive: true }); fs.appendFileSync(log, String(l) + '\r\n'); } catch {} };
-  const failed = (msg) => { const r = fail(msg + (log && fs.existsSync(log) ? ` The install log is ${log}.` : ''), tell); r.log = log; return r; };
+  const failed = (msg) => { if (show) show(stopLine(at, doing, st)); const r = fail(msg + (log && fs.existsSync(log) ? ` The install log is ${log}.` : ''), tell); r.log = log; return r; };
   tell(`  ${APP} ${ver} install, ${localStamp()}, into ${dir}`);
 
   // 3. the program files
-  step('copy'); tell('  Copying the program ...');
+  step('copy'); now('Copying the program'); tell('  Copying the program ...');
   let copied;
   try { copied = copyProgram(source, dir, { dry, say, ...files }); }   // files: the copy and move steps, for tests
   catch (e) { if (!(e instanceof CopyError)) throw e; if (log) try { fs.appendFileSync(log, `  Copy stopped: ${e.detail}\r\n`); } catch {} return failed(e.message); }
+  const mods = deskFacts(source).modules.all;
+  mark(45, `The program is copied${mods ? ` (${mods} modules)` : ''}`);
   // 4. the packages
-  step('packages');
+  step('packages'); now('Getting the packages');
   if (!packagesOk(dry ? source : dir)) {
     tell('  Getting the packages AP Desk needs. This needs the internet once and takes a minute or two ...');
     const c = cmdPackages(dir, log);
@@ -240,30 +241,32 @@ export async function install({ argv = [], env = process.env, source = HERE, run
     if (c.moveUp && !dry) { fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true }); fs.renameSync(path.join(dir, 'setup', 'node_modules'), path.join(dir, 'node_modules')); }
     tell('  The packages are in place.');
   }
+  mark(70, 'The packages are in place');
   // 5. shortcuts
-  step('shortcuts'); tell('  Making the shortcuts ...');
+  step('shortcuts'); now('Making the icons'); tell('  Making the shortcuts ...');
   const folders = dry ? { programs: path.join('%APPDATA%', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), desktop: path.join('%USERPROFILE%', 'Desktop'), startup: path.join('%APPDATA%', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup') } : await askFolders(run);
   if (!folders) return failed('Windows did not say where your Start menu is, so no shortcuts were made. The program is in ' + dir + '; start it with start.bat there.');
   const node = nodeExe(dir);
   const s = shortcuts(dir, folders, node); const problems = [];
   if (!dry) fs.mkdirSync(s.menuFolder, { recursive: true });
   for (const sc of s.menu) if (!(await makeShortcut(sc, exec, dry))) problems.push(sc.lnk);
-  if (wantDesktop) { if (!(await makeShortcut(s.desktop, exec, dry))) problems.push(s.desktop.lnk); } else removeFile(s.desktop.lnk, dry, say);
+  for (const sc of [s.desktop, s.desktopStop]) { if (wantDesktop) { if (!(await makeShortcut(sc, exec, dry))) problems.push(sc.lnk); } else removeFile(sc.lnk, dry, say); }
   if (wantAutostart) { if (!(await makeShortcut(s.startup, exec, dry))) problems.push(s.startup.lnk); } else removeFile(s.startup.lnk, dry, say);
   for (const p of problems) tell(`  Could not make the shortcut ${p}.`);
+  mark(85, problems.length ? 'Some icons could not be made; the lines above say which' : `The icons are made: ${wantDesktop ? 'Desktop and ' : ''}Start menu`);
   // 6. the list of apps
   if (wantApps) { for (const c of cmdAppsEntry(dir, ver)) if ((await exec(c)).code !== 0) { problems.push('apps'); tell('  Could not add AP Desk to your list of apps. Remove it later with uninstall.bat in its folder.'); await exec(cmdAppsRemove()); break; } }
   else await exec(cmdAppsRemove());
+  if (wantApps && !problems.includes('apps')) mark(95, 'AP Desk is listed in Settings > Apps');
 
   step('done');
   tell('');
+  mark(100, `Done. AP Desk answers at http://127.0.0.1:${portOf(dir, env)}/`);
+  tell('');
   tell(dry ? '  Dry run: nothing was copied, made or started.' : problems.length ? '  AP Desk is installed, but some steps did not work (see above). Run install.bat again to retry them.' : '  AP Desk is installed.');
-  say(`  Folder: ${dir}`);
   if (!copied.length && same(dir, source)) say('  (The program was already in that folder; nothing was copied.)');
-  say('  Start it from the Start menu: AP Desk. It runs in the background; closing its window does not stop it.');
-  say('  Stop it with Stop AP Desk. AP Desk log shows what it is doing.');
   if (wantStart) { tell('  Starting AP Desk. It opens in its own window in a moment.'); await exec(cmdStart(dir, node)); }
-  return { ok: true, dir, copied, problems, folders, log, started: wantStart && !dry };
+  return { ok: true, dir, copied, problems, folders, log, desktop: wantDesktop, started: wantStart && !dry };
 }
 
 export const defaultFolder = (env = process.env, source = HERE) => env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', APP) : path.join(source, '..', APP);
@@ -382,26 +385,54 @@ export async function autostart(on, { dir = HERE, run = realRunner, say = consol
   say('AP Desk will start when you sign in to Windows. Switch it off with: setup\\autostart.bat off'); return { ok: true };
 }
 
-// Does the desk answer from this folder's port? (data\port.txt, else the default port)
+// The port the desk in dir is set to use: APD_PORT, else its data\port.txt, else the default port.
+export function portOf(dir, env = process.env) {
+  if (Number(env.APD_PORT)) return Number(env.APD_PORT);
+  try { return Number(fs.readFileSync(path.join(dir, 'data', 'port.txt'), 'utf8').trim()) || DEFAULT_PORT; } catch { return DEFAULT_PORT; }
+}
+
+// Does the desk answer from this folder's port?
 export async function deskAnswers(dir) {
-  let port = DEFAULT_PORT; try { port = Number(fs.readFileSync(path.join(dir, 'data', 'port.txt'), 'utf8').trim()) || port; } catch {}
+  const port = portOf(dir);
   try { const r = await fetch(`http://127.0.0.1:${port}/api/panic`, { signal: AbortSignal.timeout(1500) }); return r.ok; } catch { return false; }
 }
 
 // The installer page, unless the console was asked for or answers came with the command. When no browser can be
 // opened, the same questions are asked here in the console.
+// Either way the console shows the name, what the desk is, a bar for each step, and at the end the closing panel and
+// the three choices; it waits at them, so the window never closes by itself.
 export async function main(argv, { page = null, ...deps } = {}) {
   const o = parseArgs(argv);
-  if (!o.console && !o.folder && !o.yes && !o.dryRun && !o.autostart) {
+  if (o.autostart) return install({ argv, ...deps });
+  const say = deps.say || console.log; const st = deps.st || look(detect());
+  const menu = !o.yes && !deps.ask && !!process.stdin.isTTY;           // a person at the console: the choices end it
+  let r = null; let drawn = false;
+  if (!o.console && !o.folder && !o.yes && !o.dryRun) {
+    for (const l of intro(deskFacts(deps.source || HERE, { port: portOf(null, deps.env || process.env) }), st)) say(l);
+    drawn = true;
     const pageInstall = page || (await import('./installer-page/server.mjs')).pageInstall;
-    const r = await pageInstall(deps);
-    if (r) return r;
-    (deps.say || console.log)('  The installer page could not be opened in a browser, so the questions are asked here.');
+    r = await pageInstall({ ...deps, show: say, st });
+    if (!r) say('  The installer page could not be opened in a browser, so the questions are asked here.');
   }
-  const r = await install({ argv, ...deps });
-  if (r && r.ok && !o.autostart && !o.yes && !deps.ask) await consoleAsk('\n  Press Enter to close this window. ');
+  // at the console the choices at the end offer the start, so the install does not ask about it
+  if (!r) r = await install({ argv, ...deps, st, banner: !drawn, show: say, answers: menu ? { start: false } : deps.answers || null });
+  if (!r || !r.ok || o.dryRun) return r;
+  const url = `http://127.0.0.1:${portOf(r.dir, deps.env || process.env)}/`;
+  say('');
+  for (const l of endPanel({ ...windowsWords(r), dir: r.dir, st })) say(l);
+  if (menu) {
+    const { openInBrowser } = await import('./installer-page/server.mjs');
+    await endMenu({ ask: consoleAsk, say, st, url, launch: () => realRunner(cmdStart(r.dir)), running: () => deskAnswers(r.dir), openUi: () => openInBrowser(url) });
+  }
   return r;
 }
+
+// How to open and stop the desk on Windows, for the closing panel and the installer page.
+export const windowsWords = (r) => ({
+  open: r.desktop ? 'Double-click AP Desk on the Desktop, or pick AP Desk in the Start menu. If it runs, it just opens.' : 'Pick AP Desk in the Start menu. If it runs, it just opens.',
+  stop: `Right-click the AP Desk icon by the clock and pick Stop AP Desk, or ${r.desktop ? 'double-click Stop AP Desk on the Desktop' : 'pick Stop AP Desk in the Start menu'}.`,
+  icon: 'its icon sits in the notification area by the clock (it may be under the ^ arrow). Click it to open AP Desk.',
+});
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const r = await main(process.argv.slice(2));

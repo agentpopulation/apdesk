@@ -70,7 +70,7 @@ export function buildCells({ weeks, agentIds, calls = [], jobs = [], messages = 
     const thumb = ratings ? (ratings.get(String(msg.id)) || null) : null;
     // a reply is timed from the moment it was begun to the moment it was finished: what the owner waits for, with every step and call in it
     const took = Date.parse(msg.updated) - Date.parse(msg.at);
-    if (!failed && took > 0 && took < 30 * 60000) (times[msg.agentId] ||= weeks.map(() => []))[w].push(took);
+    if (!failed && by && took > 0 && took < 30 * 60000) (times[msg.agentId] ||= weeks.map(() => []))[w].push(took);   // only a reply a model wrote: a desk-written brief or card takes no time
     evidence.push({ agentId: msg.agentId, week: w, model: by, thumb, failed });
     if (ratings) { cell.ratings ||= { good: 0, poor: 0, rated: 0, share: null }; if (thumb === 'up') cell.ratings.good++; if (thumb === 'down') cell.ratings.poor++; }
   }

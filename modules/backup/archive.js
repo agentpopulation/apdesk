@@ -10,7 +10,7 @@ import AdmZip from 'adm-zip';
 export const APP_ID = 'agent-population-desk';
 export const FORMAT = 1;
 export const NAME_RE = /^apd-[A-Za-z0-9-]+\.zip$/;
-const KEEP_SETTINGS = ["security.%", "spend.%", "openrouter.allowPaid"];      // only the shell's guarded routes change these; a restore never does
+const KEEP_SETTINGS = ["security.%", "spend.%", "openrouter.allowPaid", "workspace.folder"];      // only the guarded routes change these; a restore never does (the files go back into the folder in use)
 const MAX_WORKSPACE_BYTES = 1.5 * 1024 ** 3;            // adm-zip builds the zip in memory
 
 const qi = (s) => '"' + String(s).replace(/"/g, '""') + '"';
@@ -375,7 +375,8 @@ export function restoreWorkspace({ fromDir, workspace, wipeExtra = false, binDir
     for (const f of walk(workspace)) if (!keep.has(f.rel)) {
       const target = path.join(dest, f.rel);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.renameSync(f.abs, target); moved++;
+      try { fs.renameSync(f.abs, target); } catch (e) { if (e.code !== 'EXDEV') throw e; fs.copyFileSync(f.abs, target); fs.rmSync(f.abs); }   // a chosen folder on another drive
+      moved++;
     }
   }
   return { copied: files.length, movedToBin: moved };

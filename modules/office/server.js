@@ -2,7 +2,7 @@
 // module's write (which asks the approval door), or through the door directly when Files is off.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { tableXlsx, tableCsv, docDocx, docPdf, docMd, slug, normalizeTable } from './make.js';
+import { tableXlsx, tableCsv, docDocx, docPdf, docMd, slug, fileNameOf, normalizeTable } from './make.js';
 
 export async function activate(ctx) {
   /** A workspace-relative folder ("tables", "reports/x"); refuses escapes. */
@@ -18,10 +18,10 @@ export async function activate(ctx) {
     for (let i = 2; i < 1000; i++) if (!(await exists(`${stem} (${i})${ext}`))) return `${stem} (${i})${ext}`;
     throw new Error('Too many files with that name.');
   }
-  async function save(dir, fallbackDir, title, ext, buf, who = {}) {
+  async function save(dir, fallbackDir, title, ext, buf, who = {}, fileName = '') {
     const f = folder(dir, fallbackDir);
     await fs.mkdir(f.abs, { recursive: true });
-    const name = await freeName(f.abs, `${slug(title, ext === 'xlsx' || ext === 'csv' ? 'table' : 'document')}.${ext}`);
+    const name = await freeName(f.abs, `${fileNameOf(fileName, ext) || slug(title, ext === 'xlsx' || ext === 'csv' ? 'table' : 'document')}.${ext}`);
     const rel = [f.rel, name].filter(Boolean).join('/');
     const files = ctx.modules.api('files');
     if (files?.write) { const r = await files.write(rel, buf, who); return { path: r.path, name: r.name, size: r.size }; }
@@ -40,12 +40,13 @@ export async function activate(ctx) {
     const r = await save(dir, 'tables', title || 'table', fmt, buf, who);
     return { ...r, columns: headers.length, rows: data.length };
   }
-  /** makeDoc({ title, markdown, format: 'docx'|'pdf'|'md', dir?, sources? }, who?) -> { path, name } */
-  async function makeDoc({ title, markdown, format = 'docx', dir, sources } = {}, who = {}) {
+  /** makeDoc({ title, markdown, format: 'docx'|'pdf'|'md', dir?, sources?, fileName? }, who?) -> { path, name }. fileName: the
+   *  name to save under, as written (see fileNameOf); without it the name is slug(title). */
+  async function makeDoc({ title, markdown, format = 'docx', dir, sources, fileName } = {}, who = {}) {
     const fmt = ['docx', 'pdf', 'md'].includes(String(format).toLowerCase()) ? String(format).toLowerCase() : 'docx';
     const input = { title, markdown, sources };
     const buf = fmt === 'pdf' ? await docPdf(input) : fmt === 'md' ? docMd(input) : await docDocx(input);
-    return save(dir, 'reports', title || 'document', fmt, buf, who);
+    return save(dir, 'reports', title || 'document', fmt, buf, who, fileName);
   }
   ctx.expose({ makeTable, makeDoc });
 

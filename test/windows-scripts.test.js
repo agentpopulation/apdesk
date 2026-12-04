@@ -137,7 +137,7 @@ test('install: copies the program, makes the shortcuts and the Apps entry, start
   assert.match(fs.readFileSync(path.join(dir, 'setup', 'installed.txt'), 'utf8'), /^README\.md\r\napp\r\n/);
   const lnks = w.ran.filter(c => c.env?.APD_LNK).map(c => c.env);
   const menu = path.join(w.folders.programs, 'AP Desk');
-  assert.deepEqual(lnks.map(e => e.APD_LNK), [path.join(menu, 'AP Desk.lnk'), path.join(menu, 'Stop AP Desk.lnk'), path.join(menu, 'AP Desk log.lnk'), path.join(menu, 'Uninstall AP Desk.lnk'), path.join(w.folders.desktop, 'AP Desk.lnk')], 'no Startup shortcut by default');
+  assert.deepEqual(lnks.map(e => e.APD_LNK), [path.join(menu, 'AP Desk.lnk'), path.join(menu, 'Stop AP Desk.lnk'), path.join(menu, 'AP Desk log.lnk'), path.join(menu, 'Uninstall AP Desk.lnk'), path.join(w.folders.desktop, 'AP Desk.lnk'), path.join(w.folders.desktop, 'Stop AP Desk.lnk')], 'no Startup shortcut by default');
   const main = lnks[0];
   // no runtime\node in this fake folder: the Node.js that runs the installer is the one the shortcuts use
   assert.deepEqual({ ...main }, { APD_LNK: path.join(menu, 'AP Desk.lnk'), APD_TARGET: process.execPath, APD_ARGS: `"${path.join(dir, 'setup', 'background.mjs')}" open`, APD_DIR: dir, APD_ICON: path.join(dir, 'setup', 'assets', 'apdesk.ico') + ',0', APD_DESC: 'Start AP Desk, your desk of AI agents on this PC', APD_STYLE: '7' });
@@ -197,7 +197,8 @@ test('install: an existing install keeps data, backups and runtime, and replaces
 test('install: a shortcut Windows fails to save is not left half-made; a dry run changes nothing', async () => {
   const src = fakeDownload(); const w = fakeWindows(); w.fail.add('Stop AP Desk.lnk'); const dir = path.join(w.home, 'AP Desk');
   const say = quiet(); const r = await install({ argv: ['--folder', dir, '--yes'], env: w.env, source: src, run: w.run, say, isRunning: async () => false });
-  assert.deepEqual(r.problems, [path.join(w.folders.programs, 'AP Desk', 'Stop AP Desk.lnk')]);
+  assert.deepEqual(r.problems, [path.join(w.folders.programs, 'AP Desk', 'Stop AP Desk.lnk'), path.join(w.folders.desktop, 'Stop AP Desk.lnk')]);
+  assert.equal(fs.existsSync(r.problems[1]), false);
   assert.equal(fs.existsSync(r.problems[0]), false); assert.equal(fs.existsSync(path.join(w.folders.programs, 'AP Desk', 'AP Desk.lnk')), true);
   assert.match(say.lines.join('\n'), /Could not make the shortcut .*Stop AP Desk\.lnk/);
 

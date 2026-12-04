@@ -43,9 +43,9 @@
 
       <fieldset class="group">
         <legend>Choices</legend>
-        <label class="switch"><input type="checkbox" id="desktop" checked><span class="track" aria-hidden="true"></span><span>Put an AP Desk icon on the Desktop</span></label>
+        <label class="switch"><input type="checkbox" id="desktop" checked><span class="track" aria-hidden="true"></span><span>Desktop icons: AP Desk and Stop AP Desk</span></label>
         <label class="switch"><input type="checkbox" id="apps" checked><span class="track" aria-hidden="true"></span><span>List AP Desk in Settings &gt; Apps, so you can remove it from there</span></label>
-        <label class="switch"><input type="checkbox" id="autostart"><span class="track" aria-hidden="true"></span><span>Start AP Desk when you sign in to Windows</span></label>
+        <label class="switch"><input type="checkbox" id="autostart"><span class="track" aria-hidden="true"></span><span>Start when I sign in</span></label>
         <label class="switch"><input type="checkbox" id="start" checked><span class="track" aria-hidden="true"></span><span>Start AP Desk when the install is done</span></label>
       </fieldset>
 
@@ -68,12 +68,19 @@
   <section id="ready" aria-labelledby="ready-title" hidden>
     <div class="big-tick" aria-hidden="true"></div>
     <h1 id="ready-title">AP Desk is ready</h1>
-    <p class="lead" id="ready-where"></p>
     <p class="note ok" id="ready-kept" hidden></p>
     <p class="note" id="ready-problems" hidden>Some shortcuts could not be made. Run install.bat again to make them.</p>
+    <dl class="end" aria-label="Where AP Desk is, and how to open and stop it">
+      <dt>Installed in</dt><dd id="ready-dir"></dd>
+      <dt>Open it</dt><dd id="ready-open"></dd>
+      <dt>Stop it</dt><dd id="ready-stop"></dd>
+      <dt>While it runs</dt><dd id="ready-icon"></dd>
+      <dt>Your data</dt><dd id="ready-data"></dd>
+      <dt>Saved files</dt><dd id="ready-saved"></dd>
+    </dl>
+    <p class="promise">Your chats and files are kept on this PC. Nothing is sent to anyone, and nothing is installed, without your yes.</p>
     <button type="button" class="main" id="open">Open AP Desk</button>
     <p class="note" id="ready-note" role="status" aria-live="polite"></p>
-    <p class="hint">Start it any time from the Start menu: AP Desk. Stop it with Stop AP Desk.</p>
   </section>
 
   <section id="failed" aria-labelledby="failed-title" hidden>

@@ -97,3 +97,10 @@ test('a hired role\'s chat starts with that role\'s own three starters; built-in
   assert.deepEqual(startersFor({ members: ['scout'] }, [], { roleStarters }), STARTERS.scout);
   assert.deepEqual(startersFor({ members: ['sec-1'] }, [{ role: 'user' }], { roleStarters }), [], 'gone once the owner wrote');
 });
+
+test('"Give me a name": after the name is saved the side panel is drawn again, so it shows "Meera · Finance expert" at once', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('./ui.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('async function nameAgent('), src.indexOf('// a "Give me a name" button shows only'));
+  assert.match(body, /paintRail\(\); paintHeader\(\); paintDrawer\(\);/, 'the panel content (paintDrawer), not only its open state (paintPanel)');
+});

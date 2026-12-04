@@ -5,7 +5,7 @@
 // (assertGranted on the same payload), and returns what was really saved, so a reply can say only that. A no returns a
 // refused result that says nothing was saved. A name that matches more than one record, or an add that matches one
 // already there, is asked back ("which one?", "the same one?"), never guessed. Nothing here sends anything to anyone.
-import { CHAT, okDay, monthOf, siteHost, samePhone } from './crm.js';
+import { CHAT, okDay, monthOf, siteHost, samePhone, todayIn, kindOf, KINDS, KIND_WORDS, TRACKS } from './crm.js';
 
 const flat = (v) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim());
 const low = (v) => flat(v).toLowerCase();
@@ -49,7 +49,19 @@ export function crmTools(ctx, crm, { currency }) {
     return host ? all.filter(c => c.host === host) : [];
   };
   const dealsBy = (q) => { const v = flat(q); if (!v) return []; const all = crm.deals(); const id = all.filter(d => d.id === v); return id.length ? id : all.filter(d => low(d.title) === low(v)); };
-  const stageBy = (q) => { const v = low(q); if (!v) return null; return crm.stages().find(s => s.id === v || low(s.label) === v) || null; };
+  const stageBy = (q, track = 'sales') => { const v = low(q); if (!v) return null; return crm.stages(track).find(s => s.id === v || low(s.label) === v) || null; };
+  const kindsSaid = (ks) => (ks.length ? ks.map(k => KIND_WORDS[k]).join(', ') : 'none');
+  /** Words a model typed for kinds, mapped in code; a word that fits no kind (or two) refuses the call, never kept as text. */
+  const kindsFrom = (list) => {
+    const out = []; for (const w of (Array.isArray(list) ? list : [list])) { const k = kindOf(w); if (!k) return { error: `${flat(w) || 'An empty word'} is not a kind the CRM keeps. Nothing was saved. The kinds are: ${KINDS.map(x => KIND_WORDS[x]).join(', ')}. Ask the owner which of these he means.` }; if (!out.includes(k)) out.push(k); }
+    return { kinds: KINDS.filter(k => out.includes(k)) };
+  };
+  /** A person on the owner's team list by the words given ("me" for the owner); someone not on it is asked back, never added. */
+  const teamFrom = (words) => {
+    const m = crm.teamBy(words); if (m) return { member: m };
+    const team = crm.team();
+    return { error: fail(`${flat(words)} is not on the owner's team list (${team.map(x => x.words).join(', ')}). Nothing was saved. Only the owner adds names, on the Team box in Sales. Ask him which person on the list he means.`, { ask: 'which', choices: team.map(x => ({ id: x.id, is: x.words })) }) };
+  };
   const coName = (id) => (id ? crm.getCompany(id)?.name || '' : '');
   const said = {
     contact: (c) => [c.name || c.email, [coName(c.companyId), c.name && c.email, c.phone].filter(Boolean).join(', ')].filter(Boolean).join(': '),
@@ -71,7 +83,7 @@ export function crmTools(ctx, crm, { currency }) {
     // a door that does not know the name yet files it as 'custom' (which also always asks): check the grant as it was filed
     const filed = (() => { try { return ctx.approval.get?.(d.id)?.action; } catch { return null; } })() || RECORD_CHANGE;
     try { ctx.approval.assertGranted(d.id, filed, payload); } catch { return fail('The approval did not match the record. Nothing was saved in the CRM.', { refused: true }); }
-    try { return await save(); } catch (e) { if (e.status) return fail(`Not saved: ${e.message}`); throw e; }
+    try { return await save(d); } catch (e) { if (e.status) return fail(`Not saved: ${e.message}`); throw e; }
   }
 
   // ---------------- reading
@@ -106,7 +118,7 @@ export function crmTools(ctx, crm, { currency }) {
       }
       const all = crm.companies(); const n = (id) => crm.contacts().filter(c => c.companyId === id).length;
       const cs = all.filter(c => !q || [c.name, c.host, c.city].some(x => low(x).includes(q)));
-      const rows = cs.slice(0, limit).map(c => ({ id: c.id, name: c.name, site: c.site || 'not set', city: c.city || 'not set', customer: c.customer, contacts: n(c.id) }));
+      const rows = cs.slice(0, limit).map(c => ({ id: c.id, name: c.name, site: c.site || 'not set', city: c.city || 'not set', customer: c.customer, kinds: c.kinds.length ? kindsSaid(c.kinds) : 'not set', ourPerson: c.ourPerson || 'not set', contacts: n(c.id) }));
       return { ...base, count: cs.length, companies: rows, more: cs.length > limit, text: cs.length ? `${cs.length} compan${cs.length === 1 ? 'y' : 'ies'}${q ? ` matching "${flat(args.query)}"` : ''}: ${rows.slice(0, 20).map(r => r.name).join(', ')}.` : `No company in the CRM${q ? ` matches "${flat(args.query)}"` : ' yet'}.` };
     },
   });
@@ -157,24 +169,37 @@ export function crmTools(ctx, crm, { currency }) {
     description: `${WHERE} Add a company to that CRM, or change one that is there. The owner approves the exact record first; the result says what was saved.`,
     parameters: { type: 'object', properties: {
       company: { type: 'string', description: 'To change a company that is already there: its name (or its id from an earlier answer). Leave out to add one.' },
-      name: { type: 'string' }, site: { type: 'string' }, phone: { type: 'string' }, city: { type: 'string' }, notes: { type: 'string' }, customer: { type: 'boolean', description: 'Mark it as a customer' } } },
+      name: { type: 'string' }, site: { type: 'string' }, phone: { type: 'string' }, city: { type: 'string' }, country: { type: 'string' }, notes: { type: 'string' },
+      customer: { type: 'boolean', description: 'Mark it as a customer (a buyer). Leave out when kinds is given.' },
+      kinds: { type: 'array', items: { type: 'string' }, description: 'What the company is to the owner, all that apply: buyer (customer), seller (supplier), partner, investor, competitor, other. Replaces the kinds it had.' },
+      ourPerson: { type: 'string', description: "Who on the owner's own team looks after this company: a name from his team list, or \"me\" for the owner. Never a new name." } } },
     async run(args, call) {
       const fields = {}; for (const k of ['name', 'site', 'phone', 'city', 'notes']) if (typeof args?.[k] === 'string' && args[k].trim()) fields[k] = args[k].trim();
       if (typeof args?.customer === 'boolean') fields.customer = args.customer;
+      const extra = {}; if (typeof args?.country === 'string' && args.country.trim()) extra.country = args.country.trim();
+      let kinds = null;
+      if (args?.kinds != null) { const k = kindsFrom(args.kinds); if (k.error) return fail(k.error, { ask: 'kind' }); kinds = k.kinds; delete fields.customer; }
+      let owner = null;
+      if (flat(args?.ourPerson)) { const o = teamFrom(args.ourPerson); if (o.error) return o.error; owner = o.member; extra.ownerId = owner.id; }
       let target = null;
       if (args?.company) { const m = companiesBy(args.company); if (!m.length) return fail(`There is no company called ${args.company} in the CRM. Leave out "company" to add a new one.`); if (m.length > 1) return which('company', flat(args.company), m, 'company'); target = m[0]; }
       if (!target && fields.name) { const m = companiesBy(fields.name); if (m.length > 1) return which('company', fields.name, m, 'company'); target = m[0] || (fields.site && companiesBy(fields.site)[0]) || null; }
       if (!target && !fields.name) return fail('A company needs a name.');
-      try { crm.checkCompany({ ...(target || {}), ...fields }, true); } catch (e) { return fail(`Not saved: ${e.message}`); }
+      try { crm.checkCompany({ ...(target || {}), ...fields }, true); if (extra.country) crm.take(extra.country, 'country', true); } catch (e) { return fail(`Not saved: ${e.message}`); }
       if (fields.site && siteHost(fields.site)) { const o = crm.companies().find(c => c.host === siteHost(fields.site) && c.id !== target?.id); if (o) return fail(`Not saved: ${o.name} already has that site.`); }
       const title = target ? `Change the company ${target.name} in your CRM` : `Add the company ${fields.name} to your CRM`;
-      const show = { ...(target ? { Company: said.company(target) } : {}), Name: fields.name, Site: fields.site, Phone: fields.phone, City: fields.city, Customer: 'customer' in fields ? (fields.customer ? 'yes' : 'no') : '', Notes: fields.notes };
+      const was = (now, before) => (target && before !== now ? `${now} (was ${before || 'not set'})` : now);
+      const show = { ...(target ? { Company: said.company(target) } : {}), Name: fields.name, Site: fields.site, Phone: fields.phone, City: fields.city, Country: extra.country, Customer: 'customer' in fields ? (fields.customer ? 'yes' : 'no') : '',
+        Kinds: kinds ? was(kindsSaid(kinds), target && kindsSaid(target.kinds)) : '', 'Our person': owner ? was(owner.words, target?.ourPerson) : '', Notes: fields.notes };
       return asked(call, title, show, () => {
         if (target && !crm.getCompany(target.id)) return fail('That company was removed meanwhile. Nothing was saved in the CRM.');
-        const saved = target ? crm.updateCompany(target.id, fields, { by: CHAT }) : crm.upsertCompany({ ...fields, separate: true }, { from: CHAT });
-        return { ok: true, saved: { kind: 'company', id: saved.id, name: saved.name, site: saved.site, phone: saved.phone, city: saved.city, customer: saved.customer },
-          text: `Saved in the CRM: ${target ? 'changed' : 'added'} the company ${saved.name}${[saved.site, saved.phone, saved.city, saved.customer ? 'a customer' : ''].filter(Boolean).map(x => ', ' + x).join('')}.`,
-          cards: [card('Saved in the CRM', ['Company', 'Site', 'Phone', 'City', 'Customer'], [[saved.name, saved.site || 'not set', saved.phone || 'not set', saved.city || 'not set', saved.customer ? 'yes' : 'no']])] };
+        let saved = target ? crm.updateCompany(target.id, fields, { by: CHAT }) : crm.upsertCompany({ ...fields, separate: true }, { from: CHAT });
+        if (Object.keys(extra).length) saved = crm.updateCompany(saved.id, extra, { by: CHAT });
+        if (kinds) saved = crm.setKinds(saved.id, kinds);
+        const words = saved.kinds.length ? kindsSaid(saved.kinds) : '';
+        return { ok: true, saved: { kind: 'company', id: saved.id, name: saved.name, site: saved.site, phone: saved.phone, city: saved.city, country: saved.country, customer: saved.customer, kinds: saved.kinds, ourPerson: saved.ourPerson },
+          text: `Saved in the CRM: ${target ? 'changed' : 'added'} the company ${saved.name}${[saved.site, saved.phone, saved.city, saved.country, words || (saved.customer ? 'a customer' : ''), saved.ourPerson && `our person ${saved.ourPerson}`].filter(Boolean).map(x => ', ' + x).join('')}.`,
+          cards: [card('Saved in the CRM', ['Company', 'Site', 'Phone', 'City', 'Kinds', 'Our person'], [[saved.name, saved.site || 'not set', saved.phone || 'not set', saved.city || 'not set', words || 'not set', saved.ourPerson || 'not set']])] };
       });
     },
   });
@@ -188,11 +213,15 @@ export function crmTools(ctx, crm, { currency }) {
       title: { type: 'string', description: 'The deal name' }, value: { type: 'number' }, closeDate: { type: 'string', description: 'When it is expected to close, YYYY-MM-DD' },
       stage: { type: 'string' }, contact: { type: 'string', description: 'Name or mail address of a contact in the CRM' }, company: { type: 'string', description: 'Company name' },
       nextStep: { type: 'string' }, nextDate: { type: 'string', description: 'YYYY-MM-DD' }, notes: { type: 'string' },
+      track: { type: 'string', enum: ['sales', 'engagement'], description: 'New deals only: "sales" (a sale: New to Won or Lost; the default) or "engagement" (a relation with papers: First talk, NDA, MoU, Proposal, Negotiation, Contract signed, Live, Closed). It cannot change later.' },
       separate: { type: 'boolean', description: 'Only when the owner said a deal with the same name is a different deal: add a second one' } } },
     async run(args, call) {
       let target = null;
       if (args?.deal) { const m = dealsBy(args.deal); if (!m.length) return fail(`There is no deal called ${args.deal} in the CRM. Leave out "deal" to add a new one.`); if (m.length > 1) return which('deal', flat(args.deal), m, 'deal'); target = m[0]; }
-      const p = {};
+      const track = target ? target.track : flat(args?.track) || 'sales';
+      if (!TRACKS[track]) return fail('A deal is on the sales track or the engagement track.');
+      if (target && flat(args?.track) && flat(args.track) !== target.track) return fail(`${target.title} is on the ${target.track} track; a deal keeps its track. Add a new deal for the other one.`);
+      const p = {}; if (!target && track !== 'sales') p.track = track;
       if (flat(args?.title)) p.title = flat(args.title);
       if (!target && p.title && !args?.separate) {
         const same = dealsBy(p.title);
@@ -205,7 +234,7 @@ export function crmTools(ctx, crm, { currency }) {
         p.valueMinor = Math.round(v * 100);
       }
       for (const k of ['closeDate', 'nextDate']) if (flat(args?.[k])) { if (!okDay(flat(args[k]))) return fail(`${k === 'closeDate' ? 'The close date' : 'The next step date'} must be a real day written YYYY-MM-DD, like 2026-11-28.`); p[k] = flat(args[k]); }
-      if (flat(args?.stage)) { const s = stageBy(args.stage); if (!s) return fail(`There is no stage called ${args.stage}. The stages are: ${crm.stages().map(x => x.label).join(', ')}.`); p.stage = s.id; }
+      if (flat(args?.stage)) { const s = stageBy(args.stage, track); if (!s) return fail(`There is no stage called ${args.stage}. The stages are: ${crm.stages(track).map(x => x.label).join(', ')}.`); p.stage = s.id; }
       if (flat(args?.nextStep)) p.nextStep = flat(args.nextStep);
       if (typeof args?.notes === 'string' && args.notes.trim()) p.notes = args.notes.trim();
       let ct = null;
@@ -216,9 +245,9 @@ export function crmTools(ctx, crm, { currency }) {
       if (co) p.companyId = co.id;
       if (!target && !p.title && !co && !newCompany) return fail('A deal needs a name or a company.');
       if (!Object.keys(p).length && !newCompany) return fail('Nothing to change.');
-      const stage = crm.stages().find(s => s.id === (p.stage || target?.stage || 'new'));
+      const stage = crm.stages(track).find(s => s.id === (p.stage || target?.stage || TRACKS[track].first));
       const title = target ? `Change the deal ${target.title} in your CRM` : `Add the deal ${p.title || co?.name || newCompany} to your CRM`;
-      const show = { ...(target ? { 'The deal': said.deal(target) } : {}), Deal: p.title, Value: 'valueMinor' in p ? money(p.valueMinor) : '', Closes: p.closeDate ? day(p.closeDate) : '', Stage: p.stage || !target ? stage?.label : '',
+      const show = { ...(target ? { 'The deal': said.deal(target) } : {}), ...(!target && track === 'engagement' ? { Kind: 'Engagement' } : {}), Deal: p.title, Value: 'valueMinor' in p ? money(p.valueMinor) : '', Closes: p.closeDate ? day(p.closeDate) : '', Stage: p.stage || !target ? stage?.label : '',
         Contact: ct ? ct.name || ct.email : '', Company: co ? co.name : newCompany ? `${newCompany} (new company)` : '', 'Next step': p.nextStep, 'Next step date': p.nextDate ? day(p.nextDate) : '', Notes: p.notes };
       return asked(call, title, show, () => {
         if (target && !crm.getDeal(target.id)) return fail('That deal was removed meanwhile. Nothing was saved in the CRM.');
@@ -227,6 +256,45 @@ export function crmTools(ctx, crm, { currency }) {
         const row = { title: d.title, value: money(d.value, d.currency), closeDate: day(d.closeDate), stage: d.stageLabel, contact: d.contactName || 'not set', company: d.companyName || 'not set' };
         return { ok: true, records: true, source: FROM_CRM, saved: { kind: 'deal', id: d.id, ...row, amount: amount(d.value), currency: d.currency || null }, text: `Saved in the CRM: ${target ? 'changed' : 'added'} the deal ${d.title} (${row.value}, closes ${row.closeDate}, ${row.stage}, contact ${row.contact}, company ${row.company}).`,
           cards: [card('Saved in the CRM', ['Deal', 'Value', 'Closes', 'Stage', 'Contact', 'Company'], [[row.title, row.value, row.closeDate, row.stage, row.contact, row.company]])] };
+      });
+    },
+  });
+
+  // ---------------- a stage move with its history row (the Sales expert only)
+  ctx.tool({
+    name: 'crm_stage_move', agents: ['closer'],
+    description: `${WHERE} Move a deal or an engagement to another stage (an engagement: First talk, NDA, MoU, Proposal, Negotiation, Contract signed, Live, Closed: lost, Closed: ended). It is written in the deal's history with the day, who did it, the paper's file and what is next. The owner approves the move first; the result says what was saved.`,
+    parameters: { type: 'object', properties: {
+      deal: { type: 'string', description: 'The deal or engagement name (or its id from an earlier answer)' },
+      to: { type: 'string', description: 'The stage to move to, by its name' },
+      day: { type: 'string', description: 'The day it happened, YYYY-MM-DD. Leave out for today.' },
+      by: { type: 'string', description: "Who on the owner's team did it: a name from his team list, or \"me\". Leave out for the owner." },
+      file: { type: 'string', description: 'The paper for this step (NDA, MoU, proposal, contract) as its path in Files. Leave out when there is none.' },
+      nextStep: { type: 'string', description: 'What is next' }, nextDate: { type: 'string', description: 'When the next step is due, YYYY-MM-DD' },
+      note: { type: 'string' } }, required: ['deal', 'to'] },
+    async run(args, call) {
+      const m = dealsBy(args?.deal); if (!m.length) return fail(`There is no deal or engagement called ${flat(args?.deal) || 'that'} in the CRM.`); if (m.length > 1) return which('deal', flat(args.deal), m, 'deal');
+      const d = m[0]; const st = crm.stages(d.track);
+      const to = stageBy(args?.to, d.track);
+      if (!to) return fail(`There is no stage called ${flat(args?.to) || 'that'} for ${d.title}. Its stages are: ${st.map(x => x.label).join(', ')}. Nothing was saved.`);
+      if (to.id === d.stage) return fail(`${d.title} is already at ${to.label}. Nothing was saved.`);
+      const at = flat(args?.day) || todayIn(zone()); if (!okDay(at)) return fail('The day must be a real day written YYYY-MM-DD, like 2026-12-04.');
+      const nextDate = flat(args?.nextDate); if (nextDate && !okDay(nextDate)) return fail('The next step date must be a real day written YYYY-MM-DD.');
+      let who = crm.you();
+      if (flat(args?.by)) { const o = teamFrom(args.by); if (o.error) return o.error; who = o.member; }
+      let file = ''; try { file = crm.stepFile(args?.file); crm.take(args?.nextStep, 'step', true); crm.take(args?.note, 'notes', true); } catch (e) { return fail(`Not saved: ${e.message}`); }
+      const nextStep = flat(args?.nextStep);
+      const next = nextStep ? `${nextStep}${nextDate ? `, by ${day(nextDate)}` : ''}` : nextDate ? `by ${day(nextDate)}` : d.nextStep ? `${d.nextStep}${d.nextDate ? `, by ${day(d.nextDate)}` : ''} (as before)` : 'not set';
+      const show = { [d.track === 'engagement' ? 'Engagement' : 'Deal']: d.companyName ? `${d.title} (${d.companyName})` : d.title, From: d.stageLabel, To: to.label, Day: day(at), By: who?.words || 'You',
+        File: file ? file.split(/[\\/]/).pop() : 'no file attached', Next: next, Note: flat(args?.note) };
+      return asked(call, `Move ${d.title} from ${d.stageLabel} to ${to.label}`, show, (dec) => {
+        const now = crm.getDeal(d.id); if (!now) return fail('That deal was removed meanwhile. Nothing was saved in the CRM.');
+        if (now.stage !== d.stage) return fail(`${d.title} moved to ${now.stageLabel} meanwhile. Nothing was saved in the CRM.`);
+        const r = crm.moveStage(d.id, { to: to.id, at, byId: who?.id || null, file, ...(nextStep ? { nextStep } : {}), ...(nextDate ? { nextDate } : {}), note: args?.note || '', approvalId: dec?.id || null });
+        const s = r.step;
+        return { ok: true, records: true, source: FROM_CRM, saved: { kind: 'step', deal: r.deal.title, from: s.fromLabel, to: s.toLabel, day: day(s.at), by: s.by, file: s.file || null, nextStep: r.deal.nextStep || null, nextDate: r.deal.nextDate ? day(r.deal.nextDate) : null },
+          text: `Moved ${r.deal.title} from ${s.fromLabel} to ${s.toLabel} on ${day(s.at)}, by ${s.by}${s.file ? `, file ${s.file.split(/[\\/]/).pop()}` : ', no file attached'}. Next: ${r.deal.nextStep ? `${r.deal.nextStep}${r.deal.nextDate ? ` by ${day(r.deal.nextDate)}` : ''}` : 'not set'}.`,
+          cards: [card('Saved in the CRM', ['Deal', 'From', 'To', 'Day', 'By', 'File', 'Next'], [[r.deal.title, s.fromLabel, s.toLabel, day(s.at), s.by, s.file ? s.file.split(/[\\/]/).pop() : 'no file attached', r.deal.nextStep || 'not set']])] };
       });
     },
   });

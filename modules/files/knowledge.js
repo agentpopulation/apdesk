@@ -4,8 +4,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { basicToMarkdown } from './convert.js';
 import { pdfToText } from './pdf-text.js';
+import { PICTURE_EXT } from './ocr.js';
 
-export const KNOWLEDGE_EXT = new Set(['.txt', '.text', '.md', '.markdown', '.log', '.json', '.tsv', '.csv', '.pdf', '.docx', '.xlsx', '.pptx']);
+export const KNOWLEDGE_EXT = new Set(['.txt', '.text', '.md', '.markdown', '.log', '.json', '.tsv', '.csv', '.pdf', '.docx', '.xlsx', '.pptx', ...PICTURE_EXT]);
 const CHUNK_SIZE = 900;
 const CHUNK_OVERLAP = 120;
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
@@ -68,13 +69,15 @@ export async function extractText(abs) {
   if (!KNOWLEDGE_EXT.has(ext)) throw Object.assign(new Error('This file type is not read into Knowledge.'), { code: 'unsupported' });
   const st = await fs.stat(abs);
   if (st.size > MAX_FILE_BYTES) throw Object.assign(new Error('This file is too large to read into Knowledge.'), { code: 'too_large' });
+  if (PICTURE_EXT.has(ext)) throw Object.assign(new Error('This is a picture. Its text is read when a model on this PC can read pictures (Models, Downloads, OCR).'), { code: 'picture' });
   const bytes = await fs.readFile(abs);
   if (ext === '.pdf') return pdfToText(bytes);
   return basicToMarkdown(bytes, ext).markdown;
 }
 
 export class Knowledge {
-  constructor({ db, dir, workspace }) { this.db = db; this.dir = dir; this.workspace = workspace; }
+  /** ocr: the Files OCR door, called on this PC only for a scanned PDF or a picture (none: their plain message stays). */
+  constructor({ db, dir, workspace, ocr = null }) { this.db = db; this.dir = dir; this.workspace = workspace; this.ocr = ocr; }
   rel(abs) { return path.relative(this.workspace, abs).split(path.sep).join('/'); }
 
   async walk(dir = this.dir, out = [], depth = 0) {
@@ -94,7 +97,16 @@ export class Knowledge {
     const rel = this.rel(abs);
     const st = await fs.stat(abs);
     let text = ''; let error = null;
-    try { text = await extractText(abs); } catch (e) { error = e.message; }
+    try { text = await extractText(abs); } catch (e) {
+      error = e.message;
+      if (this.ocr && (e.code === 'pdfNoText' || e.code === 'picture')) {
+        try {
+          const r = await this.ocr({ bytes: await fs.readFile(abs), ext: path.extname(abs).toLowerCase(), who: {}, online: false });
+          text = r.pages.length > 1 ? r.pages.map((p) => `[page ${p.n}]\n${p.text}`).join('\n\n') : r.text;
+          error = null;
+        } catch { /* no model here can see, or the read failed: the plain message stays */ }
+      }
+    }
     const pieces = [];
     for (const region of pageRegions(text)) for (const piece of chunkText(region.text)) pieces.push({ text: piece, page: region.page });
     this.db.transaction(() => {

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as hw from './hardware.js';
 import { UPSTREAM_TERMS, PROVIDER_TERMS, safeFirst } from './catalog.js';
+import { loadCategories, joinFit } from './categories.js';
 import providersFile from '../../app/core/providers.json' with { type: 'json' };
 import { ROUTER_NAME, chatOnly } from '../../app/core/model-door.js';
 
@@ -91,7 +92,7 @@ export async function activate(ctx) {
     try { return { r: await ctx.model.chat({ model: pick, messages: TEST_PROMPT, purpose: 'small', signal: timer, timeoutMs: ms, deadlineMs: ms + 1000 }) }; }
     catch (e) {
       const last = e.attempts?.at(-1)?.error || '';
-      const late = timer.aborted || /No answer within|aborted due to timeout|timeout/i.test(last + ' ' + e.message);
+      const late = timer.aborted || e.why === 'timeout' || /No answer within|aborted due to timeout|timeout/i.test(last + ' ' + e.message);
       return { e, late };
     }
   }
@@ -339,8 +340,20 @@ export async function activate(ctx) {
     return { currency: S('currency'), today: (u.today || []).map(r => ({ label: ctx.model.label(r.provider, r.model), provider: r.provider, model: r.model, calls: r.calls, failed: r.calls - (r.ok || 0), cost: r.cost || 0, unknown: r.unknown || 0, atList: r.atList || 0, tokens: (r.input || 0) + (r.output || 0) })) };
   }
   async function hardware(force = false) {
-    if (!lastHardware || force) { lastHardware = await hw.scan(); ctx.kv.set('hardware', lastHardware); }
+    // a scan saved before the rule of thumb was written down (or before Apple silicon was told apart) is taken again
+    if (!lastHardware || force || !/rule of thumb/.test(lastHardware.line || '')) { lastHardware = await hw.scan(); ctx.kv.set('hardware', lastHardware); }
     return lastHardware;
+  }
+  // ---------- Downloads by category: the shipped list, with this PC's fit, what is installed, and prices in the owner's currency
+  loadCategories((...a) => ctx.log(...a));
+  async function categories() {
+    const [h, o] = await Promise.all([hardware(), ctx.model.ollamaModels().catch(() => ({ ok: false, models: [] }))]);
+    const rates = providersFile.usdRates || {}; const want = S('currency');
+    const currency = rates[want] ? want : 'USD';   // a currency without a known rate: the list price as it was written
+    const files = ctx.modules.api('files');
+    const names = (o.models || []).map(m => m.name);
+    const joined = joinFit(loadCategories(), { budgetGb: h.budgetGb, ocrDoor: typeof files?.ocr === 'function', installed: names, rate: rates[currency] || 1 });
+    return { ...joined, currency, online: S('online') !== false, hardware: { line: h.line, budgetGb: h.budgetGb }, ollama: { ok: !!o.ok, models: names }, ocr: { door: typeof files?.ocr === 'function', model: S('ocr.model') || '' } };
   }
 
   // ---------- routes
@@ -403,6 +416,7 @@ export async function activate(ctx) {
   R('POST', '/lan/probe', async ({ body }) => probeModels(lanUrl(body?.baseUrl)));
   R('GET', '/litellm', () => litellm());
   R('GET', '/hardware', async ({ query }) => hardware(query.force === '1'));
+  R('GET', '/categories', () => categories());
   R('GET', '/usage', () => usage());
 
   ctx.tool({

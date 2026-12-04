@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { testDesk } from '../../test/helpers/desk.js';
-import { recommend } from './hardware.js';
+import { recommend, isAppleSilicon, fitsGb } from './hardware.js';
 import { safeFirst } from './catalog.js';
 import { lanUrl, plainError } from './server.js';
 
@@ -116,4 +116,19 @@ test('the newer local picks: offered where they fit, said to be too large where 
     assert.doesNotMatch(b.why, /\b(best|fastest|leading|verified)\b/i);
   }
   assert.ok(small.picks.findIndex(p => p.fits) < small.picks.findIndex(p => p.tag === 'inkling-2-mini'), 'what fits comes before what does not');
+});
+
+test('a Mac with Apple silicon shares its memory with the graphics: 32 GB fits a 20 GB model, and the line says it is a rule of thumb', () => {
+  assert.ok(isAppleSilicon({ manufacturer: 'Apple', brand: 'M2 Max' }, { platform: 'darwin', arch: 'arm64' }));
+  assert.ok(isAppleSilicon({}, { platform: 'darwin', arch: 'arm64' }));
+  assert.ok(!isAppleSilicon({ manufacturer: 'Intel' }, { platform: 'darwin', arch: 'x64' }));
+  assert.ok(!isAppleSilicon({ manufacturer: 'Qualcomm' }, { platform: 'win32', arch: 'arm64' }));
+  const mac = recommend({ ramGb: 32, gpu: null, unified: true });
+  assert.ok(mac.picks.find(p => p.tag === 'inkling-2-mini').fits, 'its maker says a 32 GB Mac runs it');
+  assert.ok(mac.picks.find(p => p.tag === 'qwen3.8').fits);
+  assert.ok(!mac.picks.find(p => p.tag === 'llama3.3:70b').fits);
+  assert.equal(mac.maxParamsB, 32);
+  assert.match(mac.line, /shared/i); assert.match(mac.line, /rule of thumb/i);
+  assert.ok(fitsGb(20, mac.budgetGb)); assert.ok(!fitsGb(20, recommend({ ramGb: 32, gpu: null }).budgetGb), 'a PC without shared memory keeps the old rule');
+  assert.match(recommend({ ramGb: 16, gpu: null }).line, /rule of thumb/i);
 });

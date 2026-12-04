@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import { shortcuts, userFolders, cmdAppsRemove, realRunner, consoleAsk, STAGE, OLD } from './install.mjs';
 const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // what an AP Desk folder can hold when setup\installed.txt is missing (a folder that was unpacked, not installed)
-const KNOWN = ['app', 'modules', 'vendor', 'node_modules', 'setup', 'start.bat', 'stop.bat', 'install.bat', 'start.sh', 'start.command', 'README.md', 'LICENSE', 'NOTICE', 'ATTRIBUTION.md', 'CHANGELOG.md', 'package.json', 'package-lock.json'];
+const KNOWN = ['app', 'modules', 'vendor', 'node_modules', 'setup', 'start.bat', 'stop.bat', 'install.bat', 'start.sh', 'start.command', 'stop.sh', 'stop.command', 'README.md', 'LICENSE', 'NOTICE', 'ATTRIBUTION.md', 'CHANGELOG.md', 'package.json', 'package-lock.json'];
 const LAST = new Set(['runtime', 'uninstall.bat', 'data', 'backups']);   // removed by uninstall.bat, or only on DELETE
 
 export function programList(dir) {
@@ -23,7 +23,7 @@ export async function uninstall({ dir = HERE, run = realRunner, ask = consoleAsk
   const folders = userFolders(run);
   if (folders) {
     const s = shortcuts(dir, folders);
-    for (const sc of [...s.menu, s.desktop, s.startup]) fs.rmSync(sc.lnk, { force: true });
+    for (const sc of [...s.menu, s.desktop, s.desktopStop, s.startup]) fs.rmSync(sc.lnk, { force: true });
     try { fs.rmdirSync(s.menuFolder); } catch {}                     // only when it is empty
     say('  Removed the shortcuts.');
   } else say('  Windows did not say where your Start menu is. Remove any AP Desk shortcuts yourself.');

@@ -412,6 +412,84 @@ Corrections from two independent tests of 0.2.0 on real free models (24 and 25 N
 ### Models
 - Two newer local models are offered where they fit the PC: Qwen3.8 and Inkling 2 Mini, added on 4 Dec 2026 from the Ollama library's pages. Both are described in their makers' words and marked "not yet tried on this desk".
 
+## 0.3.0 (4 Dec 2026)
+
+Built for an owner who weighs up companies: research a company, find its people, keep them in the CRM, follow its news and track the engagement from first talk to signing. Mail and scanned papers can now feed that work. Install, start and stop are one click each. Measured on 4 Dec 2026 on Linux: `npm test` 1,556 of 1,557 passed in the full run; the one that failed still expected the old list of Windows shortcuts, was corrected, and its file then passed when run again (20 of 20). Start-up check: 38 modules found, 20 on, 47 places opened in a real browser, 0 with problems. What was not checked is listed under "Known weak points".
+
+### Companies (CRM)
+- A company can be a buyer, seller, partner, investor, competitor or other, several at once; your old customers show as buyers.
+- Companies opens on a board by engagement stage (No engagement, First talk, NDA, MoU, Proposal, Negotiation, Contract signed, Live), with a Table view and a This week view counted from Monday in your time zone.
+- Filter companies by kind, by your person on the deal and by stage; the desk remembers your filters.
+- Each company has its own page: the research brief with its pages and read days, kinds, your person, contacts, people to Keep or Drop, engagement history with dates, who and files, news and mail.
+- Every stage move is kept with the day, who did it, the paper and the next step. The Sales expert can move a stage only after you approve a card that says which one, from and to, the day, who, the file or "no file attached", and what is next.
+- A Team box lists the people on your side by name only, and you name who looks after each company and deal. They get no access to the desk.
+- Moving an engagement can make the paper from your own template in Files › templates: the desk fills in names and dates word for word, leaves [to fill] where it has nothing, and saves it as a DRAFT in Files › deals with the line that it is not legal advice. With no template, the page tells you where to put one and offers no ready-made legal text.
+
+### Company research, people and news
+- Research can make a company brief: the same seven lines for every company (what it does, size, places, people named on its own pages, news of the last 90 days, what it sells or buys, and the pages read), each line with the page it came from, the day it was read and the exact words found there.
+- Anything no page said shows "not checked"; news shows "none found on the pages read". Without a site the brief does not guess: it lists the sites it found with that name and asks which one you mean.
+- A page that tries to give the desk instructions is left out of the brief, and the brief says why. A company brief never sends a page to an outside reading service.
+- Find people at a company: the desk reads only the company's own pages, its public filings and news that names it, and lists each person with the page and the day it was read. Nothing is saved until you press Keep, and a dropped person is not suggested again.
+- The people search never guesses a mail address from a name, never keeps a private address such as gmail, and never opens sign-in networks or people-finder sites.
+- Follow news on up to 10 companies: one check a day for all of them. A story is kept only when it names the company by its site or exact name.
+
+### Mail
+- Mail keeps the text of every message in your inbox, whoever sent it, and older mail stays when you check again. "Load older" brings in earlier messages. Search your kept mail on this PC, or the whole mailbox on the mail server.
+- Mail sent only as HTML shows as plain readable text. Hidden text (also text hidden by a style sheet, pushed off screen or in see-through colour), scripts and tracking pictures are removed, and no address in a mail is ever opened.
+- Attachments are listed with what their name says they are, what they really are, and their size. PDFs and Word, Excel and PowerPoint files can be read as text; a file that pretends to be something else is not opened. "Save to Files" puts an attachment under Files › mail › month › sender and never overwrites an earlier copy.
+- A reply draft stays in the same conversation and goes to the person who wrote. If the mail asks for replies to go somewhere else, you see that address, and it is never used unless you choose it.
+- A sender on your allowed list counts as allowed only when the mail server confirms the mail really came from that sender's domain.
+- Agents (the Manager and the Sales expert) can search your kept mail, read a message and its attachments, and write a reply draft. Nothing is sent until you press Approve and send. When a sender is not allowed or could not be confirmed, agents get only a short summary written by a model with no tools.
+- Outlook and Microsoft 365 mailboxes can be added with Sign in with Microsoft, with no password: the desk shows a short code and an address to open on any device. It needs the Application (client) ID of your own free Microsoft app registration; the form shows the steps. Sign-ins are kept only in the desk's key store.
+- The account form gives a plain setup line for Gmail / Google Workspace, Zoho Mail and other mailboxes.
+- When your mail is connected, mail from a company's own domain shows on that company's page and the sender is added as a contact marked "from mail", with Undo. This happens only when the mail server confirms the sender; no-reply and shared addresses such as info@ or billing@ are never added.
+- An NDA, MoU, proposal or contract sent by a company you track asks you "move the engagement to this stage?". The stage only moves when you say yes.
+- If Check mail is stopped partway, or more mail arrives than one check takes, the next Check mail brings in the rest.
+- Messages over 25 MB are not downloaded; the desk shows the sender and subject and says the message is too large to read here.
+
+### Reading scans and pictures
+- Files can read the text of scanned PDFs and pictures (PNG, JPEG, GIF, WebP) with a model on this PC that can see pictures. Select the file and press "Read the text".
+- "Read with an online model" first names the model and says the file will leave this PC. Nothing is sent until you press "Send this file and read it". Agents can read a scan on this PC only.
+- Every read says which model read it and whether the file stayed on this PC. If no model on this PC can read pictures, one plain sentence tells you where to get one.
+- A picture or a scanned page goes only to a model that can see pictures; the desk no longer answers about a picture it could not see.
+- Scanned PDFs and pictures in the Knowledge folder can be searched by their words once a model on this PC can read pictures.
+
+### Models
+- Models has a Downloads tab: models sorted into 20 kinds (chat, coding, reading scans, speech to text, translation, music, video and more), each split into On this PC and Online. Each shows its size, whether it fits this PC, what the desk can do with it today, one plain licence line, and where it was listed, with the date. Each one says it has not yet been tried on this desk.
+- Every model is listed whatever its licence, for example "Licence: Apache 2.0" or "... · personal use only, per its maker". The choice is yours.
+- Models listed on 4 Dec 2026 are in their categories: Inkling 2 Mini, Nemotron 3.5 Bolt E4B, DaisyRose 27B, Ternary Bonsai 2.5 27B and Hy-MT3 translation. Raon-1 mini, SenseNova-Loop, Nemotron Rerank, GigaChat4 and Aion are listed as links, each with the plain reason the desk cannot run it yet.
+- Ollama is optional: four of these files download straight into the desk's own engine with "Download for the built-in engine". Each download asks you first.
+- You can pick a small helper model for quick jobs such as search words and page steps, and the model that reads scans.
+- Models on this PC get a fixed amount of room for text, worked out from your PC's memory or a number you set. The desk's own engine uses a longer context on PCs with more memory, up to 64K tokens. When an ask holds more text than a model can take, the desk says so in one sentence.
+- A Mac with Apple silicon is judged by its shared memory.
+- OpenCode added as a paid provider. Its free models work only inside the OpenCode app, so the desk does not list them. Notes on free plans were read again on 4 Dec 2026 and each provider's card shows its own note.
+
+### Long tasks
+- Long chat replies that use many tools stay within what a small local model can read: older tool results are shortened to a short line once the reply gets long, and the two newest stay in full. Your own words are never shortened or rewritten.
+- The date and time line and what the desk remembers about you sit at the end of the agent's instructions, so a local model can reuse the rest from one question to the next. The gain in speed has not been measured.
+
+### Install, start and stop
+- The installer opens with AP DESK in block letters in saffron, white and green, then a few short lines on what the desk is, read from the program itself. Each step draws a tricolour progress bar once that step has really finished; if a step fails, the bar stops there and says why.
+- The installer window does not close by itself: it ends with where AP Desk is, how to open and stop it, where your data and saved files are, and waits at [1] Launch AP Desk, [2] Open Web UI, [Q] Exit.
+- Two Desktop icons on Windows: AP Desk (starts it, or just opens it if it already runs) and Stop AP Desk. Clicking AP Desk twice starts one desk, not two. Uninstall removes both icons.
+- While AP Desk runs on Windows, its icon sits by the clock: hover says it is running, a click opens it, and right-click offers Open AP Desk and Stop AP Desk.
+- On Linux, `setup/install.sh` adds AP Desk to the applications menu and the Desktop with its icon; right-clicking it offers Open AP Desk and Stop AP Desk, and `stop.sh` stops the desk. A tray icon appears when the program yad is installed.
+- On a Mac, double-click `start.command` to start and the new `stop.command` to stop. There is no menu bar icon yet.
+
+### Where your files are saved
+- Settings has a new section, Where your files are saved. It shows the full folder path and lets you choose another folder on this PC. Each person chooses their own.
+- When you change the folder you can copy your files and switch, or switch without copying. Copied files are counted and size-checked before the switch; if anything does not match, nothing changes, and your old folder is never deleted.
+- The desk refuses folders that could lose or mix up files, such as a whole drive, a system folder or the desk's own program folder, and says why. A network folder needs your "I understand" first.
+- Your files folder has the same set of folders every time (reports, tables, drafts, documents, mail, deals, templates, meetings, inbox, knowledge) and a short README.txt that says what goes where. Backups include it wherever you put it.
+
+### Smaller changes
+- Agent pickers and the Tracker name agents by role and own name, and the side panel shows a new name at once.
+- A module card says in plain words what a module asks you before doing, for example "to write a file".
+- Papers are saved under their own name with capitals kept, for example NDA-Acme-Tools-DRAFT.docx; path parts, leading dots and Windows device names are cleaned out of the name first.
+- A stage move whose paper was moved or deleted says so on the company page.
+- Questions from mail papers ("Move the engagement to MoU?") count among the things waiting for you this week.
+- When one model cannot take a long ask and another one answers, the chat shows one plain line under the reply saying so.
+
 ### Known weak points
 Each line that names a result carries the date it was measured. A line without a date is a limit of the design or of the code as of 22 Nov 2026.
 - Website rules apply only while the Network module is on, and an open auto-approve window lets an "ask first" site through.
@@ -437,4 +515,5 @@ Each line that names a result carries the date it was measured. A line without a
 - Release 0.2.0, as of 24 Nov 2026: approving from a phone was not tried on a real phone. "Write the rest with a model" in Build your own module has not produced an accepted module on a free model in our runs. Saving meeting notes to a contact or company was pressed in the server test only, not in a browser. The CRM corrections were then tried by an independent tester on 24 and 25 Nov 2026: 47 passed, 3 partial, 0 failed of 50.
 - The module check reads text. A member reached by a name worked out while the module runs (x[name]) can hide what it reaches; the label counts those places and the desk closes the way from there to code made from text, but a module still runs with the desk's own powers. Add one only from someone you would run a program from.
 - A plain fact an agent chooses to remember is kept without asking, even from a pasted meeting; only standing instructions ask.
+- Release 0.3.0, as of 4 Dec 2026, not checked: a real mailbox of any kind (Gmail, Zoho, other IMAP, Outlook / Microsoft 365) and a real Microsoft sign-in, which were tried against stand-ins only; a real model reading a real scan or picture; the new installer screen, the Desktop icons and the icon by the clock on Windows; the Linux launcher and tray icon on a real desktop; macOS. The order of the free OpenRouter models was not set by a real test, because no working key was at hand. The 17 acceptance asks were not re-run after the change to the order of the agent's instructions, and the gain in speed was not measured. The models in Downloads are listed from their makers' pages and were not tried on this desk. One real ask each was made for the company brief, the people search and the mail tools, on free models; everything else in this release was checked with stand-in models. Independent testers have not tried 0.3.0.
 - Release 0.2.1, as of 4 Dec 2026: the corrections were checked by the project's own tests and, for the chat corrections, by single asks on free models. The independent testers have not tried 0.2.1, and the 17 acceptance asks have not been re-run. In the first-user test of 0.2.0, approving from a phone could not be checked (no home network in the test).

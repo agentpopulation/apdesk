@@ -1,0 +1,74 @@
+Authentication-Results: mx.desk.example; dkim=pass header.d=partner.example
+ header.s=s1; spf=pass smtp.mailfrom=asha@partner.example; dmarc=pass
+ header.from=partner.example
+From: Asha Rao <asha@partner.example>
+To: me@desk.example
+Cc: team@desk.example
+Reply-To: collect@else.example
+In-Reply-To: <order-6@desk.example>
+References: <order-5@partner.example> <order-6@desk.example>
+Subject: Order and invoice
+Message-ID: <order-7@partner.example>
+Date: Sat, 21 Nov 2026 04:30:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="--_NmP-8fc183d7cdda5998-Part_1"
+
+----_NmP-8fc183d7cdda5998-Part_1
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Hello,
+The invoice and the order are attached.
+Asha
+----_NmP-8fc183d7cdda5998-Part_1
+Content-Type: application/pdf; name=invoice.pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=invoice.pdf
+
+JVBERi0xLjMKJf////8KNyAwIG9iago8PAovVHlwZSAvUGFnZQovUGFyZW50IDEgMCBSCi9NZWRp
+YUJveCBbMCAwIDYxMiA3OTJdCi9Db250ZW50cyA1IDAgUgovUmVzb3VyY2VzIDYgMCBSCi9Vc2Vy
+VW5pdCAxCj4+CmVuZG9iago2IDAgb2JqCjw8Ci9Qcm9jU2V0IFsvUERGIC9UZXh0IC9JbWFnZUIg
+L0ltYWdlQyAvSW1hZ2VJXQovRm9udCA8PAovRjEgOCAwIFIKPj4KL0NvbG9yU3BhY2UgPDwKPj4K
+Pj4KZW5kb2JqCjUgMCBvYmoKPDwKL0xlbmd0aCAxMjkKL0ZpbHRlciAvRmxhdGVEZWNvZGUKPj4K
+c3RyZWFtCnicZcu7CgIxEEbhfp7ifwF1LpkZAyGFoIWdkE6slk23he/fyIqd7eE7AgbjIGBkVSwb
+vUn+2mX8oiAVKXK0c8HY6HQTiGJMerZSY+1QRsvoUEeLGTUsXNmKqa4dwWjKHc5oXjpk5zGzhMSi
+HCX9y8Xc2Hhf+IVxp+ugB30ApS4jJQplbmRzdHJlYW0KZW5kb2JqCjEwIDAgb2JqCihQREZLaXQp
+CmVuZG9iagoxMSAwIG9iagooUERGS2l0KQplbmRvYmoKMTIgMCBvYmoKKEQ6MjAyNjEyMDQwNjI4
+NDZaKQplbmRvYmoKOSAwIG9iago8PAovUHJvZHVjZXIgMTAgMCBSCi9DcmVhdG9yIDExIDAgUgov
+Q3JlYXRpb25EYXRlIDEyIDAgUgo+PgplbmRvYmoKOCAwIG9iago8PAovVHlwZSAvRm9udAovQmFz
+ZUZvbnQgL0hlbHZldGljYQovU3VidHlwZSAvVHlwZTEKL0VuY29kaW5nIC9XaW5BbnNpRW5jb2Rp
+bmcKPj4KZW5kb2JqCjQgMCBvYmoKPDwKPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL0NhdGFs
+b2cKL1BhZ2VzIDEgMCBSCi9OYW1lcyAyIDAgUgo+PgplbmRvYmoKMSAwIG9iago8PAovVHlwZSAv
+UGFnZXMKL0NvdW50IDEKL0tpZHMgWzcgMCBSXQo+PgplbmRvYmoKMiAwIG9iago8PAovRGVzdHMg
+PDwKICAvTmFtZXMgWwpdCj4+Cj4+CmVuZG9iagp4cmVmCjAgMTMKMDAwMDAwMDAwMCA2NTUzNSBm
+IAowMDAwMDAwNzgwIDAwMDAwIG4gCjAwMDAwMDA4MzcgMDAwMDAgbiAKMDAwMDAwMDcxOCAwMDAw
+MCBuIAowMDAwMDAwNjk3IDAwMDAwIG4gCjAwMDAwMDAyMzggMDAwMDAgbiAKMDAwMDAwMDEzMSAw
+MDAwMCBuIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAwMDA2MDAgMDAwMDAgbiAKMDAwMDAwMDUy
+NSAwMDAwMCBuIAowMDAwMDAwNDM5IDAwMDAwIG4gCjAwMDAwMDA0NjQgMDAwMDAgbiAKMDAwMDAw
+MDQ4OSAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9TaXplIDEzCi9Sb290IDMgMCBSCi9JbmZvIDkgMCBS
+Ci9JRCBbPGM1ZTZiZWE0YTczZGUzYWUwNzYxMmUyYmU0MjVlMTdjPiA8YzVlNmJlYTRhNzNkZTNh
+ZTA3NjEyZTJiZTQyNWUxN2M+XQo+PgpzdGFydHhyZWYKODg0CiUlRU9GCg==
+----_NmP-8fc183d7cdda5998-Part_1
+Content-Type: image/png; name=b.png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=b.png
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmM
+IQAAAABJRU5ErkJggg==
+----_NmP-8fc183d7cdda5998-Part_1
+Content-Type:
+ application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+ name=order.docx
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=order.docx
+
+UEsDBBQAAAgIAJczhF3muHRrXgAAAGIAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbBXMyw2DMAwA
+0FVQ7sSBQw8VnyVYIIpcQMR2FFsobI/6BnjT2ih3N1Y9hWc3+ODWZdqegto1yqyzO8zKF0DTgRTV
+S0FulH9SKZp6qTuUmK64I4whfCAJG7L19j8cLC9QSwMEFAAACAgAlzOEXSH5C0qUAAAAyAAAABEA
+AAB3b3JkL2RvY3VtZW50LnhtbEXOyw3DIBAE0FYQBQCJohyQ7dSQErBZfySWRQuOcfcRziGXN5fR
+aLpXxSA+wHmj2MubMvI1dIf1NO0IsYiKIWZ79HItJVmt87QCuqwoQawYZmJ0JSviRR/EPjFNkPMW
+Fwz6bsxTo9uibJMj+bNlanCjDO/dcQEOpyD2wFY8jBipQhY0iwJOdbrVmnyZLn9T+n9z+AJQSwEC
+FAMUAAAICACXM4Rd5rh0a14AAABiAAAAEwAAAAAAAAAAAAAApIEAAAAAW0NvbnRlbnRfVHlwZXNd
+LnhtbFBLAQIUAxQAAAgIAJczhF0h+QtKlAAAAMgAAAARAAAAAAAAAAAAAACkgY8AAAB3b3JkL2Rv
+Y3VtZW50LnhtbFBLBQYAAAAAAgACAIAAAABSAQAAAAA=
+----_NmP-8fc183d7cdda5998-Part_1--

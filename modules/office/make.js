@@ -230,3 +230,14 @@ export function slug(title, fallback = 'file') {
   const s = String(title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
   return s || fallback;
 }
+
+/** A file name the caller chose, kept as written (case and dashes) after removing what no file name may hold: \\ / : * ? " < > |
+ *  and control characters, leading dots, trailing dots and spaces. Windows device names (CON, NUL, COM1...) get a
+ *  leading underscore. Nothing left: ''. Never a path: no folder part survives. */
+export function fileNameOf(name, ext = '') {
+  let s = String(name ?? '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '').trim();
+  if (ext && s.toLowerCase().endsWith('.' + ext.toLowerCase())) s = s.slice(0, -ext.length - 1);
+  s = s.replace(/^[.\s]+/, '').slice(0, 100).replace(/[.\s]+$/, '');
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(s)) s = '_' + s;
+  return s;
+}

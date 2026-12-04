@@ -62,13 +62,25 @@ export class LocalEngine {
    *  used later, so memory free now is only a note (freeNote in plan), never a reason to refuse. */
   budget(hw, build) {
     if (build?.gpu === 'vulkan' && hw?.gpu) return Number(hw.gpu.vramGb) * 0.9;
-    return (Number(hw?.ramGb) || 0) * 0.6;
+    return (Number(hw?.ramGb) || 0) * (hw?.unified ? 0.75 : 0.6);   // a Mac with Apple silicon: shared memory, as in hardware.js
+  }
+  /** The context the engine starts the model with, from the memory left after its file: in steps of 8192 tokens, from the
+   *  model's own ctx up to CTX_CEILING, never above the context its page or file gives (ctxMax). The memory per 8192 tokens
+   *  is the pin's own estimate (needsGb less the file), so a model without room keeps its 8192. A rule of thumb, not a test. */
+  ctxFor(m, hw, build) {
+    const floor = Number(m?.ctx) || 8192; const fileGb = Number(m?.size) / 1e9 || 0;
+    const per8k = Math.max(0.25, (Number(m?.needsGb) || fileGb) - fileGb);
+    const room = this.budget(hw, build) - fileGb;
+    const top = Math.min(CTX_CEILING, Number(m?.ctxMax) || CTX_CEILING);
+    const want = Math.floor(room / per8k) * 8192;
+    return Math.max(Math.min(floor, top), [65536, 32768, 16384, 8192].find(n => n <= want && n <= top) || 0);
   }
   fits(m, hw, build) { return m.needsGb <= this.budget(hw, build); }
   /** The largest model that fits. With no graphics card the engine can use (a processor build), at most noGpuMax. */
   pickModel(hw, build, { capped = true } = {}) {
     const cap = capped ? this.noGpuCap(build) : null;
-    return [...this.pins.models.list].sort((a, b) => b.size - a.size).find(m => (!cap || m.size <= cap.size) && this.fits(m, hw, build)) || null;
+    // a model from the Downloads list (auto false) is never picked by itself, only when the owner asks for it
+    return [...this.pins.models.list].filter(m => m.auto !== false).sort((a, b) => b.size - a.size).find(m => (!cap || m.size <= cap.size) && this.fits(m, hw, build)) || null;
   }
   noGpuCap(build) { return build?.gpu === 'cpu' ? this.pin(this.pins.models.noGpuMax) : null; }
   pin(id) { return this.pins.models.list.find(m => m.id === id) || null; }
@@ -214,6 +226,8 @@ export class LocalEngine {
   installedNow() { const c = this.cfg(); return !!(c.engine && c.model && fs.existsSync(this.serverPath(c.engine)) && fs.existsSync(this.modelPath(c.model))); }
   usable() { return this.cfg().on && !this.closed && this.installedNow(); }
   toolsOk() { return !!this.pin(this.cfg().model?.id)?.tools; }
+  /** Pictures need a picture projector (mmproj) loaded with the model. The engine loads none yet, so it never says it can see. */
+  visionOk() { return false; }
   modelId() { return this.cfg().model?.id || null; }
   status() {
     const c = this.cfg(); const mine = this.downloads.all().filter(d => d.kind === KIND && ['waiting', 'queued', 'running', 'paused'].includes(d.state)).map(d => this.downloads.out(d));
@@ -248,6 +262,7 @@ export class LocalEngine {
     if (this.panic.halted) throw Object.assign(new Error('Everything is stopped. Press Resume first.'), { code: 'halted' });
     if (!this.usable()) throw new Error('The local model is not installed or is switched off.');
     const c = this.cfg(); const m = this.pin(c.model.id);
+    const hw = await this.hardware(); const ctx = this.ctxFor(m || {}, hw, this.pickBuild(hw));
     const server = this.serverPath(c.engine); const model = this.modelPath(c.model);
     if (fs.statSync(model).size !== c.model.size) throw new Error('The model file is not the size it was when it was checked. Remove it and get it again.');
     this.stoppedBy = null; this.lastError = null; this.phase = 'starting'; this.changed();
@@ -255,7 +270,7 @@ export class LocalEngine {
     const run = path.join(this.dir, 'run'); fs.mkdirSync(run, { recursive: true });
     const keyFile = path.join(run, 'key-' + process.pid + '.txt');
     fs.writeFileSync(keyFile, key + '\n', { mode: 0o600 });
-    const args = ['--model', model, '--host', '127.0.0.1', '--port', String(port), '--ctx-size', String(m?.ctx || 8192), '--api-key-file', keyFile,
+    const args = ['--model', model, '--host', '127.0.0.1', '--port', String(port), '--ctx-size', String(ctx), '--api-key-file', keyFile,
       '--alias', c.model.id, '--parallel', '1', '--jinja', '--no-webui', '--offline', ...(m?.serverArgs || [])];
     const env = { ...process.env }; for (const k of Object.keys(env)) if (/^(LLAMA|HF|GGML|HUGGING)_/i.test(k)) delete env[k];   // no outside setting may switch on its tools, tunnels or downloads
     const child = spawn(server, args, { cwd: path.dirname(server), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -324,6 +339,7 @@ export class LocalEngine {
 }
 
 export const LOCAL_NAME = NAME;
+const CTX_CEILING = 65536;   // the desk's own ceiling: room for a long task without filling the memory
 const TOO_BIG = 'This model needs more memory than this PC has. It may be very slow or not start.';
 const GiB = 1024 ** 3;
 /** The scan's memory figures when they are usable; else the system's own count (os.totalmem, os.freemem), and the plan says so.

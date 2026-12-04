@@ -24,10 +24,13 @@ rem 2. The port: the remembered one, else 3445, else the next free one when anot
 for /f %%p in ('node "%~dp0setup\check.mjs" port') do set "APD_PORT=%%p"
 if not defined APD_PORT goto :fail
 
-rem 3. Already running? Just open it.
+rem 3. Already running? Say so, make sure its icon is by the clock (never a second one), and just open it.
 node "%~dp0setup\check.mjs" running >nul 2>nul
 if errorlevel 1 goto :start
+node "%~dp0setup\check.mjs" status
+node "%~dp0setup\tray.mjs" start
 if "%OPEN%"=="yes" call "%~dp0setup\open.bat" desk
+timeout /t 5 >nul
 exit /b 0
 
 :start
@@ -39,6 +42,8 @@ if "%OPEN%"=="yes" call "%~dp0setup\open.bat" starting
 rem 4. In this window: open the desk once it answers, and run the desk here. 75 means it asked to be started again.
 if "%OPEN%"=="yes" start "" /min cmd /c "node "%~dp0setup\check.mjs" wait && call "%~dp0setup\open.bat" desk"
 echo AP Desk is starting at http://127.0.0.1:%APD_PORT%/  Closing this window stops it.
+rem The icon by the clock shows it runs: click it to open the desk, right-click it to stop. It goes when the desk stops.
+node "%~dp0setup\tray.mjs" start
 rem A proxy set for this PC in HTTPS_PROXY or HTTP_PROXY is used for the desk's own web calls (Node reads it when
 rem NODE_USE_ENV_PROXY is 1). This PC itself never goes through the proxy.
 if not defined NODE_USE_ENV_PROXY if defined HTTPS_PROXY set "NODE_USE_ENV_PROXY=1"
@@ -70,10 +75,12 @@ if "%OPEN%"=="no" set "BG=open nowindow"
 node "%~dp0setup\background.mjs" %BG%
 if errorlevel 1 goto :fail
 if "%OPEN%"=="yes" echo AP Desk is starting in the background and opens in its own window in a moment.
+if "%OPEN%"=="yes" timeout /t 5 >nul
 exit /b 0
 
 :fail
 echo.
 echo AP Desk could not start. Read the lines above, or run setup\setup.bat yourself.
-pause
+echo Press any key to close this window.
+pause >nul
 exit /b 1

@@ -13,13 +13,16 @@ const r = await ctx.model.chat({
   temperature?, maxTokens?,
   purpose: 'chat'|'plan'|'research'|'draft'|'council'|'embed'|'vision'|'code'|'small',  // for logs, spend and model picks
   model?: { provider, model },  // explicit pick (Models page "test this", Council seats). Still goes through the door.
+  localOnly?: true,             // models on this PC only (Ollama, the desk's own engine); never a LAN node or anything online
   signal?: AbortSignal,         // chained with Panic
   onDelta?: (text) => void,     // streaming; the final r.text is complete either way
   onReset?: () => void,         // a target streamed some text and then failed: clear it, the next target streams afresh
   streamGapMs?, deadlineMs?, timeoutMs?   // per-call limits, see Time limits
 });
 // r = { text, json?, toolCalls: [{ id, name, args }], model: 'qwen2.5:14b', provider: 'ollama',
-//       label: 'Ollama · qwen2.5:14b', usage: { input, output }, ms, attempts: [{ provider, model, ok, error? }] }
+//       label: 'Ollama · qwen2.5:14b', local: true, usage: { input, output }, ms, attempts: [{ provider, model, ok, error? }] }
+// r.local: the call stayed on this PC (Ollama or the desk's own engine).
+// r.notice: one plain sentence when a model said the ask was too long for it and a later one answered.
 ```
 
 `ctx.model.embed({ texts, agentId? })` -> `{ vectors, model, provider }` (Ollama embedding model or a keyed provider; the door says `unavailable` cleanly when none can).
@@ -34,7 +37,7 @@ const r = await ctx.model.chat({
 
 `ctx.model.resolve(agentId)` -> `{ main: { provider, model }, fallback: { provider, model } | null, chain: [...] }`.
 
-Errors: the door throws `ModelError` with `code` in `offline`, `halted` (Panic), `no_provider`, `all_failed`, `aborted`. The message is a plain sentence for the owner. `r.attempts` lists everything tried.
+Errors: the door throws `ModelError` with `code` in `offline`, `halted` (Panic), `no_provider`, `all_failed`, `aborted`, `no_vision` (a picture call and no model the owner has can see), `no_local_vision` (the same with `localOnly`). A call that ends because the ask was longer than every model could take has `why: 'too_long'` and says so in one sentence. The message is a plain sentence for the owner. `r.attempts` lists everything tried.
 
 ## Providers
 
@@ -43,7 +46,7 @@ Errors: the door throws `ModelError` with `code` in `offline`, `halted` (Panic),
 | `router` | router | The built-in free models, shown as **Free API by Agent Population Desk** on the Models page and **Free API** wherever space is tight (reply labels, the line under the message box, pills, notices). Both forms live in one place: `freeRouter.name` and `freeRouter.shortName` in `providers.json`, exported as `ROUTER_NAME`. Internal ids stay `router` (`router.*` settings, `/router/v1`). The owner may also run his own OpenAI-compatible router ("Your own router"); base URL setting `router.baseUrl`, default `http://127.0.0.1:8787/v1`. Free no-sign-in models **on by default**; switch `router.enabled`. Optional key. | on |
 | `ollama` | local | `http://127.0.0.1:11434` (`ollama.baseUrl`). Lists installed models. Used when Offline. | on |
 | `llama` | local | "Local model on this PC": llama.cpp's own server, fetched and run by the desk on loopback, files under `<data>/llama`. After `ollama` in the chain once installed. Used when Offline. Gets `LOCAL_FIRST_MS` for its first call. | on once the owner gets a local model |
-| `openai`, `anthropic`, `openrouter`, `groq`, `gemini`, `mistral`, `deepseek`, `together`, `fireworks`, `cerebras`, `xai`, `custom` | keyed | Several keys per provider, each with its own switch and label. OpenAI-compatible chat for all but `anthropic` (native Messages API) and `gemini` (OpenAI-compatible endpoint). `custom` is any OpenAI-compatible base URL. | off until a key is added |
+| `openai`, `anthropic`, `openrouter`, `groq`, `gemini`, `mistral`, `deepseek`, `together`, `fireworks`, `cerebras`, `xai`, `nvidia`, `zai`, `cohere`, `cloudflare`, `opencode`, `custom` | keyed | Several keys per provider, each with its own switch and label. OpenAI-compatible chat for all but `anthropic` (native Messages API) and `gemini` (OpenAI-compatible endpoint). `custom` is any OpenAI-compatible base URL. | off until a key is added |
 | `lan:<node>` | lan | Another PC on the LAN running Ollama or the router (Models › Nodes) | off |
 
 Keys live in the `secrets` table of the SQLite file (STORAGE.md), never in code, config files, logs or the zip. Keys found in the environment at start (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `LLM_BASE_URL` + `LLM_API_KEY`) are registered in memory for that run, labelled "from environment", and not written to disk.
@@ -53,7 +56,7 @@ Keys live in the `secrets` table of the SQLite file (STORAGE.md), never in code,
 Models shows every way to get a model or a service, grouped, so the owner can start free and add keys when he wants:
 1. **Free, no sign-in**: the Free API (his own router, or the built-in free hosts from `ctx.model.freeRouter()`). On by default.
 2. **Free with sign-up**: providers whose `tier` is `free-signup` in `ctx.model.providers()` (Gemini, Groq, OpenRouter free models, Cerebras, Mistral, NVIDIA, Z.ai, Cohere, Cloudflare), each with its sign-up link and `freeNote`.
-3. **Paid**: `tier: 'paid'` (OpenAI, Anthropic, DeepSeek, Together, Fireworks, xAI) and `custom`.
+3. **Paid**: `tier: 'paid'` (OpenAI, Anthropic, DeepSeek, Together, Fireworks, xAI, OpenCode) and `custom`.
 4. **Search, voice and audio**: dedicated services from `GET /api/keys/services` (Serper, Tavily, Brave, Exa, Jina; ElevenLabs, Deepgram, Cartesia, AssemblyAI), one key each, read by modules with `ctx.serviceKey(id)`.
 
 ## Choosing
@@ -66,6 +69,41 @@ Models shows every way to get a model or a service, grouped, so the owner can st
 6. One router step. The Free API on `model: 'auto'` and the Free API with no model named are the same step: an agent whose main is the Free API on auto and the default chain's `router` step give one router step, tried once per call.
 7. Small local models go behind the keys for research and tool calls. For `purpose: 'research'` and `purpose: 'plan'` (the short plan of a research turn), and for any call with `tools`, a local step whose model is small (`smallModel()`: at most `SMALL_PARAMS_B` = 4 billion parameters by Ollama's reported `parameter_size`; for the desk's own engine, a model file under 3 GB; else a size in the name such as `:1b`, `:1.5b`, `:3b`) moves to the end of the chain, behind every keyed provider. A plain chat keeps the owner's order, so his chosen fallback still answers a hello. A result from a small local model carries `small: true`; the chat says so on a research answer ("Written by a small local model; check the facts."). The owner turns the rule off with the setting `model.smallLocalLast = false`. `door.chainFor(agentId, opts)` gives the order a call would walk. In it, an Ollama default step that resolves to the same model as an Ollama step named before it (an agent's fallback) is dropped, so one local model is tried once per call.
 8. Tools. For a call with `tools`, a local model that cannot call tools is skipped: the desk's own engine when its model has no tool template (`llamaWhy`), and an Ollama model whose `/api/show` capabilities do not include `tools` (`ollamaWhy`, "this local model cannot use tools"; an Ollama that does not report capabilities is tried).
+9. The small helper model. For `purpose: 'small'` with no explicit `model`, the owner's pick in the setting `model.small` (`{ provider, model }`, or `''` for none) goes first, then the usual chain. It is tried once and is not moved behind the keys on a call with tools. Nothing is added when there is no pick, so no paid model is put first unless the owner picked it (and paid OpenRouter is still refused while it is off). Every other purpose is unchanged. The setting `ocr.model` (an Ollama model name, or `''`) names the model that reads scans; the door itself does not read it.
+
+## Context size on this PC
+
+A local Ollama model gets a known context window instead of whatever its server defaults to (4K tokens on a PC with under 24 GB of graphics memory, by Ollama's docs read 4 Dec 2026; a long tool turn overflowed it and Ollama dropped the start of the ask without a word).
+- How: Ollama's OpenAI-style `/v1/chat/completions` cannot take a context size (Ollama's own docs say so, and its source maps no `num_ctx` there). Its server-wide `OLLAMA_CONTEXT_LENGTH` works only when the desk starts Ollama itself, and a model made with `PARAMETER num_ctx` adds a copy to the owner's model list. So the door calls Ollama's own `/api/chat` with `options.num_ctx`, the one per-call way, and with `truncate: false`, so an ask that is still too long comes back as an error instead of being cut silently.
+- Size: the setting `ollama.contextTokens` (2048 to 1048576; `0`, the default, means worked out from this PC's memory by `localContextTokens()`: 4K under 8 GB, 8K under 16 GB, 16K under 32 GB, else 32K). Never above the model's own window, read from `/api/show` (`model_info` `<arch>.context_length`).
+- An Ollama that does not report the model's window is called on `/v1` as before, with no size sent.
+- On `/api/chat` the door turns OpenAI-style parts into Ollama's: text parts become the message text, a picture's base64 goes in `images` (a picture that is not a data URL fails that hop in plain words), tool calls carry their arguments as an object and a tool result carries `tool_name`. A streamed reply is read line by line with the same stall limit.
+- Too long, from any target: the provider's own answer (`context_length_exceeded`, "maximum context length", "prompt is too long", "exceeds the context length", "exceeds the maximum number of tokens", HTTP 413; never a 429) makes the hop's kind `too_long` (`tooLongAnswer()`). The door still tries the next model, which may hold more. If one answers, `r.notice` says which model could not take it. If none does, the call ends `why: 'too_long'` with the sentence in `FAILURE_LINES.too_long` / the call line, never a raw provider message.
+- turnPromptChars (default 48000): within one chat reply, older tool results are shortened before a model call once the messages pass this many characters; the last two results stay whole.
+
+## Pictures (vision) and this PC only
+
+A call needs a model that can see when `purpose` is `'vision'` or any message's `content` is a list of parts holding a picture: `[{ type: 'text', text }, { type: 'image_url', image_url: { url: 'data:image/png;base64,...' } }]` (`wantsVision(opts)`). Such a call goes only to targets that say they can see. Every other target is skipped (in `attempts` with `skipped: true`, `kind: 'no_vision'`, "this model cannot read pictures") and is never sent the picture parts:
+
+| step | can see when |
+|---|---|
+| `ollama` | `/api/show` capabilities include `vision`. An Ollama that does not report capabilities is not sent a picture (unlike tools: a text model would make up an answer). With no model named, the default model is checked first, then each other installed model in Ollama's order; the first that can see is used. |
+| `llama` (the desk's own engine) | the engine's `visionOk()` returns true. |
+| `router`, built-in free hosts | the host is marked `vision: true` in `providers.json` `freeRouter.upstreams`. None is today. The owner's own router is never sent a picture (it does not say which models see). |
+| keyed providers | the model id matches the provider's `visionModels` pattern in `providers.json`. A provider without the pattern (Groq, DeepSeek, `custom`, ...) gets no pictures. |
+| `lan:<node>` | the node is marked `vision: true`. |
+
+The OpenAI-compatible path sends the parts as they are. The Anthropic path turns text parts into text blocks and an `image_url` data URL (PNG, JPEG, GIF, WebP) into `{ type: 'image', source: { type: 'base64', media_type, data } }` (an `https:` address into `source.type: 'url'`); system and tool messages keep their text parts only. Any other picture fails that hop with a plain reason. A message with parts never reaches a provider as `[object Object]`.
+
+With no target left, the call fails with code `no_vision`: "No model answered: none of your models can read pictures. Get one under Models, Downloads, OCR, or add a key for a model that can." It never returns a made-up answer.
+
+`localOnly: true` keeps only `ollama` and `llama` steps (the owner's chain need not name Ollama: the door adds the Ollama step, and the desk's own engine when it is usable). An explicit online `model` is refused. With a picture and no local model that can see, or none running, the call fails with code `no_local_vision` and the sentence `NO_LOCAL_VISION` (exported): "No model on this PC can read pictures. Get one under Models, Downloads, OCR, or choose an online one for this file." No online host is contacted. `r.local` says whether the answer stayed on this PC.
+
+Files' `ocr()` calls the door with `localOnly: true` unless the owner himself chose an online model for that one file; it then names that model with `model: { provider, model }` and leaves `localOnly` off. No agent tool sets either.
+
+## Providers whose maker limits their models
+
+`appOnlyModels` (a pattern) names ids the maker allows only inside its own app. OpenCode's free models (Seaglass Alpha among them) are such ids: read 4 Dec 2026, the maker's docs say other programs get HTTP 403 for them even with a key. The door never lists them (`listModels`, `modelCatalog`) and never calls them; only OpenCode's paid models are used, with the owner's key and credit (`tier: 'paid'`). `modelsUrl` is where a provider's model list is read when it is not `baseUrl/models` (OpenCode's public list: `https://opencode.ai/inference/v1/models`).
 
 ## Learning from the call log
 
@@ -121,7 +159,7 @@ What the desk can and cannot know, per provider:
 |---|---|
 | Free API, Ollama, local model, LAN | 0 |
 | OpenRouter | 0 for free models; any other model is billed, so the list price (not known when the model is not on the list) |
-| OpenAI, Anthropic, DeepSeek, Together, Fireworks, xAI (`tier: 'paid'`) | the list price; not known when the model is not on the list or no token count came back |
+| OpenAI, Anthropic, DeepSeek, Together, Fireworks, xAI, OpenCode (`tier: 'paid'`) | the list price; not known when the model is not on the list or no token count came back |
 | Gemini, Groq, Mistral, Cerebras, NVIDIA, Z.ai, Cohere, Cloudflare (`tier: 'free-signup'`), and `custom` | not known: the same key can be on a free tier or billed and the replies do not say which. 0 once the owner marks the key free tier, or once Google answers a Gemini key with its free-tier quota notice (a 429 naming `free_tier` or `FreeTier`; kept in the data folder, so it holds after a restart, until the owner marks the key or removes it). The list price once the owner marks the key paid. |
 
 Token counts: a streamed call to a provider with `streamUsage: true` in `providers.json` asks for the count (`stream_options.include_usage`); other providers send it only on calls that are not streamed. A call with no count is recorded with 0 tokens.

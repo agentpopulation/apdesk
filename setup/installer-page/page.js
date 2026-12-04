@@ -93,7 +93,13 @@
     if (s.phase === 'running') { show('progress'); $('line').textContent = s.line || 'Working …'; return; }
     if (s.phase === 'done') {
       show('ready'); keepAlive();
-      $('ready-where').textContent = 'It is installed in ' + s.dir + '.';
+      var e = s.end || {};
+      $('ready-dir').textContent = s.dir;
+      $('ready-open').textContent = e.open || 'Pick AP Desk in the Start menu.';
+      $('ready-stop').textContent = e.stop || 'Pick Stop AP Desk in the Start menu.';
+      $('ready-icon').textContent = e.icon || 'its icon sits in the notification area by the clock. Click it to open AP Desk.';
+      $('ready-data').textContent = e.data || s.dir + '\\data';
+      $('ready-saved').textContent = e.saved || s.dir + '\\data\\workspace';
       $('ready-problems').hidden = !s.problems;
       $('ready-kept').textContent = s.kept || ''; $('ready-kept').hidden = !s.kept;
       if (s.started) note($('ready-note'), 'AP Desk is starting. It opens in its own window in a moment.', 'ok');

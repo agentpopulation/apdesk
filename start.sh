@@ -1,32 +1,33 @@
 #!/bin/sh
-# AP Desk: one file to start the desk on Linux and macOS.
+# AP Desk: one file to start the desk on Linux and macOS. If it already runs, it just opens.
 # It answers only on this computer, at http://127.0.0.1 on its own port (3445 unless another program holds it).
-# Press Ctrl+C in this window to stop it.
+#   ./start.sh              runs the desk in this window and opens it; Ctrl+C or stop.sh stops it
+#   ./start.sh background   starts the desk with no window and opens it; this window says what happened and closes
+# start.command (Mac) runs it in a Terminal window, which shows that the desk runs. The Linux launchers start it in
+# the background with setup/background.mjs directly.
+# Stop it with stop.sh (stop.command on a Mac), or with Stop AP Desk in the launcher's right-button menu.
 cd "$(dirname "$0")" || exit 1
+
+# A problem keeps this window open, with what to do.
+fail() {
+  echo ""
+  echo "$1"
+  printf 'Press Enter to close this window. '
+  read -r _
+  exit 1
+}
 
 # 1. Node.js 22.13 or newer.
 if ! command -v node >/dev/null 2>&1; then
-  echo "AP Desk needs Node.js 22.13 or newer, and it is not installed yet."
-  echo "Get it from https://nodejs.org and run this file again."
-  exit 1
+  fail "AP Desk needs Node.js 22.13 or newer, and it is not installed yet. Get it from https://nodejs.org and run this file again."
 fi
-if ! node setup/check.mjs node; then
-  echo "Get Node.js 22.13 or newer from https://nodejs.org and run this file again."
-  exit 1
-fi
+node setup/check.mjs node || fail "Get Node.js 22.13 or newer from https://nodejs.org and run this file again."
 
-# 2. The packages. Installed once, on the first start.
+# 2. The first start installs: the packages, and on Linux the launchers. It shows each step and where things are.
+FIRST=no
 if ! node setup/check.mjs packages >/dev/null 2>&1; then
-  echo "First start: installing the packages AP Desk needs. This takes a minute."
-  if [ -f package.json ]; then
-    npm install --omit=dev --ignore-scripts --no-audit --no-fund
-  else
-    (cd setup && npm install --omit=dev --ignore-scripts --no-audit --no-fund && mv node_modules ../node_modules)
-  fi
-  if ! node setup/check.mjs packages >/dev/null 2>&1; then
-    echo "The packages could not be installed. Check your internet connection and run this file again."
-    exit 1
-  fi
+  FIRST=yes
+  node setup/install-unix.mjs --from-start || fail "The install did not finish. The lines above say why."
 fi
 
 # 3. The port: the remembered one, else 3445, else the next free one when another program holds it.
@@ -35,15 +36,39 @@ export APD_PORT="$PORT"
 URL="http://127.0.0.1:$PORT"
 
 open_desk() {
-  if command -v open >/dev/null 2>&1; then open "$URL"
+  if command -v open >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then open "$URL"
   elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1
   else echo "Open $URL in your browser."
   fi
 }
 
-# 4. Already running? Just open it.
+# The window waits long enough to read its line; after a first install, until Enter.
+done_wait() {
+  if [ "$FIRST" = yes ]; then printf 'Press Enter to close this window. '; read -r _; else sleep 6; fi
+  exit 0
+}
+
+case "${1:-}" in
+  background)
+    # 4. In the background: setup/background.mjs starts the desk with no window (data/desk.log), shows the tray icon
+    # where the desktop has one, and opens the desk once it answers. A desk that already runs is just opened.
+    if node setup/check.mjs running >/dev/null 2>&1; then
+      node setup/check.mjs status
+      open_desk
+      done_wait
+    fi
+    echo "AP Desk is starting. It opens in your browser in a moment."
+    node setup/background.mjs open || fail "AP Desk could not start. Run ./start.sh to see why."
+    node setup/check.mjs wait >/dev/null 2>&1 || fail "AP Desk did not answer within a minute. What it wrote is in data/desk.log. Run ./start.sh to see it start."
+    node setup/check.mjs status
+    echo "Stop it with stop.sh, or Stop AP Desk in the launcher's right-button menu."
+    done_wait
+    ;;
+esac
+
+# 4. In this window.
 if node setup/check.mjs running >/dev/null 2>&1; then
-  echo "AP Desk is already running at $URL"
+  node setup/check.mjs status
   open_desk
   exit 0
 fi
@@ -57,8 +82,9 @@ if [ -z "${NODE_USE_ENV_PROXY:-}" ] && [ -n "${HTTPS_PROXY:-}${https_proxy:-}${H
   export NODE_USE_ENV_PROXY NO_PROXY no_proxy
 fi
 
-# 5. Open the browser once the desk answers, and run the desk in this window.
+# 5. Open the browser once the desk answers, show the tray icon, and run the desk in this window.
 (node setup/check.mjs wait >/dev/null 2>&1 && open_desk) &
+[ -f setup/tray.mjs ] && node setup/tray.mjs start
 echo "AP Desk is starting at $URL"
 echo "Press Ctrl+C in this window to stop it."
 while :; do

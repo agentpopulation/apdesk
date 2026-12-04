@@ -12,12 +12,45 @@ One SQLite file and one workspace folder per space (contracts/PEOPLE.md). Nothin
   setup/                     setup.bat, reinstall.bat, the package list
   data/                      everything the owner owns (override: APD_DATA=<path>)
     apd.sqlite               settings, agents, chats, jobs, leads, memory, approvals, activity, secrets
-    workspace/               every file an agent makes or the owner gives: reports/ tables/ drafts/ inbox/ ...
+    workspace/               every file an agent makes or the owner gives (the default; the owner may choose another folder, below)
     profiles/<agentId>/      browser profiles for agents' computers (never the owner's Chrome)
     bin/                     deleted files wait here (restore from Files > Bin)
   backups/                   zips made by Settings > Backup. Outside data/ on purpose: delete data/, restore, and it is back
 ```
-`ctx.dataDir`, `ctx.workspace`, `ctx.backupsDir` and `ctx.root` give these paths: the first three are those of the space the module was switched on in. Never build them by hand.
+`ctx.dataDir`, `ctx.workspace`, `ctx.backupsDir` and `ctx.root` give these paths: the first three are those of the space the module was switched on in. Never build them by hand: `ctx.workspace` is the one source for the files folder, wherever the owner put it.
+
+## Where your files are saved
+
+The files folder (`ctx.workspace`) is `<data>/workspace` unless the owner chose another folder on this PC in Settings ›
+Where your files are saved. Each space chooses its own. The choice is the space's setting `workspace.folder` (absolute
+path, or none for the default); it lives only in that space's `apd.sqlite`, never in the repository, a log, an activity
+line or an error text. `app/core/workspace-folder.js` holds the checks and the switch; `openSpace()` reads the choice at
+start and sets `storage.workspace`, from which every module's `ctx.workspace` is built. A chosen folder that cannot be
+reached at start (a drive not plugged in) is never made: the space uses `<data>/workspace` until it is back, and the
+Settings page says so.
+
+- **Who may change it.** Only the owner's own window: `GET /api/m/backup/folder`, `POST /api/m/backup/folder/check`
+  `{ path, confirmNetwork }`, `POST /api/m/backup/folder/switch` `{ path, copy, confirmNetwork }`. A request without the
+  window's session (an agent, another program) gets 403. No tool, no exposed function and no plain setting reaches it
+  (`POST /api/settings` refuses the key). A restore never changes it.
+- **Refused folders**, each with a plain reason: a path that is not whole; the top of a drive; the home folder itself; a
+  folder the computer uses (Windows, Program Files, ProgramData; /etc, /usr, /var ...); inside the install folder; inside
+  the desk's data folder (except the space's own `workspace`, which is the way back); inside a backups folder; a folder
+  another space uses, or one holding it; a folder inside the one in use, or holding it; a file of that name; a place where
+  no folder can be made or written. A network folder (a `\\server\share` path; on Linux an nfs, cifs, sshfs ... mount) is
+  refused unless the owner ticks "I understand". Links are followed first, so a link cannot lead into a refused folder.
+- **The switch.** Panic refuses it. Running and waiting jobs are stopped. "Copy my files there and switch" copies every
+  file without replacing any (a file of the same name there stops it before it starts), then compares count and sizes;
+  any failure, or Panic during the copy, removes what the copy made and leaves the old folder in use. "Switch without
+  copying" makes the folder. Then the choice is saved and the desk restarts, so every module opens on the new folder. The
+  old folder is never deleted; the answer names it.
+
+## The layout of the files folder
+
+`modules/files/layout.js` exports `LAYOUT` and `ensureLayout(workspace)`: the folders `reports tables drafts inbox
+documents mail deals templates meetings knowledge` and one short `README.txt` at the top, made where missing and never
+changed once there. Modules keep the names they use (`reports`, `inbox`, `knowledge`, `meetings`, `playbooks`, `sites`,
+`voice`, `sandbox`); a module writes into the folder of the layout that fits, through `ctx.workspacePath(...)`.
 
 ## The door
 
@@ -42,7 +75,7 @@ Provider keys, logins and tokens live only in the `secrets` table (`id, kind, pr
 
 ## Backup and restore
 
-Settings › Backup: "Back up now" writes `<install>/backups/apd-<date>.zip` (`ctx.backupsDir`) holding `apd.sqlite` (a consistent copy made with `VACUUM INTO`) and `workspace/`, without `secrets` unless ticked, without `profiles/`. "Restore" takes a zip, stops jobs, swaps the file and folder in, and restarts the module set. Acceptance 17: back up, delete the data folder, restore: chats and leads are back.
+Settings › Backup: "Back up now" writes `<install>/backups/apd-<date>.zip` (`ctx.backupsDir`) holding `apd.sqlite` (a consistent copy made with `VACUUM INTO`) and `workspace/` (the files folder in use, wherever it is), without `secrets` unless ticked, without `profiles/`. "Restore" takes a zip, stops jobs, swaps the file and the files into the folder in use, and restarts the module set. Both answers name that folder (`folder`). Acceptance 17: back up, delete the data folder, restore: chats and leads are back.
 
 ## Who owns what
 

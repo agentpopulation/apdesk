@@ -17,7 +17,8 @@ export const PROVIDER_TERMS = {
   cohere: 'Trial keys are for non-commercial use only. No statement on keeping prompts, so treat it as logging.',
   nvidia: 'For trying things out, research and testing only. Use is logged. Do not send personal or confidential text.',
   openai: 'Paid. Read the provider\'s data terms.', anthropic: 'Paid. Read the provider\'s data terms.', deepseek: 'Paid. Hosted in China. Read the provider\'s data terms.', together: 'Paid.', fireworks: 'Paid.', xai: 'Paid.',
-  mistral: 'Free experiment tier; read Mistral\'s data terms.', cerebras: 'Read Cerebras\' data terms.',
+  mistral: 'Read Mistral\'s data terms.', cerebras: 'Read Cerebras\' data terms.',
+  opencode: 'Paid models: most of its providers keep nothing or keep it for 30 days; Google models up to 55 days (OpenCode docs, read 4 Dec 2026).',
   custom: 'Any OpenAI-compatible server: a LiteLLM proxy, LM Studio, vLLM, or another router.',
 };
 // Ollama models worth pulling. Order is the rank. Sizes are the Ollama library's download sizes, rounded (about).

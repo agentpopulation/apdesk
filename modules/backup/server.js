@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { SETTING as FOLDER_SETTING, defaultWorkspace, checkFolder, switchFolder, otherSpaceFolders, listFiles } from '../../app/core/workspace-folder.js';
 import { createBackup, listBackups, openBackup, planRestore, restoreDatabase, restoreWorkspace, reviewRestore, recordMadeHere, madeHere, NAME_RE, backupName } from './archive.js';
 
 /** The install folder, as the About card shows it. The module count is read from the module list, never typed. */
@@ -39,7 +40,7 @@ export async function activate(ctx) {
       recordMadeHere(ctx.backupsDir, r.path);           // "made on this desk": the ledger lives in the backups folder and survives deleting data
       ctx.events.emit('backup', { made: r.name });
       ctx.log('backup made', r.name, r.size);
-      return r;
+      return { ...r, folder: ctx.workspace };
     });
   }
 
@@ -59,7 +60,7 @@ export async function activate(ctx) {
         ctx.events.emit('backup', { restored: path.basename(zipPath) });
         ctx.log('restored', path.basename(zipPath));
         ctx.requestRestart('restore');
-        return { ok: true, restarting: true, madeHere: ours, trusted, heldBack: db.heldBack, safetyCopy: safety, tables: db.tables, createdTables: db.created, keptSecrets: db.keptSecrets, files, plan };
+        return { ok: true, restarting: true, folder: ctx.workspace, madeHere: ours, trusted, heldBack: db.heldBack, safetyCopy: safety, tables: db.tables, createdTables: db.created, keptSecrets: db.keptSecrets, files, plan };
       });
     } finally { fs.rmSync(opened.dir, { recursive: true, force: true }); }
   }
@@ -125,6 +126,44 @@ export async function activate(ctx) {
     if (!p || p.name !== params.name || Date.now() - p.at > 15 * 60000) return ctx.json(res, { error: 'Look at what this backup will change first: press Restore beside it again.' }, 409);
     previews.delete(String(body.previewId));
     ctx.json(res, await restore(fileOf(params.name), { wipeExtra: !!body?.wipeExtra, trustAll: body?.trustAll === true }));
+  });
+
+  // ---- Where your files are saved (contracts/STORAGE.md). The owner's own window only: no tool, no exposed function,
+  // and a call from an agent or another program gets 403. The path is shown to the owner; it never goes in a log.
+  const folderChecks = () => ({ root: ctx.root, deskDataDir: ctx.deskDataDir, backupsDirs: [ctx.backupsDir, ctx.houseBackupsDir].filter(Boolean), others: otherSpaceFolders(ctx.deskDataDir, ctx.dataDir) });
+  const chosenNow = () => { const r = ctx.db.get('SELECT value FROM settings WHERE key = ?', FOLDER_SETTING); try { return r ? JSON.parse(r.value) : null; } catch { return null; } };
+  const folderState = () => {
+    const { files } = listFiles(ctx.workspace);
+    const chosen = chosenNow();
+    return { folder: ctx.workspace, appFolder: defaultWorkspace(ctx.dataDir), chosen: !!chosen, missing: !!(chosen && path.resolve(chosen) !== path.resolve(ctx.workspace)),
+      files: files.length, bytes: files.reduce((n, f) => n + f.size, 0), suggest: path.join(os.homedir(), 'Documents', 'AP Desk files'), busy };
+  };
+  ctx.route('GET', '/folder', (req, res, { owner }) => {
+    if (ownerOnly(res, owner, 'see where your files are saved')) return;
+    ctx.json(res, folderState());
+  });
+  ctx.route('POST', '/folder/check', (req, res, { body, owner }) => {
+    if (ownerOnly(res, owner, 'change where your files are saved')) return;
+    const c = checkFolder(body?.path, { ...folderChecks(), current: ctx.workspace, dataDir: ctx.dataDir, confirmNetwork: body?.confirmNetwork === true });
+    ctx.json(res, c);
+  });
+  ctx.route('POST', '/folder/switch', async (req, res, { body, owner }) => {
+    if (ownerOnly(res, owner, 'change where your files are saved')) return;
+    if (typeof body?.copy !== 'boolean') return ctx.json(res, { error: 'Choose "Copy my files there and switch" or "Switch without copying".' }, 400);
+    const r = await once('folder change', () => switchFolder({
+      storage: { workspace: ctx.workspace, dataDir: ctx.dataDir },
+      settings: { set: (k, v) => ctx.db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, JSON.stringify(v ?? null)) },
+      panic: ctx.panic,
+      stopJobs: () => { let n = 0; for (const status of ['running', 'waiting']) for (const j of ctx.jobs.list({ status, limit: 1000 })) { try { ctx.jobs.stop(j.id, 'The folder for files is changing'); n++; } catch {} } return n; },
+      target: body?.path, copy: body.copy, confirmNetwork: body?.confirmNetwork === true, check: folderChecks(),
+    }));
+    if (r.unchanged) return ctx.json(res, { ...r, restarting: false });
+    ctx.db.run('INSERT INTO activity (at, agent_id, action, title, how, detail) VALUES (?, ?, ?, ?, ?, ?)', new Date().toISOString(), null, 'backup.folder', 'The folder for your files was changed', 'owner',
+      r.copied ? `${r.copied.files} files copied and compared; the old folder was left as it was` : 'Switched without copying; the old folder was left as it was');
+    ctx.events.emit('backup', { folder: true });
+    ctx.log('files folder changed', r.copied ? r.copied.files + ' files copied' : 'no copy');
+    ctx.requestRestart('folder');
+    ctx.json(res, { ...r, restarting: true });
   });
 
   ctx.route('GET', '/about', (req, res) => {

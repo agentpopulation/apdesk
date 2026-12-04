@@ -4,6 +4,8 @@
 //   node check.mjs packages   the packages are installed
 //   node check.mjs port       prints the port the desk uses (see choosePort); exit 1 if none is free
 //   node check.mjs running    the desk answers on its port
+//   node check.mjs status     says in one line whether the desk runs, and its address: exit 0 running, 1 not.
+//                             The one place the start, stop and tray icon files ask.
 //   node check.mjs wait       wait up to 60 seconds for the desk to answer
 //   node check.mjs stop       ask the desk to stop and wait until it has: exit 0 stopped, 1 was not running,
 //                             2 it still answers (it did not stop)
@@ -54,9 +56,16 @@ async function main(cmd) {
     console.log(r.port); return true;
   }
   if (cmd === 'running') return isDesk(PORT);
+  if (cmd === 'status') { const st = await deskStatus(); console.log(st.line); return st.running; }
   if (cmd === 'wait') { for (let i = 0; i < 120; i++) { if (await isDesk(PORT)) return true; await sleep(500); } return false; }
   if (cmd === 'stop') return STOP_CODE[await stopDesk()];
   return false;
+}
+
+// Whether the desk runs, and where: { running, port, url, line } with line in plain words for any window.
+export async function deskStatus({ port = PORT, answers = isDesk } = {}) {
+  const url = `http://127.0.0.1:${port}/`; const running = !!(await answers(port));
+  return { running, port, url, line: running ? `AP Desk is running at ${url}` : 'AP Desk is not running.' };
 }
 
 // Asks the desk to stop and waits until it no longer answers. 'stopped', 'not running', or 'still running' when it

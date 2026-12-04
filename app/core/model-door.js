@@ -1,5 +1,6 @@
 // Contract 2: the single model door. See contracts/MODEL-DOOR.md.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { id as makeId, now } from './storage.js';
@@ -30,6 +31,8 @@ export function chatOnly(list) {
   return list.filter(m => kinds ? m.chat === true : !NOT_CHAT_NAME.test(m.id));
 }
 const isFreeOpenRouter = (m) => /:free$/.test(String(m || '')) || m === 'openrouter/free';
+/** The ids a provider's maker allows only inside its own app (OpenCode's free models): never listed, never called. */
+const appOnlyOf = (def) => def?.appOnlyModels ? new RegExp(def.appOnlyModels) : null;
 /** How long a free host-and-model is skipped after it said no (per door: this.backoff; tests use short ones).
  *  busy: a 429 or a "retry after" notice that names no time (the anonymous limits are per minute);
  *  unavailable: the host says the model is unavailable or unknown; timeout: no answer in time; other: any other failure. */
@@ -53,6 +56,12 @@ const NOTICE = /reached its budget|raise the key budget|enter\.pollinations\.ai|
  *  A candidate with fewer than `minCalls` calls there is not ranked; the table is read again after `ttlMs`. */
 export const LEARN = Object.freeze({ days: 7, minCalls: 5, ttlMs: 60000 });
 const DEFAULT_CHAIN = ['router', 'ollama', 'keyed'];
+/** The context size a local model gets when the owner has set none, from this PC's memory (bytes): 4K under 8 GB, 8K under
+ *  16 GB, 16K under 32 GB, else 32K. The model's own window caps it (contextTokens). */
+export function localContextTokens(totalBytes) {
+  const gb = Number(totalBytes) / 1024 ** 3;
+  return !(gb >= 8) ? 4096 : gb < 16 ? 8192 : gb < 32 ? 16384 : 32768;
+}
 /** A local model at or under this many billion parameters is small: for research and tool turns it goes behind the keys. */
 export const SMALL_PARAMS_B = 4;
 /** The kinds of call a small local model goes behind the keys for: a research answer and the plan of a research turn. */
@@ -110,6 +119,7 @@ export const FAILURE_LINES = Object.freeze({
   stopped: 'Stopped.',
   offline: 'The desk is offline. Go online, or use a local model.',
   failed: 'Something went wrong on this PC. The details are in the desk\'s log.',
+  too_long: 'This ask holds more text than the model can take at once. Start a new chat, or ask about a shorter part.',
 });
 /** What kind of failure this is: one of the keys of FAILURE_LINES. Read from codes and statuses, never from the words. */
 export function failureKind(e) {
@@ -118,6 +128,7 @@ export function failureKind(e) {
   if (e.code === 'halted') return 'halted';
   if (e.code === 'aborted' || e.name === 'AbortError') return 'stopped';
   if (e.code === 'offline') return 'offline';
+  if (e.tooLong === true) return 'too_long';   // set from the provider's own answer (tooLongAnswer), at the one place it is read
   const codes = [e.code, e.cause?.code, e.cause?.cause?.code, ...(Array.isArray(e.cause?.errors) ? e.cause.errors.map(x => x?.code) : [])].filter(Boolean).map(String);
   if (codes.some(c => NOT_ONLINE.has(c))) return 'not_online';
   if (codes.includes('ECONNREFUSED')) return 'no_answer';
@@ -157,12 +168,41 @@ function callWhy(attempts, { late, busy }) {
   if (busy || kinds.includes('busy')) return 'busy';
   if (all('no_credit')) return 'no_credit';
   for (const k of ['refused', 'timeout', 'not_found']) if (all(k)) return k;
+  if (kinds.includes('too_long')) return 'too_long';
   if (!real.length && attempts.some(a => a.kind === 'spend_limit')) return 'spend_limit';
+  if (!real.length && attempts.some(a => a.kind === 'no_vision')) return 'no_vision';
   if (!real.length && attempts.some(a => a.kind === 'no_tools')) return 'no_tools';
   return real.length ? 'failed' : 'not_available';
 }
 /** The door's own reason for skipping a local model on a turn with tools. */
 const NO_TOOLS = 'this local model cannot use tools';
+/** The door's own reason for skipping a model on a call that carries a picture. */
+const NO_VISION = 'this model cannot read pictures';
+/** The owner's sentence when a call asked for this PC only and no model here can see (Files' OCR shows it as it is). */
+export const NO_LOCAL_VISION = 'No model on this PC can read pictures. Get one under Models, Downloads, OCR, or choose an online one for this file.';
+/** Does this call need a model that can see? purpose 'vision', or any message part that is a picture. */
+export function wantsVision(opts = {}) {
+  return opts.purpose === 'vision' || (opts.messages || []).some(m => Array.isArray(m?.content) && m.content.some(p => p && (p.type === 'image_url' || p.type === 'image')));
+}
+/** The text of a message's content, whether a string or parts (a picture part adds nothing). */
+export function textOf(c) { return Array.isArray(c) ? c.map(p => typeof p === 'string' ? p : p?.type === 'text' ? String(p.text ?? '') : '').filter(Boolean).join('\n') : String(c ?? ''); }
+/** A message's content for Anthropic's Messages API: a string stays a string; parts become text and image blocks. */
+export function anthropicContent(c) {
+  if (!Array.isArray(c)) return String(c ?? '');
+  const out = [];
+  for (const p of c) {
+    if (typeof p === 'string') { out.push({ type: 'text', text: p }); continue; }
+    if (p?.type === 'text') { out.push({ type: 'text', text: String(p.text ?? '') }); continue; }
+    if (p?.type === 'image_url') {
+      const url = String(typeof p.image_url === 'string' ? p.image_url : p.image_url?.url || '');
+      const d = /^data:(image\/(?:png|jpeg|jpg|gif|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(url);
+      if (d) out.push({ type: 'image', source: { type: 'base64', media_type: d[1].toLowerCase().replace('jpg', 'jpeg'), data: d[2].replace(/\s/g, '') } });
+      else if (/^https:\/\//i.test(url)) out.push({ type: 'image', source: { type: 'url', url } });
+      else throw new Error('A picture in this ask is not in a form this provider takes (PNG, JPEG, GIF or WebP).');
+    }
+  }
+  return out;
+}
 const CALL_LINES = {
   not_online: FAILURE_LINES.not_online,
   busy: 'No model answered: the providers are busy. Try again in a minute, or add a free key or a local model in Models.',
@@ -171,8 +211,10 @@ const CALL_LINES = {
   timeout: 'No model answered in time. Try again in a minute.',
   not_found: 'No model answered: the model was not found. Pick another one in Models.',
   no_tools: 'No model answered: this local model cannot use tools, and this needs them. Add a free key, or pick a local model that can use tools in Models.',
+  no_vision: 'No model answered: none of your models can read pictures. Get one under Models, Downloads, OCR, or add a key for a model that can.',
   not_available: 'No model is available right now. Add a free key or start a local model in Models.',
   failed: 'No model answered. Try again in a minute, or check your keys in Models.',
+  too_long: 'No model answered: this ask holds more text than your models can take at once. Start a new chat, or ask about a shorter part.',
 };
 
 export class ModelDoor {
@@ -317,6 +359,13 @@ export class ModelDoor {
    *  The plan of a research turn (purpose 'plan') is treated the same way.
    *  A plain chat keeps the owner's order. The owner turns the rule off with model.smallLocalLast = false. */
   async chainFor(agentId, opts = {}) {
+    const chain = await this.walkFor(agentId, opts);
+    // the owner's small helper model (model.small) goes first for small jobs, and only there; nothing is added without it
+    const pick = opts.purpose === 'small' ? this.settings.get('model.small') : null;
+    if (!pick || typeof pick !== 'object' || !pick.provider || !pick.model) return chain;
+    return [{ provider: pick.provider, model: pick.model, why: 'small pick', name: this.label(pick.provider) }, ...chain.filter(c => !(c.provider === pick.provider && c.model === pick.model))];
+  }
+  async walkFor(agentId, opts = {}) {
     let chain = this.learnedChain(this.resolve(agentId).chain, opts.purpose);
     // the Ollama default step that is the same model as a step named before it is that step again: tried once
     const ol = chain.some(c => c.provider === 'ollama') ? await this.ollamaModels() : null;
@@ -343,13 +392,23 @@ export class ModelDoor {
     return false;
   }
   /** What an Ollama model says it can do (/api/show "capabilities"), or null when this Ollama does not say. */
-  async ollamaCaps(model) {
-    const v = await this.probe('ollama-show:' + model, async () => {
+  async ollamaCaps(model) { return (await this.ollamaShow(model))?.caps || null; }
+  /** The model's own context window as Ollama reports it (model_info "<arch>.context_length"), or null when it does not say. */
+  async ollamaWindow(model) { return (await this.ollamaShow(model))?.window || null; }
+  async ollamaShow(model) {
+    return this.probe('ollama-show:' + model, async () => {
       const r = await this.http(this.settings.get('ollama.baseUrl') + '/api/show', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model }) }, 2500);
-      if (!r.ok) return { caps: null };
-      const j = await r.json(); return { caps: Array.isArray(j.capabilities) ? j.capabilities : null };
+      if (!r.ok) return { caps: null, window: null };
+      const j = await r.json(); const info = j.model_info && typeof j.model_info === 'object' ? j.model_info : {};
+      const w = Number(Object.entries(info).find(([k]) => /\.context_length$/.test(k))?.[1]);
+      return { caps: Array.isArray(j.capabilities) ? j.capabilities : null, window: Number.isInteger(w) && w > 0 ? w : null };
     }, 300000);
-    return v?.caps || null;
+  }
+  /** The context size a local Ollama model is given: the owner's setting, else this PC's memory; never above the model's own window. */
+  contextTokens(window) {
+    const set = Number(this.settings.get('ollama.contextTokens'));
+    const want = Number.isInteger(set) && set >= 2048 ? set : localContextTokens(os.totalmem());
+    return window ? Math.min(want, window) : want;
   }
 
   // ---------- the call
@@ -362,6 +421,17 @@ export class ModelDoor {
     const online = this.online;
     let chain = opts.model?.provider ? [{ ...opts.model, why: 'explicit' }] : await this.chainFor(opts.agentId, opts);
     if (!online) chain = chain.filter(c => this.isLocal(c.provider));   // an explicit pick of an online model is refused offline too
+    const vision = wantsVision(opts);
+    // the caller asked for models on this PC only (Files' OCR unless the owner chose an online model for that file):
+    // Ollama and the desk's own engine, never a LAN node or anything online, whatever the owner's chain says
+    if (opts.localOnly) {
+      chain = chain.filter(c => c.provider === 'ollama' || c.provider === 'llama');
+      if (!opts.model?.provider) {
+        if (!chain.some(c => c.provider === 'ollama')) chain.push({ provider: 'ollama', model: null, why: 'this PC only' });
+        if (!chain.some(c => c.provider === 'llama') && this.localEngine?.usable?.()) chain.push({ provider: 'llama', model: null, why: 'this PC only' });
+      }
+      if (!chain.length) throw vision ? new ModelError('no_local_vision', NO_LOCAL_VISION, { attempts: [] }) : new ModelError('no_provider', 'No model on this PC is running. Start Ollama or get a local model in Models.');
+    }
     if (!chain.length) throw new ModelError(online ? 'no_provider' : 'offline', online ? 'No model is set up. Add a key or start Ollama or the router in Models.' : 'The desk is offline and no local model is running. Start Ollama or go online.');
     const attempts = [];
     let busyUntil = 0;   // every free target of the router step was cooling down: the earliest one may answer then
@@ -376,12 +446,14 @@ export class ModelDoor {
       if (tried() >= MAX_ATTEMPTS) break;
       if (signal.aborted) throw new ModelError('aborted', 'Stopped.', { attempts });
       if (Date.now() >= deadline) { late = true; break; }
-      const targets = await this.targets(step, opts, { signal, leftMs: deadline - Date.now() });
+      const call = { signal, leftMs: deadline - Date.now(), why: null };
+      const targets = await this.targets(step, opts, call);
       if (signal.aborted) throw new ModelError('aborted', 'Stopped.', { attempts });
       if (!targets.length) {
-        const until = step.provider === 'router' ? this.routerBusyUntil(!!opts.tools?.length) : 0;
+        // a step skipped because it cannot see the picture is not "busy", even while its text models cool down
+        const until = step.provider === 'router' && !call.why ? this.routerBusyUntil(!!opts.tools?.length) : 0;
         if (until) busyUntil = busyUntil ? Math.min(busyUntil, until) : until;   // skipped, not tried: no attempt, no waiting
-        else { const why = (step.provider === 'llama' && this.llamaWhy) || (step.provider === 'ollama' && this.ollamaWhy) || 'not available'; attempts.push({ provider: step.provider, model: step.model, ok: false, skipped: true, error: why, kind: why === NO_TOOLS ? 'no_tools' : 'not_available' }); }
+        else { const why = call.why || (step.provider === 'llama' && this.llamaWhy) || (step.provider === 'ollama' && this.ollamaWhy) || 'not available'; attempts.push({ provider: step.provider, model: step.model, ok: false, skipped: true, error: why, kind: why === NO_TOOLS ? 'no_tools' : why === NO_VISION ? 'no_vision' : 'not_available' }); }
         continue;
       }
       for (const t of targets) {
@@ -399,7 +471,11 @@ export class ModelDoor {
           if (t.provider === 'llama') this.localEngine?.touch?.();
           const rec = this.record({ ...opts, provider: t.provider, model: t.model, keyId: t.keyId, ok: true, ms, usage: r.usage });
           attempts.push({ provider: t.provider, model: t.model, ok: true, ms, callId: rec?.id ?? null, cost: rec?.cost ?? null });
-          return { ...r, provider: t.provider, model: t.model, via: t.via || null, label: this.label(t.provider, t.model, t.viaName), ms, attempts, fallbackUsed: attempts.length > 1, callId: rec?.id ?? null, cost: rec?.cost ?? null, ...(t.small ? { small: true } : {}) };
+          const label = this.label(t.provider, t.model, t.viaName);
+          // a model that said the ask was too long for it is not passed over silently: the result says so in one sentence
+          const long = attempts.find(a => a.kind === 'too_long');
+          const notice = long ? `${this.label(long.provider, long.model)} could not take this much text at once, so ${label} answered.` : null;
+          return { ...r, provider: t.provider, model: t.model, via: t.via || null, label, local: !!t.local, ms, attempts, fallbackUsed: attempts.length > 1, callId: rec?.id ?? null, cost: rec?.cost ?? null, ...(t.small ? { small: true } : {}), ...(notice ? { notice } : {}) };
         } catch (e) {
           const ms = Date.now() - t0;
           if (signal.aborted || e.name === 'AbortError' || e.code === 'aborted') throw new ModelError('aborted', 'Stopped.', { attempts });
@@ -427,6 +503,9 @@ export class ModelDoor {
     }
     const why = callWhy(attempts, { late, busy: false });
     const limitHit = attempts.find(a => a.kind === 'spend_limit')?.limit;
+    // this PC only, and no model here was even tried (none can see, or none is running): the owner's one sentence
+    if (opts.localOnly && vision && !tried()) throw new ModelError('no_local_vision', NO_LOCAL_VISION, { why: 'no_vision', attempts });
+    if (why === 'no_vision') throw opts.localOnly ? new ModelError('no_local_vision', NO_LOCAL_VISION, { why, attempts }) : new ModelError('no_vision', CALL_LINES.no_vision, { why, attempts });
     const line = why === 'spend_limit' && limitHit === NO_LIMITS ? `No model answered: ${PAID_OFF}` : why === 'spend_limit' ? `No model answered: your ${limitHit} is reached, so no paid model was called. Use a free or local model, or change the limit in Settings.` : why === 'timeout' && late ? `No model answered within ${limit / 1000} seconds. Try again in a minute.` : why === 'busy' && busyUntil ? busyLine(busyUntil) : CALL_LINES[why];
     throw new ModelError('all_failed', line, { why, attempts, ...retry });
   }
@@ -488,6 +567,8 @@ export class ModelDoor {
       // a model whose template cannot call tools is skipped for a turn with tools; the message says so, which is what
       // sends the Coordinator to its JSON decisions (same as a free host's noTools)
       if (opts.tools?.length && !e.toolsOk()) { this.llamaWhy = NO_TOOLS; return []; }
+      // a picture goes to the engine only when it says its model can see (a vision projector loaded)
+      if (wantsVision(opts) && e.visionOk?.() !== true) { call.why = NO_VISION; return []; }
       try {
         const t = await e.target({ signal: call.signal, waitMs: Math.max(1000, Math.min(LOCAL_FIRST_MS, call.leftMs ?? LOCAL_FIRST_MS)) });
         if (!t) return [];
@@ -498,10 +579,13 @@ export class ModelDoor {
       if (!this.settings.get('router.enabled') || !this.online) return [];
       const r = await this.routerModels();
       const want = step.model === 'auto' ? null : step.model;   // "auto" is the same as no model named
+      // the owner's own router does not say which models see; the built-in hosts do only when marked vision: true
+      const vision = wantsVision(opts);
+      if (vision && (r.ok || !this.upstreams().some(u => u.enabled !== false && u.vision === true))) { call.why = NO_VISION; return []; }
       if (r.ok) return [{ provider: 'router', api: 'openai', baseUrl: this.settings.get('router.baseUrl'), model: want || this.routerDefault(r.models), headers: this.routerHeaders() }];
       if (this.settings.get('router.builtin') === false) return [];
       await this.readLiveUpstreams();
-      const list = this.builtinRouterTargets(want, !!opts.tools?.length, step.via || null);
+      const list = this.builtinRouterTargets(want, !!opts.tools?.length, step.via || null, vision);
       // a model picked for this step (agent, explicit, the owner's Test of one host) is used as it is; else the record decides
       if (step.via || want || opts.model?.provider) return list;
       return this.learnedOrder(list, opts.purpose, (t) => 'router|' + t.model);
@@ -509,14 +593,28 @@ export class ModelDoor {
     if (p === 'ollama') {
       this.ollamaWhy = null;
       const r = await this.ollamaModels(); if (!r.ok) return [];
-      const model = step.model || this.ollamaDefault(r.models); if (!model) return [];
+      let model = step.model || this.ollamaDefault(r.models); if (!model) return [];
+      // a picture: the model must say it can see (capabilities include 'vision'; one that does not say is not sent it).
+      // With no model named, the first installed one that can see stands in for the default text model.
+      if (wantsVision(opts)) {
+        const names = step.model ? [model] : [model, ...(r.models || []).map(m => m.name).filter(n => n !== model && !/embed|bge|minilm|nomic/i.test(n))];
+        model = null;
+        for (const n of names) if ((await this.ollamaCaps(n))?.includes('vision')) { model = n; break; }
+        if (!model) { call.why = NO_VISION; return []; }
+      }
       // a model Ollama says cannot call tools is skipped for a turn with tools, as the llama step does
       if (opts.tools?.length) { const caps = await this.ollamaCaps(model); if (caps && !caps.includes('tools')) { this.ollamaWhy = NO_TOOLS; return []; } }
       const m = (r.models || []).find(x => x.name === model);
-      return [{ provider: 'ollama', api: 'openai', baseUrl: this.settings.get('ollama.baseUrl') + '/v1', model, headers: {}, local: true, ...(smallModel({ params: m?.parameters, name: model }) ? { small: true } : {}) }];
+      const sm = smallModel({ params: m?.parameters, name: model }) ? { small: true } : {};
+      // Ollama's OpenAI-style path takes no context size, so a model whose window Ollama reports is called on Ollama's
+      // own /api/chat with num_ctx (contracts/MODEL-DOOR.md, "Context size on this PC"). One that does not say: as before.
+      const window = await this.ollamaWindow(model);
+      if (window) return [{ provider: 'ollama', api: 'ollama', baseUrl: this.settings.get('ollama.baseUrl'), model, headers: {}, local: true, numCtx: this.contextTokens(window), ...sm }];
+      return [{ provider: 'ollama', api: 'openai', baseUrl: this.settings.get('ollama.baseUrl') + '/v1', model, headers: {}, local: true, ...sm }];
     }
     if (p.startsWith('lan:')) {
       const n = (this.settings.get('network.lanNodes') || []).find(x => 'lan:' + x.id === p); if (!n || !n.baseUrl) return [];
+      if (wantsVision(opts) && n.vision !== true) { call.why = NO_VISION; return []; }   // a node gets pictures only when marked so
       return [{ provider: p, api: 'openai', baseUrl: n.baseUrl.replace(/\/$/, ''), model: step.model || n.model || (n.models || [])[0] || 'auto', headers: n.apiKey ? { authorization: 'Bearer ' + n.apiKey } : {} }];
     }
     const def = PROVIDERS[p]; if (!def || !this.online) return [];
@@ -525,19 +623,24 @@ export class ModelDoor {
     // unless the owner switches paid OpenRouter on in Settings (guarded route; off by default).
     const freeOnly = p === 'openrouter' && this.settings.get('openrouter.allowPaid') !== true;
     const isFree = isFreeOpenRouter;
+    // a picture goes only to models the provider's visionModels pattern names; a provider without one gets none
+    const vision = wantsVision(opts); const sees = def.visionModels ? new RegExp(def.visionModels, 'i') : null;
+    const appOnly = appOnlyOf(def);
     for (const k of this.liveKeys(p)) {
       if (step.keyId && k.id !== step.keyId) continue;            // a Test of one key uses that key only
       const first = step.model || k.meta?.model || this.keyedDefault(p);
       let models = step.model ? [first] : [first, ...(def.altModels || []).filter(m => m !== first).slice(0, 3)];
       if (freeOnly) models = models.filter(isFree);
+      if (appOnly) models = models.filter(m => !appOnly.test(m));   // the maker allows these only inside its own app
+      if (vision) { const before = models.length; models = models.filter(m => sees?.test(m)); if (before && !models.length) call.why = NO_VISION; }
       for (const model of models) if (!this.onCooldown(p, k.id + '|' + model)) out.push({ provider: p, api: def.api, baseUrl: (k.meta?.baseUrl || def.baseUrl).replace(/\/$/, ''), model, key: k.value, keyId: k.id, headers: {} });
     }
     return out;
   }
   /** The built-in Free API: no-sign-in upstreams. A model that is cooling down is skipped; among the rest, the one tried
    *  longest ago goes first, so one job spreads over a host's models instead of using up one model's allowance. */
-  builtinRouterTargets(wantModel, needTools = false, onlyVia = null) {
-    const ups = this.upstreams().filter(u => u && u.enabled !== false && (!onlyVia || u.id === onlyVia));
+  builtinRouterTargets(wantModel, needTools = false, onlyVia = null, needVision = false) {
+    const ups = this.upstreams().filter(u => u && u.enabled !== false && (!onlyVia || u.id === onlyVia) && (!needVision || u.vision === true));
     const all = [];
     for (const u of ups) for (const m of this.upModels(u)) if (!(needTools && (u.noTools || []).includes(m))) all.push({ provider: 'router', via: u.id, viaName: u.name, api: 'openai', baseUrl: u.baseUrl.replace(/\/$/, ''), chatPath: u.chatPath, model: m, headers: u.key ? { authorization: 'Bearer ' + u.key } : {}, keyId: 'builtin:' + u.id + ':' + m });
     // a Test of one host (the owner pressed it) calls that host's model even while it cools down, and never another host
@@ -561,6 +664,7 @@ export class ModelDoor {
   /** leftMs: time left before the call's deadline; a hop's wait for its first byte never runs past it. */
   async callOne(t, opts, signal, leftMs = Infinity) {
     if (t.api === 'anthropic') return this.callAnthropic(t, opts, signal, leftMs);
+    if (t.api === 'ollama') return this.callOllama(t, opts, signal, leftMs);
     return this.callOpenAI(t, opts, signal, leftMs);
   }
   async callOpenAI(t, opts, signal, leftMs = Infinity) {
@@ -620,14 +724,50 @@ export class ModelDoor {
     if (t.via && NOTICE.test(out.text.slice(0, 400))) throw Object.assign(new Error('The free provider answered with a notice, not a reply: ' + firstSentence(out.text)), { status: 429, retryAfter: retryAfterMs(out.text) / 1000 || null });
     return out;
   }
+  /** Ollama's own chat path: the one that takes a context size (options.num_ctx). truncate: false makes an ask longer than
+   *  the window an error (shown as "too long") instead of Ollama dropping its start without a word. */
+  async callOllama(t, opts, signal, leftMs = Infinity) {
+    const names = new Map(); const msgs = [];
+    for (const m of opts.messages) {
+      const out = { role: m.role, content: textOf(m.content) };
+      const pics = Array.isArray(m.content) ? m.content.filter(p => p && (p.type === 'image_url' || p.type === 'image')) : [];
+      if (pics.length) out.images = pics.map(p => { const u = String(p.image_url?.url ?? p.image_url ?? p.url ?? ''); const b = u.match(/^data:image\/[\w.+-]+;base64,(.+)$/s); if (!b) throw new Error('A picture in this ask is not in a form this model takes (a picture file).'); return b[1]; });
+      if (m.role === 'assistant' && m.tool_calls?.length) out.tool_calls = m.tool_calls.map(tc => { const name = tc.function?.name || tc.name; if (tc.id) names.set(tc.id, name); return { function: { name, arguments: parseArgs(tc.function?.arguments ?? tc.args) } }; });
+      if (m.role === 'tool' && names.has(m.tool_call_id)) out.tool_name = names.get(m.tool_call_id);
+      msgs.push(out);
+    }
+    const options = { num_ctx: t.numCtx };
+    if (opts.temperature != null) options.temperature = opts.temperature;
+    if (opts.maxTokens) options.num_predict = opts.maxTokens;
+    const body = { model: t.model, messages: msgs, stream: !!opts.onDelta, options, truncate: false };
+    if (opts.json) body.format = 'json';
+    if (opts.tools?.length) body.tools = opts.tools.map(f => ({ type: 'function', function: { name: f.name, description: f.description, parameters: f.parameters || { type: 'object', properties: {} } } }));
+    const r = await this.http(t.baseUrl + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }, Math.max(1, Math.min(opts.timeoutMs || LOCAL_FIRST_MS, leftMs)));
+    if (!r.ok) throw await httpError(r);
+    let text = ''; const toolCalls = []; let last = {};
+    const take = (j) => {
+      if (j.error) { const msg = String(typeof j.error === 'string' ? j.error : j.error.message || ''); throw Object.assign(new Error(firstSentence(msg) || 'The model stopped with an error.'), { tooLong: tooLongAnswer(400, msg) }); }
+      const c = j.message?.content || ''; if (c) { text += c; if (body.stream) { try { opts.onDelta(c); } catch {} } }
+      for (const tc of j.message?.tool_calls || []) toolCalls.push({ id: makeId('call_'), name: tc.function?.name, args: parseArgs(tc.function?.arguments) });
+      if (j.done) last = j;
+    };
+    if (body.stream) { for await (const line of sse(r.body, signal, opts.streamGapMs || STREAM_GAP_MS, true)) { let j; try { j = JSON.parse(line); } catch { continue; } take(j); } }
+    else take(await r.json());
+    const finish = last.done_reason || null;
+    const out = { text, toolCalls, usage: last.prompt_eval_count != null || last.eval_count != null ? { input: last.prompt_eval_count || 0, output: last.eval_count || 0 } : null, finish, cutOff: finish === 'length' };
+    if (opts.json) out.json = extractJson(text);
+    if (!out.text && !out.toolCalls.length) throw new Error('Empty reply');
+    return out;
+  }
   async callAnthropic(t, opts, signal, leftMs = Infinity) {
-    const sys = opts.messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+    // content may be a string or OpenAI-style parts: text stays text, a picture becomes an image block, never "[object Object]"
+    const sys = opts.messages.filter(m => m.role === 'system').map(m => textOf(m.content)).join('\n');
     const msgs = [];
     for (const m of opts.messages) {
       if (m.role === 'system') continue;
-      if (m.role === 'tool') { msgs.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: String(m.content ?? '') }] }); continue; }
-      if (m.role === 'assistant' && m.tool_calls?.length) { msgs.push({ role: 'assistant', content: [...(m.content ? [{ type: 'text', text: m.content }] : []), ...m.tool_calls.map(tc => ({ type: 'tool_use', id: tc.id, name: tc.function?.name || tc.name, input: parseArgs(tc.function?.arguments ?? tc.args) }))] }); continue; }
-      msgs.push({ role: m.role, content: String(m.content ?? '') });
+      if (m.role === 'tool') { msgs.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: textOf(m.content) }] }); continue; }
+      if (m.role === 'assistant' && m.tool_calls?.length) { const said = textOf(m.content); msgs.push({ role: 'assistant', content: [...(said ? [{ type: 'text', text: said }] : []), ...m.tool_calls.map(tc => ({ type: 'tool_use', id: tc.id, name: tc.function?.name || tc.name, input: parseArgs(tc.function?.arguments ?? tc.args) }))] }); continue; }
+      msgs.push({ role: m.role, content: anthropicContent(m.content) });
     }
     const body = { model: t.model, max_tokens: opts.maxTokens || 4096, messages: msgs, stream: !!opts.onDelta };
     if (sys) body.system = sys;
@@ -698,7 +838,7 @@ export class ModelDoor {
   async readModels(def, k, ms) {
     const base = (k?.meta?.baseUrl || def.baseUrl).replace(/\/$/, '');
     const headers = !k ? {} : def.api === 'anthropic' ? { 'x-api-key': k.value, 'anthropic-version': '2023-06-01' } : { authorization: 'Bearer ' + k.value };
-    const res = await this.http(base + '/models', { headers }, ms);
+    const res = await this.http(!k?.meta?.baseUrl && def.modelsUrl ? def.modelsUrl : base + '/models', { headers }, ms);
     if (!res.ok) return { ok: false, models: [], error: `HTTP ${res.status}` };
     const j = await res.json();
     const models = (j.data || j.models || []).map(m => ({ id: String(typeof m === 'string' ? m : m.id || m.name || '').replace(/^models\//, ''), price: priceTag(m?.pricing), chat: chatKind(m) })).filter(m => m.id);
@@ -722,6 +862,7 @@ export class ModelDoor {
     if (!def || !k || !this.online) return [];
     const r = await this.probe('models:' + provider, () => this.readModels(def, k, 8000), 300000);
     let list = chatOnly(r.models || []).map(m => m.id);
+    const appOnly = appOnlyOf(def); if (appOnly) list = list.filter(m => !appOnly.test(m));
     if (provider === 'openrouter' && this.settings.get('openrouter.allowPaid') !== true) list = list.filter(m => /:free$/.test(m));
     return list;
   }
@@ -736,7 +877,8 @@ export class ModelDoor {
     if (needsKey) return { ok: false, models: [], needsKey: true, error: null };
     if (!this.online) return { ok: false, models: [], needsKey: false, error: 'The desk is offline, so the list is not read.' };
     const r = await this.probe('catalog:' + provider + (k ? '|' + k.id : ''), async () => ({ ...(await this.readModels(def, k, 10000)), at: now() }), CATALOG_TTL_MS);
-    let models = r.models || []; const total = models.length;
+    const appOnly = appOnlyOf(def);
+    let models = (r.models || []).filter(m => !appOnly?.test(m.id)); const total = models.length;   // app-only ids are not offered at all
     if (provider === 'openrouter' && this.settings.get('openrouter.allowPaid') !== true) models = models.filter(m => isFreeOpenRouter(m.id));
     return { ok: !!r.ok, models, at: r.at || null, needsKey: false, total, hiddenPaid: total - models.length, error: r.ok ? null : r.error || 'The list did not answer.' };
   }
@@ -904,7 +1046,7 @@ export class ModelDoor {
 
 /** Server-sent events from a streamed body. gapMs: nothing at all arriving for this long drops the stream with an ordinary
  *  provider error (code 'stalled'), so the chain moves on; any bytes, keep-alive lines too, restart the wait. */
-async function* sse(body, signal, gapMs = 0) {
+async function* sse(body, signal, gapMs = 0, ndjson = false) {
   const reader = body.getReader(); const dec = new TextDecoder(); let buf = '';
   const read = () => {
     if (!gapMs) return reader.read();
@@ -923,7 +1065,7 @@ async function* sse(body, signal, gapMs = 0) {
       }
       if (done) break;
       buf += dec.decode(value, { stream: true });
-      let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); if (line.startsWith('data:')) yield line.slice(5).trim(); }
+      let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); if (ndjson) { if (line.trim()) yield line; } else if (line.startsWith('data:')) yield line.slice(5).trim(); }
     }
   } finally { try { reader.releaseLock(); } catch {} }
 }
@@ -976,7 +1118,15 @@ async function httpError(r) {
   const named = Number(err?.retry_after) || header || retryAfterMs(msg) / 1000 || null;
   // Google names the free-tier quota in its 429 body (generate_content_free_tier_requests, ...-FreeTier): the key is on the free tier
   const freeTier = r.status === 429 && /free_tier_|FreeTier/.test(txt);
-  return Object.assign(new Error(`HTTP ${r.status} ${firstSentence(msg)}`), { status: r.status, hostCode: typeof err?.code === 'string' ? err.code : null, retryAfter: named, freeTier });
+  return Object.assign(new Error(`HTTP ${r.status} ${firstSentence(msg)}`), { status: r.status, hostCode: typeof err?.code === 'string' ? err.code : null, retryAfter: named, freeTier, tooLong: tooLongAnswer(r.status, msg, err?.code) });
+}
+/** Did the provider say the ask is longer than the model's window? Read from its own answer: OpenAI-style
+ *  context_length_exceeded, Anthropic "prompt is too long", Gemini "exceeds the maximum number of tokens", Ollama and
+ *  llama.cpp "exceeds the context length", or 413. A rate limit (429) never is. */
+export function tooLongAnswer(status, text, code = null) {
+  if (Number(status) === 429) return false;
+  if (code === 'context_length_exceeded' || Number(status) === 413) return true;
+  return /maximum context length|context[ _](length|window)[ _]exceeded|exceeds? the (maximum )?context( length| window| size)?|prompt is too long|exceeds the maximum number of (input )?tokens|input is too long|too many (input )?tokens for (the|this) model|context size has been exceeded/i.test(String(text || ''));
 }
 function short(t) { return String(t || '').replace(/\s+/g, ' ').slice(0, 160); }
 function safeJson(x) { try { return x ? JSON.parse(x) : {}; } catch { return {}; } }

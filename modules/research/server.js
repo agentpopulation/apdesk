@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runDeep } from './deep.js';
+import { companyBrief, briefMarkdown } from './company.js';
 import { runSwarm, distinctiveWords, mentionsTopic } from './swarm.js';
 import { verifyQuote } from './util.js';
 import { stopped, shortTitle } from './util.js';
@@ -59,6 +60,38 @@ export async function activate(ctx) {
     ctx.db.run('UPDATE m_research_reports SET job_id = ? WHERE id = ?', job.id, id);
     return { ...job, reportId: id };
   }
+  /** A company brief (company.js) as a report: a job, stored with the other reports; nothing is written to any record. */
+  async function company({ name, site, chatId = null, agentId = 'scout', quiet = false } = {}) {
+    refuseOffline();
+    name = String(name || '').trim().slice(0, 120); site = String(site || '').trim().slice(0, 300);
+    if (!name && !site) throw new Error('Say which company: its name, and its site if you know it.');
+    if (!ctx.agents.get(agentId)) agentId = 'scout';
+    const id = rid('rep_'); const what = name || site; const title = 'Company brief: ' + shortTitle(what, 80);
+    ctx.db.run('INSERT INTO m_research_reports (id, question, title, status, step, progress, chat_id, agent_id, created, updated) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)', id, title, title, 'running', 'Starting', chatId, agentId, now(), now());
+    const cardId = 'research-' + id;
+    const job = await ctx.jobs.start({ kind: 'research.company', title, agentId, chatId, quiet, input: { name, site, reportId: id },
+      async run(j) {
+        try {
+          const onStep = (p, detail) => { j.throwIfStopped(); j.progress(p, detail); reports.update(id, { step: detail, progress: p }); j.card({ kind: 'progress', id: cardId, title, detail, progress: p, status: 'running' }); };
+          const brief = await companyBrief(ctx, { name, site, signal: j.signal, agentId, onStep });
+          const kept = (brief.lines || []).filter((l) => l.key !== 'sources' && l.items.length).length;
+          const summary = brief.status === 'needs_site' ? brief.note : `${kept} of 6 lines found on its pages; the rest say "not checked".`;
+          const step = brief.status === 'needs_site' ? 'Its site is needed' : 'Brief ready';
+          reports.update(id, { title: brief.status === 'done' ? 'Company brief: ' + shortTitle(brief.name, 80) : title, markdown: briefMarkdown(brief), summary, data: { kind: 'company', brief }, status: 'done', progress: 1, step });
+          j.card({ kind: 'progress', id: cardId, title, detail: step, progress: 1, status: 'done' });
+          return { reportId: id, status: brief.status, candidates: brief.candidates || null };
+        } catch (e) {
+          const st = stopped(e, j.signal) ? 'stopped' : 'failed';
+          const why = ctx.plainFailure(e).line; if (st === 'failed') ctx.log('company brief failed', e?.message || e);
+          reports.update(id, { status: st, step: st === 'stopped' ? 'Stopped' : 'Failed', error: why });
+          j.card({ kind: 'progress', id: cardId, title, detail: st === 'stopped' ? 'Stopped' : 'Failed', progress: reports.get(id)?.progress || 0, status: st });
+          if (st === 'failed') { j.card({ kind: 'text', text: `**The company brief did not finish.** ${why}` }); j.card({ kind: 'actions', actions: [{ label: 'Try again', tool: 'research_company_brief', args: { name, site } }] }); }
+          throw e;
+        }
+      } });
+    ctx.db.run('UPDATE m_research_reports SET job_id = ? WHERE id = ?', job.id, id);
+    return { ...job, reportId: id };
+  }
   /** How many of a swarm's parts are read at the same time (kv 'swarmConcurrency'); the rest wait their turn. */
   const atOnce = () => Math.max(1, Math.min(10, Number(ctx.kv.get('swarmConcurrency', 4)) || 4));
   async function swarm({ task, agents = 5, chatId = null, agentId = 'scout' } = {}) {
@@ -88,7 +121,7 @@ export async function activate(ctx) {
 
   const listRow = (r) => { const d = J(r.data, {}); return { id: r.id, question: r.question, title: r.title, status: r.status, step: r.step, progress: r.progress, summary: r.summary, counts: d?.counts || null, created: r.created, updated: r.updated, jobId: r.job_id }; };
   ctx.route('GET', '/reports', async (req, res) => ctx.json(res, { reports: ctx.db.all('SELECT id, question, title, status, step, progress, summary, data, created, updated, job_id FROM m_research_reports ORDER BY created DESC LIMIT 100').map(listRow) }));
-  ctx.route('GET', '/reports/:id', async (req, res, { params }) => { const r = reports.get(params.id); if (!r) return ctx.json(res, { error: 'No such report.' }, 404); ctx.json(res, { id: r.id, question: r.question, title: r.title, status: r.status, step: r.step, progress: r.progress, summary: r.summary, markdown: r.markdown, sources: r.data?.sources || [], uncited: r.data?.uncited || [], counts: r.data?.counts || null, labels: r.data?.labels || [], providers: r.data?.providers || null, claims: (r.data?.claims || []).map((c) => ({ text: c.text, section: c.section, ok: !!c.ok?.length })), files: r.files || {}, error: r.error, created: r.created, updated: r.updated, jobId: r.job_id }); });
+  ctx.route('GET', '/reports/:id', async (req, res, { params }) => { const r = reports.get(params.id); if (!r) return ctx.json(res, { error: 'No such report.' }, 404); ctx.json(res, { id: r.id, question: r.question, title: r.title, status: r.status, step: r.step, progress: r.progress, summary: r.summary, markdown: r.markdown, sources: r.data?.sources || [], uncited: r.data?.uncited || [], counts: r.data?.counts || null, labels: r.data?.labels || [], providers: r.data?.providers || null, claims: (r.data?.claims || []).map((c) => ({ text: c.text, section: c.section, ok: !!c.ok?.length })), files: r.files || {}, brief: r.data?.kind === 'company' ? r.data.brief : null, error: r.error, created: r.created, updated: r.updated, jobId: r.job_id }); });
   ctx.route('GET', '/reports/:id/file/:fmt', async (req, res, { params, owner }) => {
     if (!owner) return ctx.json(res, { error: 'Only the owner at this desk can download reports.' }, 403);
     const r = reports.get(params.id); const rel = r?.files?.[params.fmt];
@@ -102,6 +135,10 @@ export async function activate(ctx) {
   ctx.route('POST', '/deep', async (req, res, { body, owner }) => {
     if (!owner) return ctx.json(res, { error: 'Only the owner at this desk can start research here.' }, 403);
     try { ctx.json(res, await deep({ question: body?.question, chatId: body?.chatId || null })); } catch (e) { ctx.json(res, { error: e.message, code: e.code }, ['halted', 'offline'].includes(e.code) ? 409 : 400); }
+  });
+  ctx.route('POST', '/company', async (req, res, { body, owner }) => {
+    if (!owner) return ctx.json(res, { error: 'Only the owner at this desk can start a company brief here.' }, 403);
+    try { ctx.json(res, await company({ name: body?.name, site: body?.site, chatId: body?.chatId || null })); } catch (e) { ctx.json(res, { error: e.message, code: e.code }, ['halted', 'offline'].includes(e.code) ? 409 : 400); }
   });
   ctx.route('GET', '/swarm-size', async (req, res) => ctx.json(res, { atOnce: atOnce() }));   // what the chat panel says
   ctx.route('GET', '/swarms', async (req, res) => ctx.json(res, { swarms: ctx.db.all('SELECT id, task, size AS agentCount, status, label, created, updated, job_id FROM m_research_swarms ORDER BY created DESC LIMIT 50') }));
@@ -122,7 +159,13 @@ export async function activate(ctx) {
     parameters: { type: 'object', properties: { task: { type: 'string' }, agents: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['task'] },
     async run(args, call) { if (ctx.settings.get('online') === false) return { started: false, error: OFFLINE_LINE }; const j = await swarm({ task: args.task, agents: args.agents || 5, chatId: call.chatId, agentId: call.agentId === 'coordinator' ? 'scout' : call.agentId || 'scout' }); return { started: true, jobId: j.id, swarmId: j.swarmId, note: 'The swarm has started. Each agent shows as a tile on the Research page, Swarm tab.', go: '#/research/swarm/' + j.swarmId }; },
   });
-  ctx.expose({ deep, swarm, report: (id) => reports.get(id), swarmState: (id) => swarms.get(id),
+  ctx.tool({
+    name: 'research_company_brief', agents: ['scout'],
+    description: 'Make a brief about one company from its own site and recent news: what it does, size, places, people named on its own pages, news of the last 90 days, kind hints and the pages read. Every line carries its page, read day and quote; anything no page said is "not checked". Give its site, or the brief asks for it. A report only: it saves nothing to the CRM. Runs as a background job.',
+    parameters: { type: 'object', properties: { name: { type: 'string', description: 'The company name as the owner wrote it' }, site: { type: 'string', description: 'Its own web site, for example example.com' } }, required: ['name'] },
+    async run(args, call) { if (ctx.settings.get('online') === false) return { started: false, error: OFFLINE_LINE }; const j = await company({ name: args.name, site: args.site, chatId: call.chatId, agentId: call.agentId || 'scout' }); return { started: true, jobId: j.id, reportId: j.reportId, note: 'The company brief has started. It opens on the Research page when it is ready; nothing is saved to your records.', go: '#/research/' + j.reportId }; },
+  });
+  ctx.expose({ deep, swarm, company, companyBrief: (args) => companyBrief(ctx, args), report: (id) => reports.get(id), swarmState: (id) => swarms.get(id),
     // the report's own checks, for a later look: the quote is on its page word for word and carries the claim; the passage names the topic
     checkQuote: (quote, pageText, claim) => verifyQuote(quote, pageText, claim), aboutTopic: (text, question) => mentionsTopic(text, distinctiveWords(question)) });
   return { async deactivate() {} };

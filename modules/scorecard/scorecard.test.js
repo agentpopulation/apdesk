@@ -380,3 +380,12 @@ test('a reply stopped by Stop or Panic is counted as stopped, never as an answer
     assert.match(line, /^[^,]+,[^,]+,[^,]+,1,0,0,2,/, 'the Stopped column holds the job and the reply');
   } finally { await d.close(); }
 });
+
+test('time to answer: a reply no model wrote (a scheduled brief with nothing to report, a card the desk posts) does not pull the time down', async () => {
+  const d = await scoreDesk();
+  try {
+    d.reply(0, 2, { agent: 'coordinator', took: 20 }); d.reply(0, 3, { agent: 'coordinator', took: 0.006, models: [] }); d.reply(0, 4, { agent: 'coordinator', took: 0.001, models: [] });
+    const c = rowOf(await d.get(), 'coordinator').this;
+    assert.equal(c.replies, 3, 'each is still a reply'); assert.equal(c.timeMs, 20000, 'only the reply a model wrote is timed');
+  } finally { await d.close(); }
+});

@@ -103,7 +103,7 @@ export const pages = {
       async function runSchedule(s) { try { await api(`m/flows/schedules/${s.id}/run`, { body: {} }); toast(`Started: ${s.title}`); load(); } catch (e) { toast(e.message, 'err'); } }
 
       const field = (label, input) => h('label', null, label, input);
-      const agentSelect = (value) => h('select', null, (ui.state.agents || []).map(a => h('option', { value: a.id, selected: a.id === value }, a.name)));
+      const agentSelect = (value) => h('select', null, (ui.state.agents || []).map(a => h('option', { value: a.id, selected: a.id === value }, typeof ui.agentLine === 'function' ? ui.agentLine(a) : a.name)));
 
       function editSchedule(s, isNew = false) {
         const title = h('input', { type: 'text', value: s.title || '', placeholder: 'Morning brief' });

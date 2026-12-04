@@ -4,13 +4,32 @@ import { SETTINGS_TOKEN } from './approval-door.js';
 import { sendJson } from './modules.js';
 import { checkPlace, SPEND_KEYS } from './settings.js';
 import { isLocalAddress, LOCAL_WORDS } from './offline.js';
-import { PAID_OFF } from './model-door.js';
+import { PAID_OFF, PROVIDERS } from './model-door.js';
 
 const OWNER_ONLY_PREFIX = ['security.', 'spend.', 'openrouter.', 'update.'];
 // Only settings something on the desk reads. A key that is not here (or a ui.* or provider.<id>.model key) is refused with
 // a plain reason, so nothing is stored that looks like a setting and does nothing.
-const PLAIN_KEYS = new Set(['theme', 'role', 'onboarded', 'online', 'ownerName', 'appName', 'companyName', 'business.about', 'notifications', 'country', 'currency', 'timeZone', 'locale', 'router.enabled', 'router.baseUrl', 'router.builtin', 'router.model', 'router.apiKey', 'router.upstreams', 'ollama.baseUrl', 'ollama.model', 'model.defaultChain', 'network.lanNodes', 'city']);
+const PLAIN_KEYS = new Set(['theme', 'role', 'onboarded', 'online', 'ownerName', 'appName', 'companyName', 'business.about', 'notifications', 'country', 'currency', 'timeZone', 'locale', 'router.enabled', 'router.baseUrl', 'router.builtin', 'router.model', 'router.apiKey', 'router.upstreams', 'ollama.baseUrl', 'ollama.model', 'model.defaultChain', 'network.lanNodes', 'city', 'model.small', 'ocr.model', 'ollama.contextTokens']);
 const PLACE = new Set(['country', 'currency', 'timeZone', 'locale']);
+const MODEL_NAME = /^[\w.:\/@+-]{1,160}$/;   // an Ollama or provider model name: no spaces, no punctuation that means something else
+/** The model settings in their one accepted shape: { ok, value } or { ok: false, reason } in plain words. */
+function checkModelSetting(k, v) {
+  if (k === 'ocr.model') return v === '' || v == null ? { ok: true, value: '' } : typeof v === 'string' && MODEL_NAME.test(v.trim()) ? { ok: true, value: v.trim() } : { ok: false, reason: 'The model that reads scans is the name of an Ollama model, such as glm-ocr. Nothing was saved.' };
+  if (k === 'model.small') {
+    if (v === '' || v == null) return { ok: true, value: '' };
+    const p = v && typeof v === 'object' && !Array.isArray(v) ? String(v.provider || '') : '';
+    const known = ['router', 'ollama', 'llama'].includes(p) || Object.hasOwn(PROVIDERS, p) || /^lan:[\w-]{1,64}$/.test(p);
+    if (!known || typeof v.model !== 'string' || !MODEL_NAME.test(v.model.trim())) return { ok: false, reason: 'The small helper model is a provider and a model name picked under Models. Nothing was saved.' };
+    return { ok: true, value: { provider: p, model: v.model.trim() } };
+  }
+  if (k === 'ollama.contextTokens') {
+    const n = Number(v);
+    if (v === '' || v == null || n === 0) return { ok: true, value: 0 };
+    if ((typeof v === 'number' || typeof v === 'string') && Number.isInteger(n) && n >= 2048 && n <= 1048576) return { ok: true, value: n };
+    return { ok: false, reason: 'The context size for local models is a whole number from 2048 to 1048576, or 0 to let the desk work it out from this PC\'s memory. Nothing was saved.' };
+  }
+  return { ok: true, value: v };
+}
 
 export function settingsRoutes(core, sessionOk) {
   const { settings, approval } = core;
@@ -69,6 +88,7 @@ export function settingsRoutes(core, sessionOk) {
         if (settings.isHouseKey?.(k)) return sendJson(res, { error: k === 'online' ? 'Online and offline are set for the whole desk, by the Admin.' : 'The local model addresses are set for the whole PC, on the Admin\'s own desk. Nothing was saved.' }, 403);
         if (k === 'business.about') v = String(v ?? '').trim().slice(0, 600);   // the owner's own words about his business, capped
         if (PLACE.has(k)) { const c = checkPlace(k, v); if (!c.ok) return sendJson(res, { error: c.reason }, 400); v = c.value; }
+        if (k === 'model.small' || k === 'ocr.model' || k === 'ollama.contextTokens') { const c = checkModelSetting(k, v); if (!c.ok) return sendJson(res, { error: c.reason }, 400); v = c.value; }
         take[k] = v;
       }
       // a new currency: limits the owner set in the old one would mean something else now, so they are cleared (a payment

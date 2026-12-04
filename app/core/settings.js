@@ -13,7 +13,10 @@ export const DEFAULTS = Object.freeze({
   // country, currency, timeZone and locale: taken from this computer on a fresh desk (systemPlace below), never assumed
   'router.enabled': true, 'router.baseUrl': 'http://127.0.0.1:8787/v1', 'router.builtin': true,
   'ollama.baseUrl': 'http://127.0.0.1:11434',
+  'ollama.contextTokens': 0,        // the context window a local Ollama model gets; 0 = worked out from this PC's memory
   'model.defaultChain': ['router', 'ollama', 'keyed'],
+  'model.small': '',                // the owner's small helper model { provider, model }, tried first for small jobs; '' = none
+  'ocr.model': '',                  // the Ollama model that reads scans and pictures; '' = none picked
   'openrouter.allowPaid': false,     // free OpenRouter models only unless the owner switches this on (guarded route)
   // spend.perItem, spend.perDay, spend.perMonth: in hundredths of the currency's main unit; when the owner has set none,
   // the usual amounts for his currency (spendDefaults below)

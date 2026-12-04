@@ -8,7 +8,7 @@
 //     the end screens ask now and then, so their buttons keep working while the page is open
 import http from 'node:http'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url'; import { spawnSync } from 'node:child_process';
-import { install, checkFolder, version, cmdBrowse, cmdStart, realRunner, deskAnswers, defaultFolder, APP, KEPT_NOTE } from '../install.mjs';
+import { install, checkFolder, version, cmdBrowse, cmdStart, realRunner, deskAnswers, defaultFolder, windowsWords, APP, KEPT_NOTE } from '../install.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE = path.dirname(path.dirname(HERE));
@@ -19,9 +19,10 @@ const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
 };
 
-export function installerServer({ source = SOURCE, env = process.env, run = realRunner, isRunning = deskAnswers, endAfter = 1500, idleAfterEnd = 120000 } = {}) {
+// show and st: the console window's own bar for each step (the same look as the console install), when given.
+export function installerServer({ source = SOURCE, env = process.env, run = realRunner, isRunning = deskAnswers, endAfter = 1500, idleAfterEnd = 120000, show = null, st } = {}) {
   const token = crypto.randomBytes(24).toString('base64url');
-  const state = { phase: 'ready', step: null, done: [], line: '', message: '', log: '', dir: '', problems: 0, started: false, kept: '' };
+  const state = { phase: 'ready', step: null, done: [], line: '', message: '', log: '', dir: '', problems: 0, started: false, kept: '', end: null };
   let port = 0; let url = ''; let closing = null; let idle = 0; let leaving = false; let endResult = { ok: false };
   let finish; const ended = new Promise((r) => { finish = r; });
 
@@ -46,12 +47,12 @@ export function installerServer({ source = SOURCE, env = process.env, run = real
 
   async function runInstall(dir, a) {
     if (closing) { clearTimeout(closing); closing = null; } idle = 0;
-    Object.assign(state, { phase: 'running', step: null, done: [], line: 'Getting ready ...', message: '', log: '', dir, problems: 0, started: false, kept: KEPT_NOTE[a.kept] || '' });
+    Object.assign(state, { phase: 'running', step: null, done: [], line: 'Getting ready ...', message: '', log: '', dir, problems: 0, started: false, kept: KEPT_NOTE[a.kept] || '', end: null });
     const say = (l) => { const t = String(l ?? '').trim(); if (t && !/^(would |Folder:|Start it from|Stop it with|\(The program)/.test(t)) state.line = t; };
     const step = (id) => { if (state.step && !state.done.includes(state.step)) state.done.push(state.step); state.step = id; };
     let r;
     try {
-      r = await install({ argv: ['--folder', dir], env, source, run, isRunning, say, step, banner: false, tick: () => {}, ask: async () => '',
+      r = await install({ argv: ['--folder', dir], env, source, run, isRunning, say, step, banner: false, show, ...(st ? { st } : {}), tick: () => {}, ask: async () => '',
         answers: { desktop: a.desktop, apps: a.apps, autostart: a.autostart, start: a.start, anyway: a.anyway } });
     } catch (e) {
       const log = path.join(dir, 'data', 'install.log');
@@ -59,7 +60,9 @@ export function installerServer({ source = SOURCE, env = process.env, run = real
       r = { ok: false, message: 'Something went wrong on this PC while ' + ({ copy: 'copying the program', packages: 'getting the packages', shortcuts: 'making the shortcuts' }[state.step] || 'installing') + '. Close any folder window that shows the AP Desk folder and check that the disk has space, then try again.', log };
     }
     if (r.ok) { if (state.step && !state.done.includes(state.step)) state.done.push(state.step); }
-    Object.assign(state, { phase: r.ok ? 'done' : 'failed', message: r.ok ? '' : pageWords(r.message), log: r.log && fs.existsSync(r.log) ? r.log : '', problems: (r.problems || []).length, started: !!r.started });
+    Object.assign(state, { phase: r.ok ? 'done' : 'failed', message: r.ok ? '' : pageWords(r.message), log: r.log && fs.existsSync(r.log) ? r.log : '', problems: (r.problems || []).length, started: !!r.started,
+      // the closing panel: the same words as the console's
+      end: r.ok ? { ...windowsWords(r), data: path.join(dir, 'data'), saved: path.join(dir, 'data', 'workspace') } : null });
     endResult = { ok: r.ok, dir, result: r };
     idle = r.ok ? idleAfterEnd : idleAfterEnd * 5;
     closeSoon(idle);     // a page that was closed: the installer still ends on its own
@@ -149,6 +152,6 @@ export async function pageInstall({ say = console.log, openBrowser = openInBrows
   say('');
   say(`  The AP Desk installer opened in your browser. Keep this window open until it is done. If it did not open, go to ${url}`);
   const r = await s.ended;
-  say(r.ok ? '  The install is done. This window can be closed.' : '  The installer was closed before the install was done.');
+  say(r.ok ? '  The install is done.' : '  The installer was closed before the install was done.');
   return r.ok ? r.result : { ok: false, message: 'The install did not finish.', ...(r.result || {}) };
 }

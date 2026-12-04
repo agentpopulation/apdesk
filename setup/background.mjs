@@ -11,6 +11,7 @@
 // Closing a window never stops it; "Stop AP Desk" (stop.bat) does, through the desk's own stop request.
 // The log starts a new file when it grows past 5 MB and keeps one old file, data\desk-old.log.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawn, spawnSync } from 'node:child_process';
+import { startTray, onPath } from './tray.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DATA = process.env.APD_DATA || path.join(ROOT, 'data');
 export const LOG_MAX = 5 * 1024 * 1024;
@@ -87,29 +88,70 @@ export async function runDesk({ log = rollingLog(path.join(DATA, 'desk.log')), m
 const batLine = (file, args) => ['/d', '/s', '/c', `""${file}" ${args}"`];
 const SELF = fileURLToPath(import.meta.url);
 const CHECK = path.join(ROOT, 'setup', 'check.mjs');
+const has = (t) => onPath(t);
+const say = (text) => { if (process.platform === 'linux' && has('notify-send')) spawnSync('notify-send', ['-a', 'AP Desk', 'AP Desk', text], { stdio: 'ignore', timeout: 5000 }); };
 export const realShell = {
   check: (what, env) => { const r = spawnSync(process.execPath, [CHECK, what], { cwd: ROOT, env, encoding: 'utf8', windowsHide: true }); return { code: r.status ?? 1, stdout: r.stdout || '' }; },
   mark: (state, why) => markStart(state, why),
-  open: (what, env) => { spawnSync('cmd.exe', batLine(path.join(ROOT, 'setup', 'open.bat'), what), { cwd: ROOT, env, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }); },
+  claim: () => claimStart(DATA),
+  release: () => releaseStart(DATA),
+  tray: (env) => startTray({ env }),
+  // Windows: the desk's own window (open.bat). Linux and macOS: the default browser, once the desk answers.
+  open: (what, env) => {
+    if (process.platform === 'win32') { spawnSync('cmd.exe', batLine(path.join(ROOT, 'setup', 'open.bat'), what), { cwd: ROOT, env, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }); return; }
+    if (what !== 'desk') { say('AP Desk is starting. It opens in your browser in a moment.'); return; }
+    const opener = process.platform === 'darwin' ? 'open' : 'xdg-open';
+    spawn(opener, [`http://127.0.0.1:${env.APD_PORT}/`], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+  },
   runner: (env) => { spawn(process.execPath, [SELF, 'run'], { cwd: ROOT, env, detached: true, stdio: 'ignore', windowsHide: true }).unref(); },
-  // in its own window that closes when it ends: setup needs to show what it does, and why it stopped
-  visible: (args) => { spawn('cmd.exe', batLine(path.join(ROOT, 'start.bat'), args), { cwd: ROOT, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref(); },
+  // Windows: start.bat in its own window that says what it does, and why it stopped. Linux and macOS have no window
+  // to give from a launcher, so a desktop notice says where to look.
+  visible: (args) => {
+    if (process.platform === 'win32') { spawn('cmd.exe', batLine(path.join(ROOT, 'start.bat'), args), { cwd: ROOT, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref(); return; }
+    say('AP Desk could not start from here. Run start.sh in its folder: its window says why.');
+  },
 };
 
-// The start the shortcuts use, with no console window: the same steps start.bat takes in background mode.
-// When Node.js or the packages are not in place, or no port is free, start.bat runs in a window of its own instead.
+// One start at a time: a second click while the first start is under way does not start a second desk. The claim is
+// a file in data that names when it was made; one older than two minutes is from a start that died, and is taken over.
+export const CLAIM_MAX = 120000;
+export function claimStart(data = DATA, { now = Date.now() } = {}) {
+  const f = path.join(data, 'start.claim');
+  try { fs.mkdirSync(data, { recursive: true }); fs.writeFileSync(f, String(now), { flag: 'wx' }); return true; }
+  catch (e) {
+    if (e.code !== 'EEXIST') return true;                                     // no data folder to hold a claim in: start
+    let at = 0; try { at = Number(fs.readFileSync(f, 'utf8')) || 0; } catch {}
+    if (now - at < CLAIM_MAX) return false;
+    try { fs.writeFileSync(f, String(now)); } catch {}
+    return true;
+  }
+}
+export function releaseStart(data = DATA) { try { fs.rmSync(path.join(data, 'start.claim'), { force: true }); } catch {} }
+
+// The start the shortcuts and launchers use, with no console window: the same steps start.bat takes in background
+// mode. When Node.js or the packages are not in place, or no port is free, start.bat runs in a window of its own
+// instead. A desk that already runs is just opened; a start already under way is waited for, then opened. The tray
+// icon shows while the desk runs (one only: the icon itself refuses a second).
 export async function launch({ open = true, sh = realShell, env = { ...process.env } } = {}) {
   const fallback = () => { sh.visible(open ? 'background' : 'background nowindow'); return 0; };
   if (sh.check('all', env).code !== 0) return fallback();
   const port = String(sh.check('port', env).stdout || '').trim().split(/\s+/)[0];
   if (!/^\d+$/.test(port)) return fallback();
   env.APD_PORT = port;
-  if (sh.check('running', env).code === 0) { if (open) sh.open('desk', env); return 0; }
+  const answers = () => sh.check('wait', env).code === 0 || sh.check('wait', env).code === 0;
+  if (sh.check('running', env).code === 0) { sh.tray?.(env); if (open) sh.open('desk', env); return 0; }
+  if (sh.claim && !sh.claim()) {                                                          // another click is starting it
+    if (!open) return 0;
+    if (!answers()) return 1;
+    sh.open('desk', env); return 0;
+  }
   sh.mark?.('starting');
   if (open) sh.open('starting', env);
   sh.runner(env);
-  if (!open) return 0;
-  if (sh.check('wait', env).code !== 0 && sh.check('wait', env).code !== 0) { sh.mark?.('noanswer'); return 1; }   // the start page says so, and what to do
+  sh.tray?.(env);
+  if (!open) return 0;                                                        // the claim ends by itself after two minutes
+  const up = answers(); sh.release?.();
+  if (!up) { sh.mark?.('noanswer'); return 1; }                              // the start page says so, and what to do
   sh.open('desk', env);
   return 0;
 }

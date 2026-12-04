@@ -301,6 +301,15 @@ test('money: an amount with paise keeps them (499.50 is not shown as 500); a who
   assert.equal(fmt.money(42), '₹0.42');
 });
 
+test('agent pickers and the Tracker name agents by role (and own name), never by the stored name alone ("Scout", "Coordinator")', () => {
+  const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+  const flows = read('modules', 'flows', 'ui.js'), tasks = read('modules', 'tasks', 'ui.js'), tracker = read('app', 'ui', 'pages', 'tracker.js');
+  assert.doesNotMatch(flows, /selected: a\.id === value \}, a\.name\)/, 'the schedule form\'s "Who does it"');
+  assert.doesNotMatch(tasks, /h\('option', \{ value: a\.id \}, `\$\{a\.name\}/, 'the new task form\'s "Who does it"');
+  assert.doesNotMatch(tracker, /h\('b', null, a\.name\)/, 'the Tracker\'s "Agents now"');
+  for (const [n, src] of [['flows', flows], ['tasks', tasks], ['tracker', tracker]]) assert.match(src, /agentLine/, n);
+});
+
 test('footer: an agent writing a chat reply is named from the chat\'s own events, and ends when the reply or the run ends', async () => {
   const { trackWriting, writingWords } = await import('../app/ui/tracker-data.js');
   const agents = [{ id: 'scout', name: 'Scout' }, { id: 'closer', name: 'Closer' }];

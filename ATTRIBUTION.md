@@ -15,7 +15,7 @@ project.
 - exceljs (MIT) https://github.com/exceljs/exceljs: xlsx tables (`modules/office/make.js`).
 - ical.js (MPL-2.0) https://github.com/kewisch/ical.js: independent parse of Calendar's exported .ics in `modules/sales/real-check.mjs`; not used by the running app.
 - imapflow (MIT) https://github.com/postalsys/imapflow: read-only IMAP fetch for the Mail inbox (`modules/mail/server.js`).
-- linkedom (ISC) https://github.com/WebReflection/linkedom: the DOM Readability runs on (`modules/search/reader.js`).
+- linkedom (ISC) https://github.com/WebReflection/linkedom: the DOM Readability runs on (`modules/search/reader.js`) and mail HTML to text (`modules/mail/read.js`).
 - mailparser (MIT) https://github.com/nodemailer/mailparser: plain text of mail from allowed senders (`modules/mail/server.js`).
 - marked (MIT) https://github.com/markedjs/marked: Markdown lexer for Word and PDF output (`modules/office/make.js`); Markdown in chat replies, browser build `vendor/marked/marked.esm.js` v18.2.0 (`modules/chat/ui.js`).
 - nodemailer (MIT-0) https://github.com/nodemailer/nodemailer: SMTP sending in Mail (`modules/mail/server.js`).
@@ -23,7 +23,7 @@ project.
 - Playwright / playwright-core (Apache-2.0) https://github.com/microsoft/playwright: drives each agent's own browser (`modules/browser/computer.js`).
 - smtp-server (MIT-0) https://github.com/nodemailer/smtp-server: the loopback mail server in Mail's checks (`modules/sales/real-check.mjs`, `modules/mail/mail.test.js`); not used by the running app.
 - systeminformation (MIT) https://github.com/sebhildebrandt/systeminformation: CPU, RAM and graphics memory for the Models hardware scan (`modules/models/hardware.js`).
-- turndown (MIT) https://github.com/mixmark-io/turndown: page HTML to Markdown (`modules/search/reader.js`).
+- turndown (MIT) https://github.com/mixmark-io/turndown: page HTML to Markdown (`modules/search/reader.js`) and mail HTML to text (`modules/mail/read.js`).
 - unpdf (MIT, bundles Mozilla pdf.js, Apache-2.0) https://github.com/unjs/unpdf: PDF text for Knowledge, previews and the page reader (`modules/files/knowledge.js`, `modules/search/reader.js`).
 
 ## Methods and prompts

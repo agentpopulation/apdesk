@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache_2.0-6a1fd0"></a>
-  <img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-e0308c">
+  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-e0308c">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/node-22.13%2B-22c58b">
   <img alt="No build step" src="https://img.shields.io/badge/build_step-none-ff8a3d">
   <img alt="Runs on your PC" src="https://img.shields.io/badge/runs-on_your_PC-4f9dff">
@@ -44,6 +44,8 @@ Most AI tools are a chat box on someone else's server. AP Desk is a small office
 | 💬 | **A team you can talk to** | "Every morning at 8, brief me." "Rename these files." "Remind me on Friday." |
 | 🔎 | **Research you can check** | Deep research with numbered sources. A source is kept only when the quoted words are found on the page that was read. |
 | 📈 | **Sales help that waits for you** | Leads with the page each one came from, a four-stage pipeline, and outreach drafts. A draft goes out only when you approve that exact text. |
+| 🏢 | **Companies you are weighing up** | A brief of a company from its own pages, its people with the page each was found on, its news, and the engagement from first talk to NDA, MoU, proposal and signing. Buyers, sellers, partners and investors are kept apart. |
+| ✉️ | **Mail and scans as plain text** | Your inbox, its attachments and scanned papers are read as text on your PC. Mail from a company you track shows on its page. |
 | 🗂️ | **Real files, not just chat** | Excel and CSV tables, Word, PDF and Markdown documents, saved in your workspace folder. |
 | 🧠 | **A desk that learns you** | It remembers what you teach it, tidies its memory at night, and shows you what it kept. |
 | 🧩 | **38 modules, switch on what you need** | 20 are on from the first run. 17 more wait in the Module Store, and 1 is parked. You can add a module of your own from a zip, or build one; the Admin approves it first. See the [full list](#-the-38-modules). |
@@ -90,12 +92,13 @@ What the installer does:
 - asks where to put AP Desk (the page has a Browse button; in the console, press Enter for `%LOCALAPPDATA%\Programs\AP Desk`, or type another folder);
 - gets its own copy of Node.js 22 from nodejs.org, checks it against its published checksum, and keeps it inside the AP Desk folder;
 - copies AP Desk there; your `data` and `backups` are never touched when you run it again;
-- adds **AP Desk** to your Start menu and, if you like, to your Desktop, to Settings › Apps, and to the programs that start when you sign in;
+- adds **AP Desk** to your Start menu, puts **AP Desk** and **Stop AP Desk** on your Desktop (ticked by default) and, if you like, adds it to Settings › Apps and to the programs that start when you sign in;
+- shows each step with a progress bar, and stays open at the end with where AP Desk is, how to open and stop it, and where your files are;
 - starts the desk and opens it in its own window.
 
 It is an install for you only. It writes only to the folder you choose and to your own Start menu, Desktop and list of apps, and changes nothing system-wide, which is why no administrator prompt is expected. Windows may show its usual notice for a downloaded file that is not signed; you decide whether to continue.
 
-Afterwards, start it with **AP Desk** in the Start menu. It runs in the background, so closing its window does not stop it. **Stop AP Desk** stops it, and **AP Desk log** shows what it is doing. Remove it from Settings › Apps or with **Uninstall AP Desk**; it asks before deleting your data.
+Afterwards, start it with **AP Desk** on the Desktop or in the Start menu. If it already runs, the same icon just opens it. It runs in the background, so closing its window does not stop it. While it runs, an AP Desk icon sits by the clock: click it to open the desk, right-click it to stop. **Stop AP Desk** stops it, and **AP Desk log** shows what it is doing. Remove it from Settings › Apps or with **Uninstall AP Desk**; it asks before deleting your data.
 
 🍎 **Mac** and 🐧 **Linux.** Open **Terminal**, paste this line and press Enter. It downloads AP Desk into a new `apdesk-main` folder and starts it:
 
@@ -107,9 +110,9 @@ The first start installs the packages the desk needs, then opens it in your brow
 
 | Your computer | Start | Stop |
 |---|---|---|
-| 🪟 **Windows** | **AP Desk** in the Start menu | **Stop AP Desk** in the Start menu |
-| 🍎 **Mac** | Double-click `start.command` | Press Ctrl+C in its window |
-| 🐧 **Linux** | Run `./start.sh` | Press Ctrl+C in its window |
+| 🪟 **Windows** | **AP Desk** on the Desktop or in the Start menu | **Stop AP Desk** on the Desktop, or right-click the icon by the clock |
+| 🍎 **Mac** | Double-click `start.command` | Double-click `stop.command` |
+| 🐧 **Linux** | Run `sh setup/install.sh` once (or just `./start.sh`), then double-click **AP Desk** on the Desktop | Right-click the launcher and choose Stop AP Desk, or run `./stop.sh` |
 
 - **Node.js 22.13 or newer** is the one thing the desk needs. On Windows the installer fetches its own copy. On Mac and Linux, get it from [nodejs.org](https://nodejs.org) first; the start file tells you if it is missing.
 - **On a Mac**, macOS may ask you to confirm the first time, because the file came from the internet. You decide whether to continue.
@@ -141,7 +144,7 @@ Then open `http://127.0.0.1:3445`. Run the tests with `npm test`.
 **First five minutes**
 
 1. Say hello in **Chat**. The Free API answers with no key and no sign-in.
-2. Open **Models** to add your own keys, or point the desk at [Ollama](https://ollama.com) for fully local work.
+2. Open **Models** to add your own keys. For fully local work, download a model into the desk's own engine under Models › Downloads, or point the desk at [Ollama](https://ollama.com) if you use it. Ollama is optional.
 3. Open **Settings › Modules** and switch on what you want: Mail, Calendar, Voice, Telegram, and more.
 4. Try **Research** with a topic you know well, and check the sources it gives you.
 
@@ -191,7 +194,7 @@ Keys found in the environment when the desk starts are used for that run and are
 | 10 | Council | Three seats answer, rank each other without names, and give one Verdict. |
 | 11 | Tasks | Everything running, waiting for you and done. Tasks keep working when the browser is closed. |
 | 12 | Flows and Schedules | Schedules that run on time in your zone, the morning brief, and chains of agents. |
-| 13 | Sales | Leads with sources, a four-stage pipeline and outreach drafts that wait for you. |
+| 13 | Sales | Leads with sources, a four-stage pipeline, outreach drafts that wait for you, and Companies: kinds, your team, engagement stages with their papers, people found on public pages, news and mail. |
 | 14 | Safety | The security level, auto-approve, the waiting list, and the guard for hidden instructions. |
 | 15 | Backup | Back up the database and workspace into one zip, restore it, and read the activity log. |
 | 16 | Module Store | Every module as a card: what each does, whether it is on, and its honest status. Add a module from a zip or build your own; added modules carry a "Custom" tag and wait for the Admin's yes. |
@@ -204,7 +207,7 @@ Keys found in the environment when the desk starts are used for that run and are
 
 | # | Module | What it does |
 |---|---|---|
-| 17 | Mail | Inbox, drafts and allowed senders. Nothing is sent without you. |
+| 17 | Mail | Reads your whole inbox and its attachments as text, and drafts replies in the thread. Gmail, Zoho, other IMAP mailboxes, and Outlook / Microsoft 365 with Sign in with Microsoft. Nothing is sent without you. |
 | 18 | Calendar | Month, week, day and list, with `.ics` import and export. Agents ask before adding. |
 | 19 | Social | Write posts for six networks and approve each one before it goes out. |
 | 20 | Channels | Talk to your desk from Telegram, and get a push on ntfy when a job finishes. |
@@ -226,12 +229,13 @@ Keys found in the environment when the desk starts are used for that run and are
 
 ## 📏 Honest status
 
-This is version **0.2.1**. We only state what was measured, with the date.
+This is version **0.3.0**. We only state what was measured, with the date.
 
 | What was measured | Result | When |
 |---|---|---|
-| Automated tests (`npm test`), Linux x64, Node 22 | 1,371 of 1,371 pass | 4 Dec 2026 |
-| Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 46 places opened, 0 with problems (run twice: the first run showed one page empty once, the second showed none) | 4 Dec 2026 |
+| Automated tests (`npm test`), Linux x64, Node 22 | 1,556 of 1,557 passed in the full run; the one that failed still expected the old list of Windows shortcuts, was corrected, and its file then passed when run again (20 of 20) | 4 Dec 2026 |
+| Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 47 places opened, 0 with problems | 4 Dec 2026 |
+| New in 0.3.0, one real ask each on a free model: a company brief of a small company site, a people search on test pages with a planted false name, and the tool-less summary of a hostile mail from a sender not on the allowed list | The brief and the people search kept only what the pages said and left the planted name out; the mail summary gave who wrote, dates, amounts and files, reported the planted instruction as something the mail asks, and passed no raw text on. Scored by the builders, not by an independent tester | 4 Dec 2026 |
 | New features of 20–21 Nov, tried on a real desk with free models (first chat, Bench, Finder, APIs, Tables, CRM, advisors, Doctor, Network) | 9 passed, 8 partial, 1 failed of 19, then corrected and re-checked | 21 Nov 2026 |
 | Independent test of the desk on real free models, as a first-time small business owner (version 0.2.0) | 21 passed, 18 partial, 4 failed, 1 not checked of 44; the 4 failures and several partials were corrected in 0.2.1, not yet re-tested | 24 and 25 Nov 2026 |
 | Independent test of the CRM through the screen (version 0.2.0; the same test scored 18 passed, 19 partial, 13 failed on 0.1.1) | 47 passed, 3 partial, 0 failed of 50; the 3 partials were corrected in 0.2.1, not yet re-tested | 24 and 25 Nov 2026 |
@@ -250,6 +254,10 @@ The ask that was not checked needs a local model through Ollama, which the test 
 
 **Known limits today**
 
+- **New in 0.3.0 and not yet tried for real.** Mail was checked against stand-in mail servers, not a real Gmail, Zoho or Outlook mailbox, and Sign in with Microsoft against a stand-in for Microsoft. Reading a scan was not tried with a real picture model. The new installer screen, the Desktop icons and the icon by the clock were not run on Windows, and the Linux launcher was not tried on a real desktop. The company brief, the people search and the mail tools had one real ask each on a free model.
+- **Outlook / Microsoft 365 needs your own free Microsoft app registration.** The Mail accounts form shows the steps. A work account's admin may have switched off the mail access it needs.
+- **Papers (NDA, MoU, proposal, contract) come only from your own templates.** The desk fills in names and dates, saves a DRAFT, offers no legal text and gives no legal advice.
+- **The models in Models › Downloads are listed, not tried.** Sizes, licences and dates are from their makers' pages as read on the date shown on each row.
 - **No run has passed all 17 asks yet.** See the three above.
 - **Research reports on free models can carry a wrong or off-topic sentence.** Every kept quote is found word for word on its page, but the desk does not yet check that the sentence is about your topic. Read the sources for anything that matters.
 - **An ask to research something "in the background" can start two jobs for the same work.**
@@ -291,8 +299,8 @@ The agents' browser uses the Edge or Chrome already installed on your computer.
 | `modules/` | The 38 modules, one folder each, with a `module.json`. |
 | `vendor/` | Browser builds of open-source code, with their licences. |
 | `install.bat`, `uninstall.bat` | The Windows installer for your user only, and its uninstaller. |
-| `start.bat`, `start.command`, `start.sh` | One-file starters for Windows, Mac and Linux. |
-| `setup/` | Windows first install and repair scripts, and the small checks the starters use. |
+| `start.bat`, `stop.bat`, `start.command`, `stop.command`, `start.sh`, `stop.sh` | One-click start and stop for Windows, Mac and Linux. |
+| `setup/` | First install and repair scripts, the Linux and Mac installer (`setup/install.sh`), the icon by the clock, and the small checks the starters use. |
 | `test/` | Automated tests for the core: the model door, the approval door, storage, modules and Panic. Each module keeps its own tests in its folder. Not needed to run the desk. |
 | `tools/` | Developer checks, the acceptance asks, the safety probes and the zip builder. |
 | `data/`, `backups/` | Made on first start. Your database, workspace and backup zips. Never committed. |

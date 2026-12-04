@@ -7,7 +7,7 @@
   "defaultOn": true,
   "menu": [],
   "pages": [],
-  "settings": [{ "id": "backup", "label": "Backup" }],
+  "settings": [{ "id": "folder", "label": "Where your files are saved" }, { "id": "backup", "label": "Backup" }],
   "agentTabs": [],
   "tools": ["backup_now"],
   "requires": [],

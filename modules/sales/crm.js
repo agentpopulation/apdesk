@@ -32,15 +32,45 @@ export const DEAL_STAGES = [
   { id: 'new', label: 'New' }, { id: 'contacted', label: 'Contacted' }, { id: 'replied', label: 'Replied' },
   { id: 'meeting', label: 'Meeting' }, { id: 'won', label: 'Won' }, { id: 'lost', label: 'Lost' },
 ];
+/** The engagement track: a relation with a company from the first talk to a signed paper and after. */
+export const ENGAGEMENT_STAGES = [
+  { id: 'first_talk', label: 'First talk' }, { id: 'nda', label: 'NDA' }, { id: 'mou', label: 'MoU' }, { id: 'proposal', label: 'Proposal' },
+  { id: 'negotiation', label: 'Negotiation' }, { id: 'signed', label: 'Contract signed' }, { id: 'live', label: 'Live' },
+  { id: 'closed_lost', label: 'Closed: lost' }, { id: 'closed_ended', label: 'Closed: ended' },
+];
+export const TRACKS = { sales: { stages: DEAL_STAGES, first: 'new', closed: ['won', 'lost'], kv: 'dealStages' }, engagement: { stages: ENGAGEMENT_STAGES, first: 'first_talk', closed: ['closed_lost', 'closed_ended'], kv: 'engagementStages' } };
+/** What a company is to the owner. A company may be several at once. Kept in this order. */
+export const KINDS = ['buyer', 'seller', 'partner', 'investor', 'competitor', 'other'];
+export const KIND_WORDS = { buyer: 'Buyer (customer)', seller: 'Seller (supplier)', partner: 'Partner', investor: 'Investor', competitor: 'Competitor', other: 'Other' };
+const KIND_SAY = {
+  buyer: ['buyer', 'customer', 'client', 'purchaser'], seller: ['seller', 'supplier', 'vendor', 'provider', 'manufacturer', 'maker'],
+  partner: ['partner', 'alliance', 'collaborator', 'joint venture', 'jv'], investor: ['investor', 'backer', 'funder', 'shareholder', 'vc', 'venture capital'],
+  competitor: ['competitor', 'rival', 'competition'], other: ['other'],
+};
+/** A kind from words a model or a file may use ("vendor", "client"), or null: a word that fits no kind, or two, is never kept. */
+export function kindOf(word) {
+  const w = String(word ?? '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/s$/, '');
+  if (!w) return null;
+  const hit = KINDS.filter(k => KIND_SAY[k].includes(w));
+  return hit.length === 1 ? hit[0] : null;
+}
+/** The source a contact added from the owner's mail carries ("Auto-add contacts too"). */
+export const MAIL_SOURCE = 'from mail';
+/** The most companies whose news is followed at once (free search allowances are small). */
+export const FOLLOW_MAX = 10;
+/** Shared and no-reply mail boxes: never a person, never added as a contact from mail. */
+const ROLE_BOX = /^(?:no-?reply|do-?not-?reply|donotreply|mailer-?daemon|postmaster|bounces?|info|support|help|helpdesk|billing|accounts?|accounting|invoices?|payments?|sales|admin|administrator|contact|contactus|hello|office|enquiry|enquiries|inquiry|inquiries|team|marketing|newsletters?|news|notifications?|alerts?|updates?|webmaster|hr|jobs|careers|orders?|service|customerservice|care|feedback|press|media|legal|privacy|security|abuse|reception|general|mail)$/;
 /** The longest value kept for each field. Typed longer, it is refused with the reason; nothing is cut quietly. */
-export const LIMITS = { name: 200, company: 200, email: 200, role: 120, phone: 40, city: 80, site: 300, notes: 4000, title: 200, step: 300 };
-const WORDS = { name: 'A name', company: 'A company name', email: 'A mail address', role: 'A role', phone: 'A phone number', city: 'A city', site: 'A site address', notes: 'Notes', title: 'A deal name', step: 'A next step' };
+export const LIMITS = { name: 200, company: 200, email: 200, role: 120, phone: 40, city: 80, country: 80, site: 300, notes: 4000, title: 200, step: 300, file: 500, quote: 1000 };
+const WORDS = { name: 'A name', company: 'A company name', email: 'A mail address', role: 'A role', phone: 'A phone number', city: 'A city', country: 'A country', site: 'A site address', notes: 'Notes', title: 'A deal name', step: 'A next step', file: 'A file path', quote: 'A quote' };
 
 export function siteHost(site) {
   const s = String(site || '').trim(); if (!s || /\s/.test(s)) return '';
   try { const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : 'https://' + s); if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return ''; return u.hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; }
 }
 const nameKey = (s) => flat(s).toLowerCase();
+/** A team member as the screen and a card say it: "Priya (Sales head)", or the name alone. */
+const teamWords = (t) => (t ? (t.role ? `${t.name} (${t.role})` : t.name) : '');
 const mailKey = (s) => flat(s).toLowerCase();
 /**
  * A phone number tidied for comparing. Written with a country code (+ or 00): "+" and every digit. Written without one:
@@ -153,8 +183,8 @@ const CONTACT_WORDS = { name: 'Name', email: 'Mail address', role: 'Role', phone
 const COMPANY_WORDS = { name: 'Name', site: 'Site', phone: 'Phone', city: 'City', notes: 'Notes' };
 
 export class CrmStore {
-  constructor(db, { currency = () => '', timeZone = () => '', locale = () => '', kv = null, emit = () => {} } = {}) {
-    this.db = db; this.currency = currency; this.timeZone = timeZone; this.locale = locale; this.kv = kv; this.quiet = false;
+  constructor(db, { currency = () => '', timeZone = () => '', locale = () => '', kv = null, emit = () => {}, halted = () => false } = {}) {
+    this.db = db; this.currency = currency; this.timeZone = timeZone; this.locale = locale; this.kv = kv; this.quiet = false; this.halted = halted;
     this.emit = (d) => { if (!this.quiet) emit(d); };
     db.migrate(4, `
       CREATE TABLE IF NOT EXISTS m_sales_companies (id TEXT PRIMARY KEY, name TEXT NOT NULL, site TEXT, host TEXT, customer INTEGER NOT NULL DEFAULT 0,
@@ -196,6 +226,44 @@ export class CrmStore {
     });
     // 6: phone numbers compared with their country code (two codes never match); the stored look-up key is made again
     db.migrate(6, (d) => { for (const r of d.all('SELECT id, phone FROM m_sales_contacts WHERE phone IS NOT NULL')) d.run('UPDATE m_sales_contacts SET phone_key = ? WHERE id = ?', phoneKey(r.phone) || null, r.id); });
+    // 7: companies for a CEO. Kinds (several per company; an old customer becomes a buyer and the customer column stays
+    // true to "has buyer"); the owner's own team list, the owner first as "You"; our person, country, follow and brief on
+    // companies; our person and a track on deals; an add-only history of stage changes; suggestions waiting for the
+    // owner; news rows; mail shown on a company page.
+    db.migrate(7, (d) => {
+      d.exec(`
+        CREATE TABLE IF NOT EXISTS m_sales_company_kinds (company_id TEXT NOT NULL, kind TEXT NOT NULL, at TEXT, PRIMARY KEY (company_id, kind));
+        ALTER TABLE m_sales_companies ADD COLUMN owner_id TEXT;
+        ALTER TABLE m_sales_companies ADD COLUMN country TEXT;
+        ALTER TABLE m_sales_companies ADD COLUMN follow INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE m_sales_companies ADD COLUMN brief_id TEXT;
+        CREATE TABLE IF NOT EXISTS m_sales_team (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT, email TEXT, phone TEXT, you INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created TEXT);
+        ALTER TABLE m_sales_deals ADD COLUMN owner_id TEXT;
+        ALTER TABLE m_sales_deals ADD COLUMN track TEXT NOT NULL DEFAULT 'sales';
+        CREATE TABLE IF NOT EXISTS m_sales_steps (id TEXT PRIMARY KEY, deal_id TEXT NOT NULL, from_stage TEXT, to_stage TEXT NOT NULL, at TEXT NOT NULL,
+          by_team_id TEXT, by_words TEXT, approval_id TEXT, file_path TEXT, next_step TEXT, next_date TEXT, note TEXT, created TEXT);
+        CREATE TABLE IF NOT EXISTS m_sales_suggestions (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, data TEXT, url TEXT,
+          read_at TEXT, quote TEXT, status TEXT NOT NULL DEFAULT 'waiting', created TEXT, decided TEXT);
+        CREATE TABLE IF NOT EXISTS m_sales_news (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, host TEXT, published TEXT,
+          read_at TEXT, quote TEXT, seen INTEGER NOT NULL DEFAULT 0, created TEXT);
+        CREATE TABLE IF NOT EXISTS m_sales_mail_links (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, message_id TEXT NOT NULL, from_address TEXT, subject TEXT,
+          date TEXT, kind TEXT NOT NULL, created TEXT);
+        CREATE INDEX IF NOT EXISTS m_sales_company_kinds_kind ON m_sales_company_kinds (kind);
+        CREATE INDEX IF NOT EXISTS m_sales_steps_deal ON m_sales_steps (deal_id, at);
+        CREATE UNIQUE INDEX IF NOT EXISTS m_sales_suggestions_key ON m_sales_suggestions (company_id, kind, key);
+        CREATE UNIQUE INDEX IF NOT EXISTS m_sales_news_url ON m_sales_news (company_id, url);
+        CREATE UNIQUE INDEX IF NOT EXISTS m_sales_mail_links_msg ON m_sales_mail_links (company_id, message_id, kind);
+      `);
+      const t = now();
+      d.run("INSERT OR IGNORE INTO m_sales_company_kinds (company_id, kind, at) SELECT id, 'buyer', ? FROM m_sales_companies WHERE customer = 1", t);
+      d.run('INSERT INTO m_sales_team (id, name, you, active, created) VALUES (?, ?, 1, 1, ?)', rid('tm_'), 'You', t);
+    });
+  }
+  /** Keep the buyer kind and the customer column the same for every company (one is written, the other follows). */
+  syncBuyers(id = null) {
+    const one = id ? ' AND id = ?' : ''; const a = id ? [id] : [];
+    this.db.run(`INSERT OR IGNORE INTO m_sales_company_kinds (company_id, kind, at) SELECT id, 'buyer', ? FROM m_sales_companies WHERE customer = 1${one}`, now(), ...a);
+    this.db.run(`DELETE FROM m_sales_company_kinds WHERE kind = 'buyer' AND company_id IN (SELECT id FROM m_sales_companies WHERE customer = 0${one})`, ...a);
   }
   /** A typed value, checked: longer than the field holds is refused with the reason, never cut. */
   take(v, field, strict) {
@@ -204,24 +272,118 @@ export class CrmStore {
     return s;
   }
   // ---- stages: fixed ids, names the owner may change
-  stages() { const names = this.kv?.get('dealStages', {}) || {}; return DEAL_STAGES.map(s => ({ id: s.id, label: clip(names[s.id], 40) || s.label })); }
-  renameStages(labels = {}) {
-    const cur = this.kv?.get('dealStages', {}) || {};
-    for (const s of DEAL_STAGES) if (s.id in labels) { const v = clip(labels[s.id], 40); if (v) cur[s.id] = v; }
-    this.kv?.set('dealStages', cur); this.emit({ change: 'crm' });
-    return this.stages();
+  /** The stages of a track ('sales', the default, or 'engagement'), with the names the owner gave them. */
+  stages(track = 'sales') { const tr = TRACKS[track] || TRACKS.sales; const names = this.kv?.get(tr.kv, {}) || {}; return tr.stages.map(s => ({ id: s.id, label: clip(names[s.id], 40) || s.label })); }
+  renameStages(labels = {}, track = 'sales') {
+    const tr = TRACKS[track] || TRACKS.sales; const cur = this.kv?.get(tr.kv, {}) || {};
+    for (const s of tr.stages) if (s.id in labels) { const v = clip(labels[s.id], 40); if (v) cur[s.id] = v; }
+    this.kv?.set(tr.kv, cur); this.emit({ change: 'crm' });
+    return this.stages(track);
   }
   /** Only fields no one gave are "not checked": a row the owner typed alone has nothing to check, its empty fields are "not set". */
   static fromOthers(sources) { return sources.some(s => !OWNERS.has(s.from)); }
 
   // ---- companies
-  companyOut(r) {
+  /** kinds: the company's kinds when the caller already read them (a list read), else they are read here. The buyer kind
+   *  is read from the customer column, so the two never disagree on screen. */
+  companyOut(r, kinds = null, team = null) {
     if (!r) return null;
     const unchecked = j(r.unchecked, []); const sources = j(r.sources, []); const others = CrmStore.fromOthers(sources);
-    return { id: r.id, name: r.name, site: r.site || '', host: r.host || '', phone: r.phone || '', city: r.city || '', customer: !!r.customer, notes: r.notes || '', sources: plainSources(sources),
+    const ks = new Set((kinds || this.db.all('SELECT kind FROM m_sales_company_kinds WHERE company_id = ?', r.id).map(k => k.kind)).filter(k => k !== 'buyer'));
+    if (r.customer) ks.add('buyer');
+    const owner = r.owner_id ? (team ? team.get(r.owner_id) : this.teamRow(r.owner_id)) : null;
+    return { id: r.id, name: r.name, site: r.site || '', host: r.host || '', phone: r.phone || '', city: r.city || '', country: r.country || '', customer: !!r.customer,
+      kinds: KINDS.filter(k => ks.has(k)), ownerId: owner ? owner.id : null, ourPerson: owner ? teamWords(owner) : '', follow: !!r.follow, briefId: r.brief_id || null,
+      notes: r.notes || '', sources: plainSources(sources),
       notChecked: others ? [...(r.site ? [] : ['Site']), ...unchecked] : unchecked, created: r.created, updated: r.updated, edited: r.edited || null };
   }
-  companies() { return this.db.all('SELECT * FROM m_sales_companies ORDER BY name COLLATE NOCASE').map(r => this.companyOut(r)); }
+  companies() {
+    const kinds = new Map(); for (const k of this.db.all('SELECT company_id, kind FROM m_sales_company_kinds')) { if (!kinds.has(k.company_id)) kinds.set(k.company_id, []); kinds.get(k.company_id).push(k.kind); }
+    const team = new Map(this.db.all('SELECT * FROM m_sales_team').map(t => [t.id, t]));
+    return this.db.all('SELECT * FROM m_sales_companies ORDER BY name COLLATE NOCASE').map(r => this.companyOut(r, kinds.get(r.id) || [], team));
+  }
+  /** Companies that hold this kind. */
+  companiesOfKind(kind) {
+    if (!KINDS.includes(kind)) throw bad(`${kind} is not a kind. The kinds are: ${KINDS.map(k => KIND_WORDS[k]).join(', ')}.`);
+    const ids = new Set(kind === 'buyer' ? this.db.all('SELECT id FROM m_sales_companies WHERE customer = 1').map(r => r.id) : this.db.all('SELECT company_id FROM m_sales_company_kinds WHERE kind = ?', kind).map(r => r.company_id));
+    return this.companies().filter(c => ids.has(c.id));
+  }
+  /** Set a company's kinds to exactly this list of kind ids (map words with kindOf first). Buyer sets the customer mark. */
+  setKinds(id, kinds = []) {
+    const row = this.db.get('SELECT id FROM m_sales_companies WHERE id = ?', id); if (!row) throw bad('That company is not in the CRM.', { status: 404 });
+    const list = [...new Set((Array.isArray(kinds) ? kinds : [kinds]).map(k => String(k ?? '').trim().toLowerCase()))];
+    const wrong = list.find(k => !KINDS.includes(k));
+    if (wrong != null) throw fieldBad(`${wrong || 'An empty word'} is not a kind. The kinds are: ${KINDS.map(k => KIND_WORDS[k]).join(', ')}.`, 'kinds');
+    const t = now();
+    this.db.transaction(() => {
+      this.db.run('DELETE FROM m_sales_company_kinds WHERE company_id = ?', id);
+      for (const k of list) this.db.run('INSERT INTO m_sales_company_kinds (company_id, kind, at) VALUES (?, ?, ?)', id, k, t);
+      this.db.run('UPDATE m_sales_companies SET customer = ?, updated = ?, edited = ? WHERE id = ?', list.includes('buyer') ? 1 : 0, t, t, id);
+    });
+    this.emit({ change: 'crm' });
+    return this.getCompany(id);
+  }
+  /** Follow a company's news (it needs a site, so a namesake is not mixed in; at most FOLLOW_MAX at once), or stop. */
+  setFollow(id, on) {
+    const row = this.db.get('SELECT * FROM m_sales_companies WHERE id = ?', id); if (!row) throw bad('That company is not in the CRM.', { status: 404 });
+    if (on && !row.follow) {
+      if (!row.host) throw fieldBad(`Add its site first, so news about a company with the same name as ${row.name} is not mixed in.`, 'site');
+      const n = this.db.get('SELECT COUNT(*) AS n FROM m_sales_companies WHERE follow = 1').n;
+      if (n >= FOLLOW_MAX) throw bad(`News is followed for at most ${FOLLOW_MAX} companies at once, to keep free search allowances. Stop following one first.`);
+    }
+    this.db.run('UPDATE m_sales_companies SET follow = ?, updated = ? WHERE id = ?', on ? 1 : 0, now(), id);
+    this.emit({ change: 'crm' });
+    return this.getCompany(id);
+  }
+  followed() { return this.companies().filter(c => c.follow); }
+  /** Which research report is this company's brief (the report's own id in Research), or null to clear it. */
+  setBrief(id, briefId) {
+    if (!this.db.get('SELECT id FROM m_sales_companies WHERE id = ?', id)) throw bad('That company is not in the CRM.', { status: 404 });
+    this.db.run('UPDATE m_sales_companies SET brief_id = ?, updated = ? WHERE id = ?', clip(briefId, 100) || null, now(), id);
+    this.emit({ change: 'crm' });
+    return this.getCompany(id);
+  }
+
+  // ---- the owner's own team ("our person"): names only, typed by the owner; the owner is the first row, "You".
+  // Only the owner's routes call addTeamMember and removeTeamMember: no agent tool adds or removes a row.
+  teamRow(id) { return id ? this.db.get('SELECT * FROM m_sales_team WHERE id = ?', id) || null : null; }
+  teamOut(r) { return r ? { id: r.id, name: r.name, role: r.role || '', email: r.email || '', phone: r.phone || '', you: !!r.you, words: teamWords(r), created: r.created } : null; }
+  team() { return this.db.all('SELECT * FROM m_sales_team WHERE active = 1 ORDER BY you DESC, name COLLATE NOCASE').map(r => this.teamOut(r)); }
+  you() { return this.teamOut(this.db.get('SELECT * FROM m_sales_team WHERE you = 1 LIMIT 1')); }
+  /** The team member these words name (a name, any case; "you", "me", "myself" or "I" for the owner; or the id), or null. */
+  teamBy(words) {
+    const v = nameKey(words); if (!v) return null;
+    if (['you', 'me', 'myself', 'i', 'owner', 'the owner'].includes(v)) return this.you();
+    return this.teamOut(this.db.get('SELECT * FROM m_sales_team WHERE active = 1 AND (id = ? OR lower(name) = ?) LIMIT 1', flat(words), v));
+  }
+  addTeamMember(p = {}) {
+    const name = this.take(p.name, 'name', true); if (!name) throw fieldBad('A team member needs a name.', 'name');
+    if (this.db.get('SELECT 1 AS x FROM m_sales_team WHERE active = 1 AND lower(name) = ?', nameKey(name)) || ['you', 'me'].includes(nameKey(name))) throw fieldBad(`${name} is already on your team list.`, 'name');
+    const email = this.take(p.email, 'email', true); if (email && !okMail(email)) throw fieldBad('That mail address does not look right.', 'email');
+    const phone = this.take(p.phone, 'phone', true); if (phone && !okPhone(phone)) throw fieldBad('That phone number does not look right. Use digits, spaces, +, - and brackets.', 'phone');
+    const id = rid('tm_');
+    this.db.run('INSERT INTO m_sales_team (id, name, role, email, phone, you, active, created) VALUES (?, ?, ?, ?, ?, 0, 1, ?)', id, name, this.take(p.role, 'role', true) || null, email || null, phone || null, now());
+    this.emit({ change: 'crm' });
+    return this.teamOut(this.teamRow(id));
+  }
+  /** Take a name off the team list: companies and deals it had read "our person: not set"; step history keeps the name. */
+  removeTeamMember(id) {
+    const r = this.teamRow(id); if (!r) throw bad('That name is not on your team list.', { status: 404 });
+    if (r.you) throw bad('You stay on the list: every company needs someone on your side.');
+    this.db.transaction(() => {
+      this.db.run('UPDATE m_sales_companies SET owner_id = NULL WHERE owner_id = ?', id);
+      this.db.run('UPDATE m_sales_deals SET owner_id = NULL WHERE owner_id = ?', id);
+      this.db.run('DELETE FROM m_sales_team WHERE id = ?', id);
+    });
+    this.emit({ change: 'crm' });
+    return { removed: true, name: r.name };
+  }
+  /** A team id that is on the list, or a refusal; '' and null clear it. */
+  ownerOk(id) {
+    if (id == null || id === '') return null;
+    const r = this.teamRow(String(id)); if (!r || !r.active) throw fieldBad('That person is not on your team list. Add the name on the Team box in Sales first.', 'ownerId');
+    return r.id;
+  }
   getCompany(id) { return this.companyOut(this.db.get('SELECT * FROM m_sales_companies WHERE id = ?', id)); }
   /** The company the merge rule matches, or null; with near, a near-same name too ({ row, kind: 'site' | 'name' | 'near' }). */
   matchCompany({ name, host }, { near = false, not = null } = {}) {
@@ -280,6 +442,7 @@ export class CrmStore {
       this.db.run(`UPDATE m_sales_companies SET ${cols.map(c => c + ' = ?, ').join('')}sources = ?, unchecked = ?, updated = ?${strict ? ', edited = ?' : ''} WHERE id = ?`,
         ...cols.map(c => set[c]), JSON.stringify(strict ? ownFields(sources, cols) : sources), JSON.stringify(un), t, ...(strict ? [t] : []), row.id);
       if (track && filled.length) track.filled.push({ t: 'co', id: row.id, fields: filled });
+      this.syncBuyers(row.id);
       this.emit({ change: 'crm' });
       return { ...this.getCompany(row.id), merged: true, isNew: false, filled, synced: updated, left };
     }
@@ -289,6 +452,7 @@ export class CrmStore {
       id, v.name, v.site || null, v.host || null, v.phone || null, v.city || null, v.customer ? 1 : 0, v.notes || null,
       JSON.stringify(markSource([], from, at, false, gave, Object.keys(gave).filter(k => gave[k]))), JSON.stringify(unchecked), t, t, strict ? t : null, nameKey(v.name), coKey(v.name));
     if (track) track.made.push({ t: 'co', id });
+    this.syncBuyers(id);
     this.emit({ change: 'crm' });
     return { ...this.getCompany(id), merged: false, isNew: true, filled: [], synced: [], left: [] };
   }
@@ -330,6 +494,7 @@ export class CrmStore {
     const t = now(); const list = ownFields(addSource(j(row.sources, []), TYPED, t), Object.keys(set));
     const keys = Object.keys(set);
     this.db.run(`UPDATE ${table} SET ${keys.map(c => c + ' = ?, ').join('')}sources = ?, updated = ?, edited = ? WHERE id = ?`, ...keys.map(c => set[c]), JSON.stringify(list), t, t, row.id);
+    if (kind === 'co') this.syncBuyers(row.id);
     this.emit({ change: 'crm' });
     return { ...(kind === 'co' ? this.getCompany(row.id) : this.getContact(row.id)), merged: true, isNew: false, filled: keys, synced: [], left: [] };
   }
@@ -347,7 +512,7 @@ export class CrmStore {
   }
   updateCompany(id, p = {}, { by = TYPED } = {}) {
     const row = this.db.get('SELECT * FROM m_sales_companies WHERE id = ?', id); if (!row) return null;
-    p = this.changedOnly(row, p, { name: 'name', site: 'site', phone: 'phone', city: 'city', notes: 'notes', customer: 'customer' });
+    p = this.changedOnly(row, p, { name: 'name', site: 'site', phone: 'phone', city: 'city', notes: 'notes', customer: 'customer', country: 'country', ownerId: 'owner_id' });
     const sets = []; const vals = []; let typed = false;
     if ('name' in p) { const v = this.take(p.name, 'company', true); if (!v) throw fieldBad('A company needs a name.', 'name'); sets.push('name = ?', 'name_key = ?', 'co_key = ?'); vals.push(v, nameKey(v), coKey(v)); typed = true; }
     if ('site' in p) {
@@ -359,11 +524,14 @@ export class CrmStore {
     if ('city' in p) { sets.push('city = ?'); vals.push(this.take(p.city, 'city', true) || null); typed = true; }
     if ('notes' in p) { sets.push('notes = ?'); vals.push(this.take(p.notes, 'notes', true) || null); }
     if ('customer' in p) { sets.push('customer = ?'); vals.push(p.customer ? 1 : 0); }
+    if ('country' in p) { sets.push('country = ?'); vals.push(this.take(p.country, 'country', true) || null); typed = true; }
+    if ('ownerId' in p) { sets.push('owner_id = ?'); vals.push(this.ownerOk(p.ownerId)); }
     if (!sets.length) return this.getCompany(id);
     const owned = ['site', 'notes', 'phone', 'city'].filter(k => k in p);
     if (typed || owned.length) { sets.push('sources = ?'); vals.push(JSON.stringify(ownFields(typed ? addSource(j(row.sources, []), by, now()) : j(row.sources, []), owned))); }
     const t = now(); sets.push('updated = ?', 'edited = ?'); vals.push(t, t);
     this.db.run(`UPDATE m_sales_companies SET ${sets.join(', ')} WHERE id = ?`, ...vals, id);
+    if ('customer' in p) this.syncBuyers(id);
     this.emit({ change: 'crm' });
     return this.getCompany(id);
   }
@@ -372,6 +540,7 @@ export class CrmStore {
     this.db.run('UPDATE m_sales_deals SET company_id = NULL WHERE company_id = ?', id);
     this.db.run('DELETE FROM m_sales_crm_links WHERE company_id = ?', id);
     this.db.run("DELETE FROM m_sales_notes WHERE kind = 'company' AND ref_id = ?", id);
+    for (const t of ['m_sales_company_kinds', 'm_sales_suggestions', 'm_sales_news', 'm_sales_mail_links']) this.db.run(`DELETE FROM ${t} WHERE company_id = ?`, id);
     this.db.run('DELETE FROM m_sales_companies WHERE id = ?', id); this.emit({ change: 'crm' });
   }
   customers() { return this.db.all('SELECT name, host FROM m_sales_companies WHERE customer = 1 ORDER BY name COLLATE NOCASE').map(r => ({ name: r.name, host: r.host || '' })); }
@@ -529,6 +698,7 @@ export class CrmStore {
     this.db.transaction(() => {
       strip('m_sales_contacts', (id) => { this.removeContact(id); contacts++; }, (id) => !!this.db.get('SELECT id FROM m_sales_deals WHERE contact_id = ?', id));
       strip('m_sales_companies', (id) => { this.removeCompany(id); companies++; }, (id) => !!this.db.get('SELECT id FROM m_sales_deals WHERE company_id = ?', id));
+      this.syncBuyers();
     });
     this.emit({ change: 'crm' });
     return { companies, contacts, kept };
@@ -588,37 +758,185 @@ export class CrmStore {
   page(kind, id) {
     const rec = kind === 'company' ? this.getCompany(id) : this.getContact(id); if (!rec) return null;
     const deals = this.deals().filter(d => (kind === 'company' ? d.companyId === id : d.contactId === id));
-    const history = [...rec.sources.map(s => ({ at: s.at, what: s.from === TYPED ? 'Typed by you' : s.from === CHAT ? 'From chat, approved by you' : `From ${s.from}`, from: s.from })),
+    const history = [...rec.sources.map(s => ({ at: s.at, what: s.from === TYPED ? 'Typed by you' : s.from === CHAT ? 'From chat, approved by you' : s.from === MAIL_SOURCE ? 'Added from your mail' : `From ${s.from}`, from: s.from })),
       ...rec.sources.filter(s => s.goneAt).map(s => ({ at: s.goneAt, what: `No longer on the list at ${s.from}`, from: s.from }))].sort((a, b) => String(b.at).localeCompare(String(a.at)));
     return { [kind]: rec, deals, notes: this.notes(kind, id), history, ...(kind === 'company' ? { contacts: this.db.all('SELECT * FROM m_sales_contacts WHERE company_id = ? ORDER BY name COLLATE NOCASE', id).map(r => this.contactOut(r)) } : {}) };
   }
 
+  // ---- suggestions: what a people search or a brief found on a page, waiting for the owner's Keep or Drop. A person is
+  // one suggestion per company (by name, or mail when there is no name); kept or dropped, it is not suggested again.
+  suggestionOut(r) {
+    return r ? { id: r.id, companyId: r.company_id, kind: r.kind, data: j(r.data, {}), url: r.url || '', readAt: r.read_at || '', quote: r.quote || '', status: r.status, created: r.created, decided: r.decided || null } : null;
+  }
+  getSuggestion(id) { return this.suggestionOut(this.db.get('SELECT * FROM m_sales_suggestions WHERE id = ?', id)); }
+  /** { companyId, kind: 'contact' | 'fact' | 'news', data, url, readAt, quote }. Returns the new suggestion, or
+   *  { skipped: 'waiting' | 'kept' | 'dropped', suggestion } when the same one was suggested before. */
+  addSuggestion(x = {}) {
+    if (!this.db.get('SELECT id FROM m_sales_companies WHERE id = ?', x.companyId)) throw bad('That company is not in the CRM.', { status: 404 });
+    const kind = ['contact', 'fact', 'news'].includes(x.kind) ? x.kind : null; if (!kind) throw bad('A suggestion is a contact, a fact or a news item.');
+    const url = String(x.url || '').trim(); if (!/^https?:\/\/\S+$/i.test(url)) throw fieldBad('A suggestion needs the page address it was read on.', 'url');
+    const quote = this.take(x.quote, 'quote', true); if (!quote) throw fieldBad('A suggestion needs the quote from the page that says it.', 'quote');
+    const readAt = String(x.readAt || ''); if (isNaN(Date.parse(readAt))) throw fieldBad('A suggestion needs the moment its page was read.', 'readAt');
+    const data = x.data && typeof x.data === 'object' && !Array.isArray(x.data) ? x.data : {};
+    const key = kind === 'contact' ? nameKey(data.name) || mailKey(data.email) : nameKey(data.title || data.text || '') || url.toLowerCase();
+    if (!key) throw fieldBad('A suggested person needs a name or a mail address.', 'name');
+    const old = this.db.get('SELECT * FROM m_sales_suggestions WHERE company_id = ? AND kind = ? AND key = ?', x.companyId, kind, key);
+    if (old) return { skipped: old.status, suggestion: this.suggestionOut(old) };
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => [clip(k, 40), clip(v, 500)]));
+    const id = rid('sg_');
+    this.db.run('INSERT INTO m_sales_suggestions (id, company_id, kind, key, data, url, read_at, quote, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, x.companyId, kind, key, JSON.stringify(clean), url, readAt, quote, 'waiting', now());
+    this.emit({ change: 'crm' });
+    return this.getSuggestion(id);
+  }
+  suggestions(companyId, { status } = {}) {
+    return this.db.all(`SELECT * FROM m_sales_suggestions WHERE company_id = ?${status ? ' AND status = ?' : ''} ORDER BY created DESC`, companyId, ...(status ? [status] : [])).map(r => this.suggestionOut(r));
+  }
+  /** Every suggestion still waiting, for "this week" and the company list. */
+  waitingSuggestions() { return this.db.all("SELECT * FROM m_sales_suggestions WHERE status = 'waiting' ORDER BY created DESC").map(r => this.suggestionOut(r)); }
+  decide(id, status) {
+    const s = this.getSuggestion(id); if (!s) throw bad('That suggestion is gone.', { status: 404 });
+    if (s.status !== 'waiting') throw bad(`That suggestion was already ${s.status}.`, { status: 409 });
+    this.db.run('UPDATE m_sales_suggestions SET status = ?, decided = ? WHERE id = ?', status, now(), id);
+    return this.getSuggestion(id);
+  }
+  /** The owner's Drop: remembered, so the same one is not suggested again. */
+  dropSuggestion(id) { const s = this.decide(id, 'dropped'); this.emit({ change: 'crm' }); return s; }
+  /** The owner's Keep. A person becomes a contact of the company, with the page as its source and the day it was read;
+   *  a mail address only when the page had one. Returns { suggestion, contact }. */
+  keepSuggestion(id) {
+    const s = this.getSuggestion(id); if (!s) throw bad('That suggestion is gone.', { status: 404 });
+    if (s.status !== 'waiting') throw bad(`That suggestion was already ${s.status}.`, { status: 409 });
+    let contact = null;
+    this.db.transaction(() => {
+      if (s.kind === 'contact') {
+        const d = s.data; const email = d.email && okMail(d.email) ? d.email : ''; const phone = d.phone && okPhone(d.phone) ? d.phone : '';
+        contact = this.upsertContact({ name: d.name, email, phone, role: d.role, city: d.city, companyId: s.companyId }, { from: s.url, at: s.readAt });
+      }
+      this.decide(id, 'kept');
+    });
+    this.emit({ change: 'crm' });
+    return { suggestion: this.getSuggestion(id), ...(contact ? { contact: this.getContact(contact.id) } : {}) };
+  }
+
+  // ---- news on a company page: one row per page address, kept by sales/news.js only when the page names the company
+  newsOut(r) {
+    return r ? { id: r.id, companyId: r.company_id, title: r.title, url: r.url, host: r.host || '', published: r.published || '', readAt: r.read_at || '', quote: r.quote || '', seen: !!r.seen, created: r.created } : null;
+  }
+  /** { companyId, title, url, published (YYYY-MM-DD the page gives, or none), readAt, quote }. The same address again: { already: true }. */
+  addNews(x = {}) {
+    if (!this.db.get('SELECT id FROM m_sales_companies WHERE id = ?', x.companyId)) throw bad('That company is not in the CRM.', { status: 404 });
+    const title = this.take(x.title, 'title', true); if (!title) throw fieldBad('A news item needs its title.', 'title');
+    const url = String(x.url || '').trim(); const host = /^https?:\/\/\S+$/i.test(url) ? siteHost(url) : ''; if (!host) throw fieldBad('A news item needs its page address.', 'url');
+    const published = String(x.published || ''); if (published && !okDay(published)) throw fieldBad('The day a page gives is written year-month-day.', 'published');
+    const readAt = String(x.readAt || ''); if (isNaN(Date.parse(readAt))) throw fieldBad('A news item needs the moment its page was read.', 'readAt');
+    const old = this.db.get('SELECT * FROM m_sales_news WHERE company_id = ? AND url = ?', x.companyId, url);
+    if (old) return { ...this.newsOut(old), already: true };
+    const id = rid('nw_');
+    this.db.run('INSERT INTO m_sales_news (id, company_id, title, url, host, published, read_at, quote, seen, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)', id, x.companyId, title, url, host, published || null, readAt, this.take(x.quote, 'quote', true) || null, now());
+    this.emit({ change: 'crm' });
+    return this.newsOut(this.db.get('SELECT * FROM m_sales_news WHERE id = ?', id));
+  }
+  /** A company's news, the latest read first; without companyId, every followed company's. */
+  news(companyId = null, { since = '' } = {}) {
+    const w = [companyId ? 'company_id = ?' : '1 = 1', since ? 'read_at >= ?' : '1 = 1'].join(' AND ');
+    return this.db.all(`SELECT * FROM m_sales_news WHERE ${w} ORDER BY read_at DESC, created DESC`, ...(companyId ? [companyId] : []), ...(since ? [since] : [])).map(r => this.newsOut(r));
+  }
+  markNewsSeen(id) { this.db.run('UPDATE m_sales_news SET seen = 1 WHERE id = ?', id); this.emit({ change: 'crm' }); return this.newsOut(this.db.get('SELECT * FROM m_sales_news WHERE id = ?', id)); }
+
+  // ---- mail shown on a company page (the message stays in Mail; this keeps which message, from whom, its subject and day)
+  mailLinkOut(r) { return r ? { id: r.id, companyId: r.company_id, messageId: r.message_id, from: r.from_address || '', subject: r.subject || '', date: r.date || '', kind: r.kind, created: r.created } : null; }
+  /** { companyId, messageId, from, subject, date, kind: 'mail' | 'attachment' }. The same message and kind again: { already: true }. */
+  linkMail(x = {}) {
+    if (!this.db.get('SELECT id FROM m_sales_companies WHERE id = ?', x.companyId)) throw bad('That company is not in the CRM.', { status: 404 });
+    if (!['mail', 'attachment'].includes(x.kind)) throw bad('A link is to a mail or an attachment.');
+    const messageId = clip(x.messageId, 500); if (!messageId) throw bad('Say which mail: its message id is missing.');
+    const old = this.db.get('SELECT * FROM m_sales_mail_links WHERE company_id = ? AND message_id = ? AND kind = ?', x.companyId, messageId, x.kind);
+    if (old) return { ...this.mailLinkOut(old), already: true };
+    const id = rid('ml_'); const date = String(x.date || '');
+    this.db.run('INSERT INTO m_sales_mail_links (id, company_id, message_id, from_address, subject, date, kind, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, x.companyId, messageId, clip(x.from, 200) || null, clip(x.subject, 300) || null, isNaN(Date.parse(date)) ? null : date, x.kind, now());
+    this.emit({ change: 'crm' });
+    return this.mailLinkOut(this.db.get('SELECT * FROM m_sales_mail_links WHERE id = ?', id));
+  }
+  mailLinks(companyId) { return this.db.all('SELECT * FROM m_sales_mail_links WHERE company_id = ? ORDER BY date DESC, created DESC', companyId).map(r => this.mailLinkOut(r)); }
+  /** The company whose own site has the domain of this mail address, or null. */
+  companyForMail(address) {
+    const dom = String(address || '').trim().toLowerCase().split('@')[1] || ''; const host = dom.replace(/^www\./, '');
+    const row = host ? this.db.get('SELECT id FROM m_sales_companies WHERE host = ? LIMIT 1', host) : null;
+    return row ? this.getCompany(row.id) : null;
+  }
+
+  /**
+   * The one path that adds a contact without asking, for the owner's choice "Auto-add contacts too". Called by code only
+   * (Mail, after it read a message); no agent tool reaches it. Added only when: nothing is stopped, the message is named,
+   * the company is in the CRM and has a site, the sender is confirmed, the address's domain is the company's site host,
+   * the address is a person's (not noreply, info, support, billing and the like), and no contact has it already.
+   * Returns { added: true, contact, undo } or { added: false, why }.
+   */
+  addContactFromMail({ companyId, name, email, messageId, senderConfirmed = false } = {}) {
+    const no = (why) => ({ added: false, why });
+    if (this.halted()) return no('Everything is stopped. Nothing was added.');
+    if (!flat(messageId)) return no('Say which mail the contact came from. Nothing was added.');
+    const co = companyId ? this.db.get('SELECT * FROM m_sales_companies WHERE id = ?', companyId) : null;
+    if (!co) return no('That company is not in the CRM. Nothing was added.');
+    if (!senderConfirmed) return no('The sender is not confirmed (the mail did not pass its sender check). Nothing was added.');
+    const mail = flat(email); if (!okMail(mail)) return no('That mail address does not look right. Nothing was added.');
+    if (!co.host) return no(`${co.name} has no site in the CRM, so its people cannot be told apart. Nothing was added.`);
+    const [local, domain] = mail.toLowerCase().split('@');
+    if (domain.replace(/^www\./, '') !== co.host) return no(`${mail} is not on the company's own site (${co.host}). Nothing was added.`);
+    if (ROLE_BOX.test(local.split('+')[0].replace(/[._]/g, '-').replace(/-+$/, '')) || ROLE_BOX.test(local.split('+')[0].replace(/[._-]/g, ''))) return no(`${mail} is a shared or no-reply address, not a person. Nothing was added.`);
+    const nm = this.take(name, 'name', false);
+    if (this.matchContact({ name: nm, email: mail, companyId: co.id })) return no(`${nm || mail} is already in the CRM. Nothing was added.`);
+    const undo = 'un_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    const at = now(); let c;
+    this.db.transaction(() => {
+      c = this.upsertContact({ name: nm, email: mail, companyId: co.id }, { from: MAIL_SOURCE, at });
+      const list = j(this.db.get('SELECT sources FROM m_sales_contacts WHERE id = ?', c.id).sources, []).map(s => (s.from === MAIL_SOURCE ? { ...s, undo, messageId: clip(messageId, 300) } : s));
+      this.db.run('UPDATE m_sales_contacts SET sources = ? WHERE id = ?', JSON.stringify(list), c.id);
+    });
+    return { added: true, contact: this.getContact(c.id), undo };
+  }
+  /** Take back exactly the contact one addContactFromMail added, unless it was changed, noted or put on a deal since. */
+  undoContactFromMail(token) {
+    const t = String(token || ''); if (!/^un_[a-z0-9]+$/.test(t)) return { removed: false, why: 'That undo is not known.' };
+    const r = this.db.all('SELECT * FROM m_sales_contacts WHERE sources LIKE ?', `%"undo":"${t}"%`).find(x => j(x.sources, []).some(s => s.undo === t));
+    if (!r) return { removed: false, why: 'That contact is no longer in the CRM.' };
+    const touched = r.edited || r.updated !== r.created || j(r.sources, []).length > 1 || this.db.get('SELECT 1 AS x FROM m_sales_deals WHERE contact_id = ?', r.id) || this.db.get("SELECT 1 AS x FROM m_sales_notes WHERE kind = 'contact' AND ref_id = ?", r.id);
+    if (touched) return { removed: false, why: `You changed it since it was added, so ${r.name || r.email} stays.` };
+    this.removeContact(r.id);
+    return { removed: true, name: r.name || r.email };
+  }
+
   // ---- deals
-  stageOk(s) { return DEAL_STAGES.some(x => x.id === s); }
-  dealOut(r, stages = this.stages(), today = todayIn(this.timeZone())) {
+  stageOk(s, track = 'sales') { return (TRACKS[track] || TRACKS.sales).stages.some(x => x.id === s); }
+  /** stages: the sales track's stages as already read (a list read), or { sales, engagement }. */
+  dealOut(r, stages = null, today = todayIn(this.timeZone())) {
     if (!r) return null;
+    const track = TRACKS[r.track] ? r.track : 'sales';
+    const list = (Array.isArray(stages) ? (track === 'sales' ? stages : null) : stages?.[track]) || this.stages(track);
     const co = r.company_id ? this.db.get('SELECT name FROM m_sales_companies WHERE id = ?', r.company_id) : null;
     const ct = r.contact_id ? this.db.get('SELECT name, email FROM m_sales_contacts WHERE id = ?', r.contact_id) : null;
-    const open = !['won', 'lost'].includes(r.stage);
-    return { id: r.id, title: r.title, companyId: r.company_id || null, companyName: co?.name || '', contactId: r.contact_id || null, contactName: ct?.name || ct?.email || '',
-      stage: r.stage, stageLabel: stages.find(s => s.id === r.stage)?.label || r.stage, value: r.value_minor == null ? null : Number(r.value_minor), currency: r.currency || this.currency(),
+    const owner = r.owner_id ? this.teamRow(r.owner_id) : null;
+    const open = !TRACKS[track].closed.includes(r.stage);
+    return { id: r.id, title: r.title, track, companyId: r.company_id || null, companyName: co?.name || '', contactId: r.contact_id || null, contactName: ct?.name || ct?.email || '',
+      ownerId: owner ? owner.id : null, ourPerson: owner ? teamWords(owner) : '', open,
+      stage: r.stage, stageLabel: list.find(s => s.id === r.stage)?.label || r.stage, value: r.value_minor == null ? null : Number(r.value_minor), currency: r.currency || this.currency(),
       closeDate: r.close_date || '', closeLate: open && !!r.close_date && r.close_date < today,
       nextStep: r.next_step || '', nextDate: r.next_date || '', due: open && r.next_date ? (r.next_date < today ? 'overdue' : r.next_date === today ? 'today' : '') : '', notes: r.notes || '', created: r.created, updated: r.updated };
   }
-  deals() { const s = this.stages(); const t = todayIn(this.timeZone()); return this.db.all('SELECT * FROM m_sales_deals ORDER BY created').map(r => this.dealOut(r, s, t)); }
-  /** Deals by stage (id or name), close month (YYYY-MM, "this month", "next month"), contact, company, or words in the title. */
+  deals() { const s = { sales: this.stages('sales'), engagement: this.stages('engagement') }; const t = todayIn(this.timeZone()); return this.db.all('SELECT * FROM m_sales_deals ORDER BY created').map(r => this.dealOut(r, s, t)); }
+  /** Deals by stage (id or name, of either track, or "open"), close month (YYYY-MM, "this month", "next month"), contact, company, or words in the title. */
   dealsWhere({ stage, closing, query, contactId, companyId } = {}) {
-    const st = this.stages(); const want = String(stage || '').trim().toLowerCase();
+    const st = [...this.stages('sales'), ...this.stages('engagement')]; const want = String(stage || '').trim().toLowerCase();
     const sid = want ? (st.find(s => s.id === want || s.label.toLowerCase() === want)?.id || (want === 'open' ? 'open' : '?')) : '';
     const month = closing ? monthOf(closing, this.timeZone()) : '';
     if (closing && !month) throw bad('Say the month as this month, next month or year-month (2026-11).');
     const q = nameKey(query);
-    return this.deals().filter(d => (!sid || (sid === 'open' ? !['won', 'lost'].includes(d.stage) : d.stage === sid)) && (!month || d.closeDate.startsWith(month)) && (!contactId || d.contactId === contactId) && (!companyId || d.companyId === companyId)
+    return this.deals().filter(d => (!sid || (sid === 'open' ? d.open : d.stage === sid)) && (!month || d.closeDate.startsWith(month)) && (!contactId || d.contactId === contactId) && (!companyId || d.companyId === companyId)
       && (!q || [d.title, d.companyName, d.contactName].some(x => nameKey(x).includes(q))));
   }
   getDeal(id) { return this.dealOut(this.db.get('SELECT * FROM m_sales_deals WHERE id = ?', id)); }
-  dealFields(p, sets, vals) {
-    if ('stage' in p) { if (!this.stageOk(p.stage)) throw fieldBad('That stage does not exist.', 'stage'); sets.push('stage = ?'); vals.push(p.stage); }
+  dealFields(p, sets, vals, track = 'sales') {
+    if ('stage' in p) { if (!this.stageOk(p.stage, track)) throw fieldBad('That stage does not exist.', 'stage'); sets.push('stage = ?'); vals.push(p.stage); }
     if ('valueMinor' in p) { const v = p.valueMinor == null || p.valueMinor === '' ? null : Math.round(Number(p.valueMinor)); if (v != null && (!Number.isFinite(v) || v < 0)) throw fieldBad('A value is a number of zero or more.', 'value'); sets.push('value_minor = ?'); vals.push(v); }
     if ('nextDate' in p) { const v = String(p.nextDate || ''); if (v && !okDay(v)) throw fieldBad('That date does not exist. A date is year-month-day.', 'nextDate'); sets.push('next_date = ?'); vals.push(v || null); }
     if ('closeDate' in p) { const v = String(p.closeDate || ''); if (v && !okDay(v)) throw fieldBad('That close date does not exist. A date is year-month-day.', 'closeDate'); sets.push('close_date = ?'); vals.push(v || null); }
@@ -626,31 +944,94 @@ export class CrmStore {
     if ('notes' in p) { sets.push('notes = ?'); vals.push(this.take(p.notes, 'notes', true) || null); }
     if ('companyId' in p) { sets.push('company_id = ?'); vals.push(p.companyId && this.getCompany(p.companyId) ? p.companyId : null); }
     if ('contactId' in p) { sets.push('contact_id = ?'); vals.push(p.contactId && this.getContact(p.contactId) ? p.contactId : null); }
+    if ('ownerId' in p) { sets.push('owner_id = ?'); vals.push(this.ownerOk(p.ownerId)); }
     if ('title' in p) { const v = this.take(p.title, 'title', true); if (!v) throw fieldBad('A deal needs a name.', 'title'); sets.push('title = ?'); vals.push(v); }
   }
+  /** A new deal. track: 'sales' (the default; starts at New) or 'engagement' (starts at First talk). The track stays. */
   addDeal(p = {}) {
+    const track = p.track == null || p.track === '' ? 'sales' : String(p.track);
+    if (!TRACKS[track]) throw fieldBad('A deal is on the sales or engagement track.', 'track');
     const co = p.companyId ? this.getCompany(p.companyId) : null;
     const title = this.take(p.title, 'title', true) || co?.name || '';
     if (!title) throw fieldBad('A deal needs a name or a company.', 'title');
-    const id = rid('dl_'); const t = now();
+    const id = rid('dl_'); const t = now(); const first = TRACKS[track].first;
     this.db.transaction(() => {
-      this.db.run('INSERT INTO m_sales_deals (id, title, stage, currency, created, updated) VALUES (?, ?, ?, ?, ?, ?)', id, title, 'new', clip(p.currency, 3).toUpperCase() || this.currency() || null, t, t);
-      const sets = []; const vals = []; const { title: _t, ...rest } = p; this.dealFields({ ...rest, stage: p.stage || 'new' }, sets, vals);
+      this.db.run('INSERT INTO m_sales_deals (id, title, stage, track, currency, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)', id, title, first, track, clip(p.currency, 3).toUpperCase() || this.currency() || null, t, t);
+      const sets = []; const vals = []; const { title: _t, track: _k, ...rest } = p; this.dealFields({ ...rest, stage: p.stage || first }, sets, vals, track);
       if (sets.length) this.db.run(`UPDATE m_sales_deals SET ${sets.join(', ')} WHERE id = ?`, ...vals, id);
     });
     this.emit({ change: 'crm' });
     return this.getDeal(id);
   }
+  /** A change to a deal. A new stage also writes a history row (by you, today), as moveStage does. */
   updateDeal(id, p = {}) {
-    if (!this.db.get('SELECT id FROM m_sales_deals WHERE id = ?', id)) return null;
-    const sets = []; const vals = []; this.dealFields(p, sets, vals);
+    const row = this.db.get('SELECT * FROM m_sales_deals WHERE id = ?', id); if (!row) return null;
+    const { track: _k, ...q } = p;
+    if ('stage' in q && q.stage !== row.stage) {
+      const { stage, nextStep, nextDate, ...rest } = q;
+      this.dealFields(rest, [], [], row.track || 'sales');   // the other fields are checked first, so a refusal moves nothing
+      const out = this.moveStage(id, { to: stage, nextStep, nextDate }, { quiet: true });
+      const d = Object.keys(rest).length ? this.updateDeal(id, rest) : out.deal;
+      this.emit({ change: 'crm' });
+      return d;
+    }
+    const sets = []; const vals = []; this.dealFields(q, sets, vals, row.track || 'sales');
     if (!sets.length) return this.getDeal(id);
     sets.push('updated = ?'); vals.push(now());
     this.db.run(`UPDATE m_sales_deals SET ${sets.join(', ')} WHERE id = ?`, ...vals, id);
     this.emit({ change: 'crm' });
     return this.getDeal(id);
   }
-  removeDeal(id) { this.db.run('DELETE FROM m_sales_deals WHERE id = ?', id); this.emit({ change: 'crm' }); }
+  removeDeal(id) { this.db.run('DELETE FROM m_sales_steps WHERE deal_id = ?', id); this.db.run('DELETE FROM m_sales_deals WHERE id = ?', id); this.emit({ change: 'crm' }); }
+
+  // ---- stage history: one row per stage change, only ever added. A wrong move is put right by a new move.
+  stepOut(r, labels = null) {
+    if (!r) return null;
+    const deal = this.db.get('SELECT track FROM m_sales_deals WHERE id = ?', r.deal_id); const st = labels || this.stages(deal?.track || 'sales');
+    const label = (id) => (id ? st.find(s => s.id === id)?.label || id : '');
+    return { id: r.id, dealId: r.deal_id, from: r.from_stage || '', fromLabel: label(r.from_stage), to: r.to_stage, toLabel: label(r.to_stage), at: r.at, by: r.by_words || '',
+      file: r.file_path || '', nextStep: r.next_step || '', nextDate: r.next_date || '', note: r.note || '' };
+  }
+  /**
+   * Move a deal to another stage of its track and write one history row. to: a stage id of the deal's track; at: the day
+   * (YYYY-MM-DD, today in the owner's zone when left out); byId: a team member (you when left out); file: the path of the
+   * paper in Files, kept as a path only; nextStep, nextDate: what is due next (left as they were when not given); note;
+   * approvalId: the owner's yes when an agent asked. Returns { deal, step }.
+   */
+  moveStage(dealId, { to, at = '', byId = null, file = '', nextStep, nextDate, note = '', approvalId = null } = {}, { quiet = false } = {}) {
+    const row = this.db.get('SELECT * FROM m_sales_deals WHERE id = ?', dealId); if (!row) throw bad('That deal is not in the CRM.', { status: 404 });
+    const track = row.track || 'sales'; const st = this.stages(track);
+    if (!this.stageOk(to, track)) throw fieldBad('That stage does not exist.', 'stage');
+    if (to === row.stage) throw fieldBad(`It is already at ${st.find(s => s.id === to).label}.`, 'stage');
+    const day = String(at || '') || todayIn(this.timeZone()); if (!okDay(day)) throw fieldBad('That day does not exist. A day is written year-month-day.', 'at');
+    const who = byId ? this.teamRow(this.ownerOk(byId)) : this.teamRow(this.you()?.id);
+    const path = this.stepFile(file);
+    const sets = ['stage = ?', 'updated = ?']; const vals = [to, now()]; const p = {};
+    if (nextStep !== undefined) p.nextStep = nextStep; if (nextDate !== undefined) p.nextDate = nextDate;
+    this.dealFields(p, sets, vals, track);
+    const id = rid('st_');
+    this.db.transaction(() => {
+      this.db.run(`UPDATE m_sales_deals SET ${sets.join(', ')} WHERE id = ?`, ...vals, dealId);
+      this.db.run('INSERT INTO m_sales_steps (id, deal_id, from_stage, to_stage, at, by_team_id, by_words, approval_id, file_path, next_step, next_date, note, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id, dealId, row.stage || null, to, day, who?.id || null, teamWords(who) || 'You', approvalId ? clip(approvalId, 100) : null, path || null,
+        'nextStep' in p ? this.take(p.nextStep, 'step', true) || null : row.next_step || null, 'nextDate' in p ? String(p.nextDate || '') || null : row.next_date || null, this.take(note, 'notes', true) || null, now());
+    });
+    if (!quiet) this.emit({ change: 'crm' });
+    return { deal: this.getDeal(dealId), step: this.stepOut(this.db.get('SELECT * FROM m_sales_steps WHERE id = ?', id), st) };
+  }
+  /** A step's file path as kept (a path in Files, never one that climbs out of it), or a refusal. */
+  stepFile(file) {
+    const path = this.take(file, 'file', true);
+    if (path && (/(^|[\\/])\.\.([\\/]|$)/.test(path) || /[\u0000-\u001f]/.test(path) || /^([a-z]:|[\\/])/i.test(path))) throw fieldBad('That file path is not one in your Files.', 'file');
+    return path;
+  }
+  /** A deal's history, newest first. */
+  steps(dealId) { return this.db.all('SELECT * FROM m_sales_steps WHERE deal_id = ? ORDER BY at DESC, created DESC', dealId).map(r => this.stepOut(r)); }
+  /** Every stage move on or after a day (YYYY-MM-DD in the owner's zone), newest first, with the deal and company names. */
+  stepsSince(day) {
+    return this.db.all('SELECT s.*, d.title AS deal_title, c.name AS company_name FROM m_sales_steps s LEFT JOIN m_sales_deals d ON d.id = s.deal_id LEFT JOIN m_sales_companies c ON c.id = d.company_id WHERE s.at >= ? ORDER BY s.at DESC, s.created DESC', String(day || ''))
+      .map(r => ({ ...this.stepOut(r), dealTitle: r.deal_title || '', companyName: r.company_name || '' }));
+  }
 
   // ---- CSV in: the columns guessed and shown, a preview that saves nothing (the same work, rolled back), then saved in parts
   /**
@@ -788,6 +1169,7 @@ export class CrmStore {
       }
       if (!sameFile) for (const x of j(imp.filled, [])) { const { table, r } = one(x); if (r) undone += unmark(table, r, x.fields || []); }
       this.db.run('DELETE FROM m_sales_imports WHERE id = ?', id);
+      this.syncBuyers();
     });
     this.emit({ change: 'crm' });
     return { file: imp.file, removed, kept, shared, later, undone };

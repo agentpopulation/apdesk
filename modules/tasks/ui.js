@@ -126,7 +126,7 @@ export const pages = {
 
       function newTask() {
         const text = h('textarea', { placeholder: 'What should be done? For example: compare three rack suppliers and make a table.' });
-        const agent = h('select', null, (ui.state.agents || []).map(a => h('option', { value: a.id }, `${a.name}${a.role ? ' · ' + a.role : ''}`)));
+        const agent = h('select', null, (ui.state.agents || []).map(a => h('option', { value: a.id }, typeof ui.agentLine === 'function' ? ui.agentLine(a) : a.name)));
         const body = h('div', { class: 'tk-form' }, h('label', null, 'What you want', text), h('label', null, 'Who does it', agent), h('p', { class: 'sub' }, 'It keeps working when you close the browser. The result waits here.'));
         ui.modal({ title: 'New task', body, actions: [{ label: 'Cancel' }, { label: 'Start', kind: ' ', onClick: async () => {
           if (!text.value.trim()) { toast('Say what the task should do.', 'err'); return false; }

@@ -4,6 +4,11 @@ import { SalesStore, STAGES, CHANNELS, stageId, stageLabel } from './store.js';
 import { CrmStore, LAWFUL, TYPED, notCsv } from './crm.js';
 import { FIELDS } from './columns.js';
 import { crmTools } from './crm-tools.js';
+import { findPeople, PEOPLE_RULE } from './people-find.js';
+import { runNews, NEWS_LIMITS } from './news.js';
+import { mailLink } from './mail-link.js';
+import { filesThere } from './papers.js';
+import { todayIn } from './crm.js';
 import { parseDraftReply } from './parse.js';
 import { findLeads, closingLine, leadCounts, groupLine, cutWords, purposeLine } from './find.js';
 import { companyKey, sameCompany, askCountry, buyerAsk, textNames } from './rules.js';
@@ -15,7 +20,8 @@ export async function activate(ctx) {
   const currency = () => ctx.settings.get('currency') || '';
   const sysLocale = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return undefined; } };
   const store = new SalesStore(ctx.db, { currency, emit: (d) => ctx.events.emit('sales', d) });
-  const crm = new CrmStore(ctx.db, { currency, timeZone: () => ctx.settings.get('timeZone') || '', locale: () => ctx.settings.get('locale') || '', kv: ctx.kv, emit: (d) => ctx.events.emit('sales', d) });
+  const crm = new CrmStore(ctx.db, { currency, timeZone: () => ctx.settings.get('timeZone') || '', locale: () => ctx.settings.get('locale') || '', kv: ctx.kv, emit: (d) => ctx.events.emit('sales', d),
+    halted: () => !!ctx.panic?.halted || ctx.panic?.signal?.aborted === true });
   const waiting = new Map();       // draftId -> AbortController of its pending send.person request
   const pendingId = new Map();     // draftId -> approval id still pending in this run
 
@@ -345,6 +351,102 @@ export async function activate(ctx) {
 
   crmTools(ctx, crm, { currency });
 
+  // ---------------- people at one company (a job): each person found is a waiting suggestion; Keep is the owner's
+  const coBy = (q) => { const v = clip(q, 300); if (!v) return []; const all = crm.companies(); const id = all.filter(c => c.id === v); if (id.length) return id;
+    const low = v.toLowerCase(); const named = all.filter(c => c.name.toLowerCase() === low); if (named.length) return named; const host = v.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '').toLowerCase(); return all.filter(c => c.host && c.host === host); };
+  const offline = () => ctx.settings.get('online') === false;
+  async function startPeopleFind(companyId, { chatId = null, agentId = 'closer', wait = false } = {}) {
+    const co = crm.getCompany(companyId); if (!co) throw Object.assign(new Error('That company is not in the CRM.'), { status: 404 });
+    if (!co.host) throw Object.assign(new Error(`Add the site of ${co.name} first, so its own pages can be read and people at a company with the same name are not mixed in.`), { status: 409, field: 'site' });
+    if (offline()) return { ok: false, offline: true, text: 'The desk is offline. Finding people needs the internet.' };
+    if (ctx.panic?.halted) return { ok: false, text: 'Everything is stopped (Panic). Press Resume first.' };
+    const search = ctx.modules.api('search');
+    if (!search?.read) return { ok: false, text: 'Search is switched off, so no page can be read. Switch on Search in Settings, Modules.' };
+    const job = await ctx.jobs.start({ kind: 'sales.people', title: `Find people at ${co.name}`, agentId, chatId, input: { companyId: co.id },
+      async run(job) {
+        const r = await findPeople({ company: co, signal: job.signal, search: ctx.modules.api('search') || search, model: ctx.model, agentId, onProgress: ({ p, detail }) => job.progress(p, detail) });
+        job.throwIfStopped();
+        let added = 0, before = 0;
+        for (const p of r.people) {
+          const s = crm.addSuggestion({ companyId: co.id, kind: 'contact', data: { name: p.name, role: p.role, ...(p.email ? { email: p.email } : {}), ...(p.phone ? { phone: p.phone } : {}) }, url: p.url, readAt: p.readAt, quote: p.quote });
+          if (s.skipped) before++; else added++;
+        }
+        const text = `${r.text} ${added} new ${added === 1 ? 'suggestion waits' : 'suggestions wait'} for your Keep or Drop on the ${co.name} page${before ? `; ${before} you saw before ${before === 1 ? 'was' : 'were'} not suggested again` : ''}. Nothing was saved as a contact.`
+          + (r.refused.length ? ` ${r.refused.length} sign-in or people-finder ${r.refused.length === 1 ? 'page was' : 'pages were'} not read.` : '') + (r.notRead.length ? ` ${r.notRead.length} ${r.notRead.length === 1 ? 'page' : 'pages'} could not be read.` : '');
+        return { companyId: co.id, found: r.people.length, added, before, read: r.read.length, notRead: r.notRead.length, refused: r.refused.length, text, rule: PEOPLE_RULE };
+      } });
+    if (!wait) return { ok: true, jobId: job.id, text: `Looking for people on the public pages of ${co.name}. Each one found waits for your Keep.` };
+    const done = await ctx.jobs.wait(job.id, 240000);
+    return done?.status === 'done' ? { ok: true, jobId: job.id, ...done.output } : { ok: done?.status !== 'failed', jobId: job.id, text: done?.status === 'failed' ? `The people search failed: ${done.error}` : 'Still looking; the people found will wait on the company page.' };
+  }
+  ctx.tool({ name: 'crm_people_find', agents: ['closer', 'scout'],
+    description: `People at one company in the owner's CRM, found only on public pages this desk reads (the company's own pages, press pages, public filings it links, news that names it). Each person is a suggestion with the page and the day it was read; nothing is saved until the owner presses Keep (or approves crm_contact_save for that one person). Never guesses a mail address, never reads sign-in networks or people-finder sites.`,
+    parameters: { type: 'object', properties: { company: { type: 'string', description: 'The company name or site as it is in the CRM' } }, required: ['company'] },
+    async run(args, call) {
+      const m = coBy(args?.company);
+      if (!m.length) return { ok: false, text: `There is no company called ${clip(args?.company, 100) || 'that'} in the CRM. Add it first, with its site.` };
+      if (m.length > 1) return { ok: false, ask: 'which', text: `${m.length} companies in the CRM are called that: ${m.map(c => `${c.name}${c.site ? ` (${c.site})` : ''}`).join('; ')}. Ask the owner which one.`, choices: m.map(c => ({ id: c.id, is: `${c.name}${c.site ? ` (${c.site})` : ''}` })) };
+      try { return await startPeopleFind(m[0].id, { chatId: call.chatId, agentId: call.agentId || 'closer', wait: true }); } catch (e) { if (e.status) return { ok: false, text: e.message }; throw e; }
+    } });
+
+  // ---------------- news for followed companies: one schedule for all, run through the flows door
+  const NEWS_REF = { run: 'company-news' };
+  const NEWS_WHEN = '40 7 * * *';
+  async function newsSchedule() {
+    const flows = ctx.modules.api('flows'); if (!flows?.schedule) return { ok: false, text: 'Flows and Schedules is off, so news is not checked on a schedule. Press Check news now on the page, or switch on Flows.' };
+    const id = ctx.kv.get('news:scheduleId', null);
+    if (id) { try { if (flows.get(id)?.id) return { ok: true, id, made: false }; } catch {} }
+    const s = await flows.schedule({ title: 'Company news', cron: NEWS_WHEN, moduleId: 'sales', ref: NEWS_REF });
+    ctx.kv.set('news:scheduleId', s.id);
+    return { ok: true, id: s.id, made: true };
+  }
+  /** Follow or stop; the first follow makes the one daily schedule. */
+  async function follow(companyId, on) {
+    const co = crm.setFollow(companyId, !!on);
+    const sch = on ? await newsSchedule().catch(e => ({ ok: false, text: e.message })) : null;
+    const n = crm.followed().length;
+    return { company: co, followed: n, schedule: sch, text: on ? `News for ${co.name} is checked once a day (${n} of ${NEWS_LIMITS.companies} companies followed).${sch && !sch.ok ? ' ' + sch.text : ''}` : `News for ${co.name} is no longer checked.` };
+  }
+  let newsRunning = false;
+  async function newsRun({ signal, byOwner = false } = {}) {
+    const zone = ctx.settings.get('timeZone') || undefined; const today = todayIn(zone);
+    if (!byOwner && ctx.kv.get('news:lastDay', '') === today) return { text: 'News was already checked today. It runs at most once a day.', skipped: true };
+    if (newsRunning) return { text: 'A news check is already running.', skipped: true };
+    const why = () => (ctx.panic?.halted ? 'Everything was stopped (Panic).' : offline() ? 'The desk is offline.' : '');
+    if (why()) return { text: `Not run: ${why()}`, skipped: true };
+    newsRunning = true;
+    try {
+      ctx.kv.set('news:lastDay', today);
+      const r = await runNews({ crm, search: ctx.modules.api('search'), signal: AbortSignal.any([signal, ctx.panic?.signal].filter(Boolean)), stopped: why });
+      if (r.kept) ctx.activity('Company news checked', r.text);
+      return r;
+    } finally { newsRunning = false; }
+  }
+  ctx.tool({ name: 'crm_news_follow', agents: ['scout', 'closer'],
+    description: `Follow news for a company in the owner's CRM (it needs its site), or stop. One check a day for all followed companies, at most ${NEWS_LIMITS.companies} companies. Starting to follow makes a repeating check, so the owner approves it first.`,
+    parameters: { type: 'object', properties: { company: { type: 'string' }, on: { type: 'boolean', description: 'true to follow (default), false to stop' } }, required: ['company'] },
+    async run(args, call) {
+      const m = coBy(args?.company);
+      if (!m.length) return { ok: false, text: `There is no company called ${clip(args?.company, 100) || 'that'} in the CRM.` };
+      if (m.length > 1) return { ok: false, ask: 'which', text: `${m.length} companies in the CRM are called that. Ask the owner which one.`, choices: m.map(c => ({ id: c.id, is: `${c.name}${c.site ? ` (${c.site})` : ''}` })) };
+      const co = m[0]; const on = args?.on !== false;
+      if (!on) { const r = await follow(co.id, false); return { ok: true, text: r.text }; }
+      if (co.follow) return { ok: true, text: `News for ${co.name} is already checked once a day.` };
+      if (!co.host) return { ok: false, text: `Add the site of ${co.name} first, so news about a company with the same name is not mixed in. Nothing changed.` };
+      const n = crm.followed().length + 1;
+      if (n > NEWS_LIMITS.companies) return { ok: false, text: `News is followed for at most ${NEWS_LIMITS.companies} companies at once. Nothing changed.` };
+      const payload = { Company: `${co.name} (${co.host})`, Check: 'news once a day, at 7:40', Companies: `${n} of ${NEWS_LIMITS.companies}` };
+      const d = await ctx.approval.request({ agentId: call.agentId || 'scout', chatId: call.chatId, action: 'schedule.repeat', title: `Check news for ${n} ${n === 1 ? 'company' : 'companies'}, every day at 7:40`, payload, signal: call.signal });
+      if (!d.ok) return { ok: false, saved: false, text: `${d.reason === 'denied' ? 'The owner said no' : d.reason === 'halted' ? 'Stopped by Panic' : 'The owner did not approve it in time'}. Nothing changed.` };
+      const filed = (() => { try { return ctx.approval.get?.(d.id)?.action; } catch { return null; } })() || 'schedule.repeat';
+      try { ctx.approval.assertGranted(d.id, filed, payload); } catch { return { ok: false, text: 'The approval did not match. Nothing changed.' }; }
+      try { const r = await follow(co.id, true); return { ok: true, text: r.text }; } catch (e) { if (e.status) return { ok: false, text: `${e.message} Nothing changed.` }; throw e; }
+    } });
+
+  // ---------------- mail on company pages (when Mail is on): linked after each mail check
+  const ml = mailLink({ crm, mail: () => ctx.modules.api('mail'), kv: ctx.kv, halted: () => !!ctx.panic?.halted, offline, activity: (t, d) => ctx.activity(t, d) });
+  const offMail = ctx.events.on((type, d) => ml.onEvent(type, d));
+
   // ---------------- routes (owner-only for anything that changes data)
   const ownerOnly = (res, owner) => { if (!owner) { ctx.json(res, { error: 'Only the owner at this desk can do that.' }, 403); return true; } return false; };
   const view = () => ({ leads: store.listLeads(), drafts: store.drafts(), totals: store.totals(), stages: STAGES, coach: ctx.kv.get('coach', null), mailOn: !!ctx.modules.api('mail'), offer: ctx.kv.get('offer', ''), searchOn: !!ctx.modules.api('search'), pending: Object.fromEntries(pendingId), crmLeads: crm.leadIds() });
@@ -386,12 +488,12 @@ export async function activate(ctx) {
     ctx.json(res, { approvalId: id });
   });
   // ---------------- CRM: contacts, companies, deals, customers. Owner only, every route; nothing here sends anything.
-  const crmView = () => ({ companies: crm.companies(), contacts: crm.contacts(), deals: crm.deals(), stages: crm.stages(), imports: crm.imports(), currency: currency(), lawful: LAWFUL });
+  const crmView = () => ({ companies: crm.companies(), contacts: crm.contacts(), deals: crm.deals(), stages: crm.stages(), engagementStages: crm.stages('engagement'), team: crm.team(), imports: crm.imports(), currency: currency(), lawful: LAWFUL, peopleRule: PEOPLE_RULE });
   // a refusal keeps its reason, the field it is about, and for "the same?" both records, so the page can show them
   const crmRoute = (method, path, fn) => ctx.route(method, path, async (req, res, arg) => {
     if (ownerOnly(res, arg.owner)) return;
     try { const out = await fn(arg); out === null ? ctx.json(res, { error: 'Not found' }, 404) : ctx.json(res, out); }
-    catch (e) { if (e.status) { const { field, code, same, why, differs, canSeparate } = e; ctx.json(res, { error: e.message, field, code, same, why, differs, canSeparate }, e.status); } else throw e; }
+    catch (e) { if (e.status) { const { field, code, same, why, differs, canSeparate, choices } = e; ctx.json(res, { error: e.message, field, code, same, why, differs, canSeparate, choices }, e.status); } else throw e; }
   });
   crmRoute('GET', '/crm', () => crmView());
   crmRoute('POST', '/crm/from-lead/:id', ({ params }) => { const l = store.getLead(params.id); return l ? crm.fromLead(l) : null; });
@@ -447,6 +549,32 @@ export async function activate(ctx) {
     return { importId: r.importId, from: r.from, total: r.total, done: Math.min(end, r.total), last, ...c };
   });
   crmRoute('DELETE', '/crm/imports/:id', ({ params }) => { const r = crm.removeImport(params.id); if (r) ctx.activity(`Took back the import of ${r.file}`, importBackLine(r)); return r && { ...r, line: importBackLine(r) }; });
+  // companies for a CEO: kinds, follow, team, stages with history, suggestions, people search, news, mail
+  crmRoute('POST', '/crm/companies/:id/kinds', ({ params, body }) => ({ company: crm.setKinds(params.id, body?.kinds || []) }));
+  crmRoute('POST', '/crm/companies/:id/follow', ({ params, body }) => follow(params.id, body?.on !== false));
+  crmRoute('GET', '/crm/team', () => ({ team: crm.team() }));
+  crmRoute('POST', '/crm/team', ({ body }) => ({ member: crm.addTeamMember(body || {}), team: crm.team() }));
+  crmRoute('DELETE', '/crm/team/:id', ({ params }) => ({ ...crm.removeTeamMember(params.id), team: crm.team() }));
+  crmRoute('POST', '/crm/deals/:id/move', ({ params, body }) => crm.moveStage(params.id, { to: body?.to, at: body?.at, byId: body?.byId || null, file: body?.file || '', nextStep: body?.nextStep, nextDate: body?.nextDate, note: body?.note || '' }));
+  crmRoute('GET', '/crm/deals/:id/steps', async ({ params }) => (crm.getDeal(params.id) ? { steps: await filesThere(ctx, crm.steps(params.id)) } : null));
+  crmRoute('GET', '/crm/steps', async ({ query }) => ({ steps: await filesThere(ctx, crm.stepsSince(String(query?.since || ''))) }));
+  crmRoute('GET', '/crm/news', ({ query }) => ({ news: crm.news(null, { since: String(query?.since || '') }) }));
+  crmRoute('POST', '/crm/companies/:id/brief', ({ params, body }) => ({ company: crm.setBrief(params.id, String(body?.reportId || '')) }));
+  // waiting for the owner, all companies: the CRM's suggestions and the mail papers' stage questions (kept by mail-link)
+  const mailAsksWaiting = () => ml.asks().filter(a => a.status === 'waiting').map(a => ({ id: a.id, companyId: a.companyId, kind: 'stage', data: { title: `Move the engagement to ${a.stageLabel}?`, stage: a.stage, file: a.file, subject: a.subject }, url: `mail:${a.messageId}`, readAt: a.date || a.created, status: 'waiting', created: a.created }));
+  crmRoute('GET', '/crm/suggestions', ({ query }) => ({ suggestions: query?.companyId ? crm.suggestions(String(query.companyId), query.status ? { status: String(query.status) } : {}) : [...crm.waitingSuggestions(), ...mailAsksWaiting()], rule: PEOPLE_RULE }));
+  crmRoute('POST', '/crm/suggestions/:id/keep', ({ params }) => crm.keepSuggestion(params.id));
+  crmRoute('POST', '/crm/suggestions/:id/drop', ({ params }) => ({ suggestion: crm.dropSuggestion(params.id) }));
+  crmRoute('POST', '/crm/companies/:id/people', ({ params }) => startPeopleFind(params.id));
+  crmRoute('GET', '/crm/companies/:id/news', ({ params }) => (crm.getCompany(params.id) ? { news: crm.news(params.id) } : null));
+  crmRoute('POST', '/crm/news/:id/seen', ({ params }) => { const n = crm.markNewsSeen(params.id); return n && { news: n }; });
+  crmRoute('POST', '/crm/news/run', () => newsRun({ byOwner: true }));
+  crmRoute('GET', '/crm/companies/:id/mail', ({ params }) => (crm.getCompany(params.id) ? { mail: crm.mailLinks(params.id), asks: ml.asks(params.id), added: ml.adds(params.id), mailOn: !!ctx.modules.api('mail') } : null));
+  crmRoute('POST', '/crm/mail/run', () => ml.run());
+  crmRoute('POST', '/crm/mail-asks/:id/keep', ({ params, body }) => ml.keepAsk(params.id, { dealId: body?.dealId ? String(body.dealId) : '' }));
+  crmRoute('POST', '/crm/mail-asks/:id/drop', ({ params }) => ml.dropAsk(params.id));
+  crmRoute('POST', '/crm/mail-added/:undo/undo', ({ params }) => ml.undo(params.undo));
+  try { const papers = await import('./papers.js'); if (typeof papers.paperRoutes === 'function') papers.paperRoutes(ctx, crm); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') ctx.log('papers', e.message); }
   crmRoute('GET', '/crm/export/:what', ({ params }) => ({ fileName: `${params.what}.csv`, csv: crm.exportCsv(params.what) }));
   // for other modules (Bench: "already a customer"): customer companies, name and site host only
   crmRoute('GET', '/customers', () => ({ customers: crm.customers() }));
@@ -491,8 +619,17 @@ export async function activate(ctx) {
     /** A dated note on a contact or company; source says where it came from (shown on its page). */
     addNote: (kind, id, text, source) => crm.addNote(kind, String(id || ''), text, otherSource(source)),
     // attachNote(kind, id, text, source), or one object { kind, id, text, from }
+    // for Mail ("Auto-add contacts too") and the company page: the store's own mail path, with its refusals and undo
+    companyForMail: (address) => { try { return crm.companyForMail(address); } catch { return null; } },
+    addContactFromMail: (x) => crm.addContactFromMail(x),
+    undoContactFromMail: (token) => crm.undoContactFromMail(token),
+    linkMail: (x) => crm.linkMail(x),
+    mailLinks: (companyId) => crm.mailLinks(companyId),
+    setBrief: (companyId, reportId) => crm.setBrief(companyId, reportId),
+    /** The flows door's daily run: company news for every followed company. */
+    runScheduled: async (ref, { signal } = {}) => { if (ref?.run !== NEWS_REF.run) return { text: 'Not a run Sales knows.' }; return newsRun({ signal }); },
     attachNote: (kind, id, text, source) => { const o = kind && typeof kind === 'object' ? kind : { kind, id, text, from: source }; return crm.addNote(o.kind, String(o.id || ''), o.text, otherSource(o.from ?? o.source)); },
   });
-  return { async deactivate() { for (const ac of waiting.values()) ac.abort('module off'); waiting.clear(); } };
+  return { async deactivate() { try { offMail?.(); } catch {} for (const ac of waiting.values()) ac.abort('module off'); waiting.clear(); } };
 }
 export { stageId };

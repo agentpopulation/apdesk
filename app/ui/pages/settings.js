@@ -7,9 +7,9 @@ import { peopleSettings } from '/ui/people.js';
 export const ABOUT_MAX = 600;
 export const ABOUT_HELP = 'What you sell, who buys it, and where. Your agents use this for leads, drafts and research.';
 
-const ORDER = ['general', 'appearance', 'people', 'menu', 'security', 'phone', 'modules', 'accounts', 'keys', 'channels', 'payments', 'network', 'memory', 'backup'];
-const TITLES = { general: 'General', appearance: 'Appearance', people: 'People', menu: 'Menu', security: 'Security', modules: 'Modules', accounts: 'Accounts and lock', keys: 'Keys and logins', channels: 'Channels and mail', payments: 'Payments and spend', network: 'Network', memory: 'Memory', backup: 'Backup' };
-const NEEDS = { accounts: 'accounts', keys: 'vault', channels: 'channels', payments: 'payments', network: 'network', memory: 'memory', backup: 'backup' };
+const ORDER = ['general', 'appearance', 'people', 'menu', 'security', 'phone', 'modules', 'accounts', 'keys', 'channels', 'payments', 'network', 'memory', 'folder', 'backup'];
+const TITLES = { general: 'General', appearance: 'Appearance', people: 'People', menu: 'Menu', security: 'Security', modules: 'Modules', accounts: 'Accounts and lock', keys: 'Keys and logins', channels: 'Channels and mail', payments: 'Payments and spend', network: 'Network', memory: 'Memory', folder: 'Where your files are saved', backup: 'Backup' };
+const NEEDS = { accounts: 'accounts', keys: 'vault', channels: 'channels', payments: 'payments', network: 'network', memory: 'memory', folder: 'backup', backup: 'backup' };
 
 /** The desk's address with a Copy button: the same words in General and under Show code. */
 export function copyButton(ui, text, label = 'Copy') {

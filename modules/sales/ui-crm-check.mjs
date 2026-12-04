@@ -1,5 +1,6 @@
-// Browser check of the CRM tables at phone width (390x844), white and black themes: Contacts, Companies and the
-// Import customers preview show every column without a side scroll. Prints PASS|FAIL lines and writes screenshots.
+// Browser check of the CRM tables at phone width (390x844), white and black themes: Contacts, Companies (as a table) and
+// the Import customers preview show every column without a side scroll; the Companies board, This week and a company's
+// page fit at 390x844 and 1366x768 with no side scroll of the page. Prints PASS|FAIL lines and writes screenshots.
 //   node modules/sales/ui-crm-check.mjs [outDir]
 import os from 'node:os'; import path from 'node:path'; import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,7 +10,13 @@ const out = process.argv[2] || path.join(os.tmpdir(), 'apd-sales-crm-ui'); fs.mk
 const results = []; const check = (n, ok, ev = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}  ${ev}`); };
 const t = await testDesk({ modules: ['sales'] });
 const co = (await t.call('/api/m/sales/crm/companies', { body: { name: 'Harlow and Penn Industrial Supplies', site: 'https://www.harlow-and-penn.example/' } })).json.company;
-await t.call('/api/m/sales/crm/companies', { body: { name: 'Kestrel Labs', site: 'kestrel.example', customer: true } });
+const kes = (await t.call('/api/m/sales/crm/companies', { body: { name: 'Kestrel Labs', site: 'kestrel.example', customer: true } })).json.company;
+await t.call(`/api/m/sales/crm/companies/${co.id}/kinds`, { body: { kinds: ['seller', 'partner'] } });
+const priya = (await t.call('/api/m/sales/crm/team', { body: { name: 'Priya Menon', role: 'Sales head' } })).json?.member;
+if (priya) await t.call(`/api/m/sales/crm/companies/${co.id}`, { method: 'PATCH', body: { ownerId: priya.id } });
+const eng = (await t.call('/api/m/sales/crm/deals', { body: { title: 'Harlow supply agreement', companyId: co.id, track: 'engagement' } })).json.deal;
+await t.call(`/api/m/sales/crm/deals/${eng.id}/move`, { body: { to: 'nda', nextStep: 'Their legal to return the NDA', nextDate: '2026-12-10' } });
+await t.call('/api/m/sales/crm/deals', { body: { title: 'Kestrel pilot', companyId: kes.id, track: 'engagement' } });
 await t.call('/api/m/sales/crm/contacts', { body: { name: 'Asha N', email: 'asha.narayanan@harlow-and-penn.example', role: 'Head of purchasing', companyId: co.id } });
 await t.call('/api/m/sales/crm/contacts', { body: { name: 'V Rao', companyId: co.id } });
 await t.call('/api/settings', { body: { onboarded: true } });
@@ -33,9 +40,11 @@ for (const theme of ['light', 'dark']) {
   await page.goto(t.base + '/#/sales'); await page.waitForSelector('.salesv .seg');
   await page.evaluate((th) => window.apd.setTheme(th === 'dark'), theme); await page.waitForTimeout(200);
   for (const [i, tab] of [[1, 'contacts'], [2, 'companies']]) {
-    await page.locator('.salesv > .row .seg').first().locator('button').nth(i).click(); await page.waitForSelector('.crm-pane table'); await page.waitForTimeout(200);
+    await page.locator('.salesv > .row .seg').first().locator('button').nth(i).click();
+    if (tab === 'companies') { await page.waitForSelector('.co-view .seg'); await page.locator('.co-view .seg button', { hasText: 'Table' }).click(); }
+    await page.waitForSelector('.crm-pane table'); await page.waitForTimeout(200);
     const ok = await page.evaluate(`(${fits})('.crm-pane table')`);
-    const from = await page.evaluate(() => [...document.querySelectorAll('.crm-pane td')].some(td => /typed by you/.test(td.textContent) && td.getBoundingClientRect().right <= innerWidth));
+    const from = tab === 'companies' || await page.evaluate(() => [...document.querySelectorAll('.crm-pane td')].some(td => /typed by you/.test(td.textContent) && td.getBoundingClientRect().right <= innerWidth));
     check(`${tab} 390x844 ${theme}: every column on screen, no side scroll`, ok && from, `from shown: ${from}`);
     await page.screenshot({ path: path.join(out, `${tab}_390x844_${theme}.png`), fullPage: true });
   }
@@ -48,6 +57,25 @@ for (const theme of ['light', 'dark']) {
   check(`import preview ${theme}: a bare name is skipped, not counted as saved`, /3 rows: 1 new, 1 merged, 0 already there, 1 skipped/.test(line), line);
   await page.screenshot({ path: path.join(out, `import-preview_390x844_${theme}.png`), fullPage: true });
   await page.close();
+}
+// the Companies board, This week and a company's page, at phone and laptop width: no side scroll of the page, no id or raw time
+const clean = () => !/\b(?:ct|co|dl|nt|im|tm|st|sg|nw|ml|rep)_[a-z0-9]{6,}|T\d\d:\d\d:\d\d|\bnull\b|undefined|\[object/.test(document.querySelector('.crm-pane').innerText) && document.documentElement.scrollWidth <= innerWidth;
+for (const [w, hh] of [[1366, 768], [390, 844]]) {
+  const pg = await browser.newPage({ viewport: { width: w, height: hh } });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  await pg.goto(t.base + '/#/sales'); await pg.waitForSelector('.salesv .seg'); await pg.evaluate(() => window.apd.setTheme(false));
+  await pg.locator('.salesv > .row .seg').first().locator('button').nth(2).click(); await pg.waitForSelector('.coboard'); await pg.waitForTimeout(300);
+  const nda = await pg.evaluate(() => [...document.querySelectorAll('.coboard [data-stage="nda"] .cocard')].map(c => c.dataset.company));
+  check(`companies board ${w}x${hh}: the company with an NDA engagement is in the NDA lane; page clean`, nda.includes('Harlow and Penn Industrial Supplies') && await pg.evaluate(clean), nda.join(', '));
+  await pg.screenshot({ path: path.join(out, `companies-board_${w}x${hh}_light.png`), fullPage: true });
+  await pg.locator('.co-view .seg button', { hasText: 'This week' }).click(); await pg.waitForTimeout(400);
+  check(`this week ${w}x${hh}: the NDA move is listed; page clean`, /Harlow and Penn Industrial Supplies: First talk to NDA/.test(await pg.locator('.co-week').innerText()) && await pg.evaluate(clean), '');
+  await pg.screenshot({ path: path.join(out, `companies-week_${w}x${hh}_light.png`), fullPage: true });
+  await pg.locator('.co-view .seg button', { hasText: 'Board' }).click(); await pg.locator('.cocard', { hasText: 'Harlow' }).click(); await pg.waitForSelector('.co-page .co-item'); await pg.waitForTimeout(500);
+  const txt = await pg.locator('.co-page').innerText();
+  check(`company page ${w}x${hh}: kinds, our person, team line, people sentence, history; page clean`, /Seller \(supplier\)/.test(txt) && /Your team list is names only/.test(txt) && /People are found only on public pages/.test(txt) && /First talk to NDA/.test(txt) && await pg.evaluate(clean), '');
+  await pg.screenshot({ path: path.join(out, `company-page_${w}x${hh}_light.png`), fullPage: true });
+  await pg.close();
 }
 // the wide layout keeps the plain table
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });

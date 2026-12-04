@@ -10,6 +10,7 @@ import { Jobs } from './jobs.js';
 import { Modules } from './modules.js';
 import { ServiceKeys } from './service-keys.js';
 import { inSpace, boundToSpace } from './space-context.js';
+import { useChosenFolder } from './workspace-folder.js';
 
 /** Opens the space in dataDir. main: the desk's main space (the one the house's settings come from). houseSettings: the
  *  main space's Settings, for any other space. houseStorage: the main space's Storage, whose module switches hold for
@@ -19,6 +20,9 @@ export function openSpace({ dataDir, backupsDir, panic: housePanic, main = true,
   const run = (fn) => inSpace(spaceKey, fn);
   const storage = openStorage(dataDir, backupsDir, { memory });
   const settings = new Settings(storage, main ? {} : { house: houseSettings });
+  // where this space's files are saved: the folder the owner chose in Settings, else the workspace in its data folder.
+  // Incognito keeps its scratch folder. ctx.workspace (modules.js) is read from storage.workspace, so every module follows.
+  const workspaceFolder = memory ? { chosen: false, missing: false } : useChosenFolder(storage, settings, log);
   const panic = housePanic.scope(run);
   const events = new Events();
   const agents = new Agents(storage, events);
@@ -29,7 +33,7 @@ export function openSpace({ dataDir, backupsDir, panic: housePanic, main = true,
   const services = new ServiceKeys({ storage, events, env });
   // the doors as the house and the other doors see them: a call made from outside this space still runs inside it
   const doors = { approval: boundToSpace(spaceKey, approval), model: boundToSpace(spaceKey, model), jobs: boundToSpace(spaceKey, jobs) };
-  const core = { root, app, modulesDir, onlyModules, port: null, host, storage, settings, panic, events, agents, ...doors, services, log, version, spaceKey, incognito };
+  const core = { root, app, modulesDir, onlyModules, port: null, host, storage, settings, panic, events, agents, ...doors, services, log, version, spaceKey, incognito, workspaceFolder };
   // which modules are on is the house's choice for every space; the house's data folder holds every person's space
   if (!main && houseStorage) { core.moduleChoice = (id) => houseStorage.get('SELECT on_ FROM modules WHERE id = ?', id); core.houseDataDir = houseStorage.dataDir; core.houseBackupsDir = houseStorage.backupsDir; }
   const modules = new Modules(core);

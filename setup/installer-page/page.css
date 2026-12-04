@@ -89,3 +89,21 @@ button:disabled { cursor: default; opacity: .65; }
   .folder { flex-wrap: wrap; }
   .folder input { flex-basis: 100%; }
 }
+
+/* The closing panel, with the tricolour accents of the console installer: saffron, white, green. */
+#ready { --saffron: #ff9933; --green: #138808; }
+#ready .big-tick { background: linear-gradient(180deg, var(--saffron) 0 33.3%, #ffffff 33.3% 66.6%, var(--green) 66.6%); box-shadow: 0 0 0 2px var(--line); }
+.end dd::first-letter { text-transform: uppercase; }
+#ready .big-tick::after { border-color: #0b3a8c; }
+.end { margin: 14px 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); display: grid; grid-template-columns: max-content 1fr; column-gap: 14px; row-gap: 6px; font-size: 14px; position: relative; overflow: hidden; }
+.end::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--saffron) 0 33.3%, #ffffff 33.3% 66.6%, var(--green) 66.6%); }
+.end dt { color: var(--muted); font-weight: 600; margin-top: 4px; }
+.end dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.end dt:nth-of-type(3n+1) { border-left: 3px solid var(--saffron); padding-left: 8px; }
+.end dt:nth-of-type(3n+2) { border-left: 3px solid #c9c9c9; padding-left: 8px; }
+.end dt:nth-of-type(3n) { border-left: 3px solid var(--green); padding-left: 8px; }
+.promise { font-size: 14px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--green); }
+@media (max-width: 480px) {
+  .end { grid-template-columns: 1fr; }
+  .end dd { margin-top: 0; }
+}

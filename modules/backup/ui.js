@@ -78,7 +78,7 @@ function backupSection(el, ui) {
       modal({ title: 'Restoring', body: note });
       try {
         const r = await api('m/backup/restore/' + encodeURIComponent(b.name), { body: { wipeExtra: wipe.checked, previewId: p.previewId, trustAll: !p.madeHere && trust.checked } });
-        note.textContent = `Restored ${ui.plural(r.files.copied, 'file')}${r.files.movedToBin ? ' and moved ' + r.files.movedToBin + ' to the bin' : ''}.${r.heldBack?.length ? ' Kept as they were here: ' + r.heldBack.join('; ') + '.' : ''} The desk is restarting; this page reloads by itself.`;
+        note.textContent = `Restored ${ui.plural(r.files.copied, 'file')} into ${r.folder}${r.files.movedToBin ? ' and moved ' + r.files.movedToBin + ' to the bin' : ''}.${r.heldBack?.length ? ' Kept as they were here: ' + r.heldBack.join('; ') + '.' : ''} The desk is restarting; this page reloads by itself.`;
         waitForRestart(ui, note);
       } catch (e) { note.textContent = 'The restore did not happen: ' + e.message; }
       return false;        // keep the Restoring box open (the kit closes the host after onClick otherwise)
@@ -86,9 +86,9 @@ function backupSection(el, ui) {
   };
 
   el.append(card(h('h3', null, 'Back up'),
-    line('Back up now', 'One zip with the database and the workspace, kept in the backups folder outside your data folder. Agents\' browser profiles are never included.',
+    line('Back up now', 'One zip with the database and your files folder (Settings, Where your files are saved), kept in the backups folder outside your data folder. Agents\' browser profiles are never included.',
       h('label', { class: 'row', style: { gap: '6px', whiteSpace: 'nowrap' } }, keys, 'Include keys and logins'),
-      btn('Back up now', { id: 'bk-now', onClick: async (e) => { const b = e.currentTarget; b.disabled = true; status.textContent = 'Backing up…'; try { const r = await api('m/backup/now', { body: { includeKeys: keys.checked } }); status.textContent = ''; toast(`Backup made (${fmt.bytes(r.size)})`, 'ok'); paint(); } catch (er) { status.textContent = ''; toast(er.message, 'err'); } finally { b.disabled = false; } } })),
+      btn('Back up now', { id: 'bk-now', onClick: async (e) => { const b = e.currentTarget; b.disabled = true; status.textContent = 'Backing up…'; try { const r = await api('m/backup/now', { body: { includeKeys: keys.checked } }); status.textContent = `Backup made (${fmt.bytes(r.size)}), with the files from ${r.folder}.`; toast(`Backup made (${fmt.bytes(r.size)})`, 'ok'); paint(); } catch (er) { status.textContent = ''; toast(er.message, 'err'); } finally { b.disabled = false; } } })),
     line('Restore from a file', 'A backup zip from another PC or a USB stick. It is checked before anything changes.', file, btn('Choose a zip', { kind: 'ghost', onClick: () => file.click() })),
     status),
   card(h('h3', null, 'Your backups'), listEl));
@@ -199,6 +199,72 @@ async function aboutSection(el, ui) {
     a.attribution ? h('details', null, h('summary', null, 'Licences and credits'), ui.md(a.attribution)) : null);
 }
 
+// Settings › Where your files are saved: the folder in full, and the owner's choice of another folder on this PC.
+function folderSection(el, ui) {
+  const { h, api, card, line, btn, toast, fmt, empty } = ui;
+  const mono = (t) => h('div', { class: 'val', 'data-folder-path': '', style: { display: 'block', whiteSpace: 'normal', maxWidth: '100%', overflowWrap: 'anywhere', fontFamily: 'var(--mono)', fontSize: '12px', wordBreak: 'break-all' } }, t);
+  const say = (kind, ...kids) => h('div', { class: 'card', 'data-kind': kind, style: { borderColor: kind === 'warn' ? 'var(--warn)' : kind === 'ok' ? 'var(--ok)' : 'var(--line)', margin: '8px 0' } }, ...kids);
+  const box = card({ 'data-folder': '' }, h('h3', null, 'Where your files are saved'), empty('Loading…'));
+  el.append(box);
+  const input = h('input', { type: 'text', id: 'wf-path', 'aria-label': 'Folder path', spellcheck: 'false', style: { flex: '1 1 260px', minWidth: '0', fontFamily: 'var(--mono)', fontSize: '13px' } });
+  const result = h('div', { 'aria-live': 'polite' });
+  let st = null;
+
+  const paint = async () => {
+    try { st = await api('m/backup/folder'); } catch (e) { box.replaceChildren(h('h3', null, 'Where your files are saved'), empty(e.message)); return; }
+    input.placeholder = st.suggest;
+    box.replaceChildren(...[h('h3', null, 'Where your files are saved'),
+      h('p', { class: 'sub' }, 'Every report, table, draft and document the desk or your agents save goes into this folder. Backups include it.'),
+      h('div', { class: 'stack', style: { gap: '4px', margin: '6px 0' } }, h('b', null, st.chosen && !st.missing ? 'A folder you chose' : 'The desk\'s own folder'), mono(st.folder),
+        h('span', { class: 'sub' }, `${ui.plural(st.files, 'file')}, ${fmt.bytes(st.bytes)}`)),
+      st.missing ? say('warn', h('b', null, 'The folder you chose cannot be reached right now'), h('p', { class: 'sub' }, 'Maybe its drive is not plugged in. Until it is back, files are saved in the desk\'s own folder above. Once it is back, restart the desk.')) : null,
+      h('h4', { style: { margin: '14px 0 4px' } }, 'Choose another folder on this PC'),
+      h('p', { class: 'sub' }, 'Write the whole path. A folder that does not exist yet is made. Each person on this PC chooses their own.'),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, input, btn('Check this folder', { kind: 'ghost', id: 'wf-check', onClick: () => check(false) })),
+      st.chosen ? line('Go back to the desk\'s own folder', null, btn('Use the desk\'s own folder', { kind: 'ghost sm', onClick: () => { input.value = st.appFolder; check(false); } })) : null,
+      result].filter(Boolean));   // replaceChildren would write a null as the word "null"
+  };
+
+  const check = async (confirmNetwork) => {
+    const p = input.value.trim();
+    if (!p) { result.replaceChildren(say('warn', 'Write the folder path first.')); input.focus(); return; }
+    result.replaceChildren(h('p', { class: 'sub' }, 'Checking the folder…'));
+    let c; try { c = await api('m/backup/folder/check', { body: { path: p, confirmNetwork } }); } catch (e) { result.replaceChildren(say('warn', e.message)); return; }
+    if (!c.ok) {
+      const ok = c.network ? h('label', { class: 'row', style: { gap: '6px' } }, h('input', { type: 'checkbox', onchange: (e) => { if (e.target.checked) check(true); } }), 'I understand') : null;
+      result.replaceChildren(say('warn', h('b', null, 'This folder cannot be used'), h('p', { class: 'sub' }, c.reason), ok));
+      return;
+    }
+    if (c.same) { result.replaceChildren(say('ok', 'Your files are already saved there. Nothing to change.')); return; }
+    const go = (copy) => btn(copy ? 'Copy my files there and switch' : 'Switch without copying', { kind: copy ? '' : 'ghost', 'data-switch': copy ? 'copy' : 'plain', onClick: (e) => doSwitch(c.path, copy, confirmNetwork, e.currentTarget) });
+    result.replaceChildren(say('ok', h('b', null, 'This folder can be used'), mono(c.path),
+      h('p', { class: 'sub' }, `${c.exists ? 'It is there already.' : 'It will be made.'} Running jobs are stopped first, then the desk restarts. Your files now in ${st.folder} stay there as they are: nothing is deleted.`),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, go(true), go(false)),
+      h('p', { class: 'sub' }, 'Copy: every file is copied and checked (count and sizes) before the switch. If anything does not match, nothing changes. Without copying: the new folder starts empty and your old files stay where they are.')));
+  };
+
+  const doSwitch = async (target, copy, confirmNetwork, b) => {
+    for (const x of result.querySelectorAll('button')) x.disabled = true;
+    const note = h('p', { class: 'sub' }, copy ? 'Copying and checking your files…' : 'Switching…');
+    result.append(note);
+    try {
+      const r = await api('m/backup/folder/switch', { body: { path: target, copy, confirmNetwork } });
+      if (r.unchanged) { note.textContent = 'Your files are already saved there. Nothing changed.'; return; }
+      result.replaceChildren(say('ok', h('b', null, 'Saved. Your files now go to'), mono(r.folder),
+        h('p', { class: 'sub' }, `${r.copied ? `${ui.plural(r.copied.files, 'file')} (${fmt.bytes(r.copied.bytes)}) copied and checked. ` : 'Nothing was copied. '}The old folder is still at ${r.old}; delete it yourself once you are sure you do not need it.${r.jobsStopped ? ` ${ui.plural(r.jobsStopped, 'job')} stopped.` : ''}`),
+        note));
+      note.textContent = 'The desk is restarting; this page reloads by itself.';
+      toast('Folder changed. The desk is restarting.', 'ok');
+      waitForRestart(ui, note);
+    } catch (e) {
+      note.textContent = 'Nothing changed: ' + e.message;
+      for (const x of result.querySelectorAll('button')) x.disabled = false;
+    }
+  };
+  paint();
+}
+
 export const settings = {
+  folder: { title: 'Where your files are saved', render(el, ui) { folderSection(el, ui); } },
   backup: { title: 'Backup', async render(el, ui) { backupSection(el, ui); activitySection(el, ui); await updatesSection(el, ui); await aboutSection(el, ui); } },
 };

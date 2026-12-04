@@ -13,7 +13,7 @@ echo.
 echo This removes AP Desk from this PC:
 rem the folder goes through a for variable: cmd does not read it again, so a & or ) in a folder name stays text
 for %%d in ("%~dp0.") do echo   - the program in %%~fd
-echo   - its Start menu and Desktop shortcuts, and its entry in Settings, Apps
+echo   - its shortcuts in the Start menu, on the Desktop and in your Startup folder, and its entry in Settings, Apps
 echo Your chats, files, settings and backups stay in its data and backups folders,
 echo unless you choose to delete them in the next question.
 echo.

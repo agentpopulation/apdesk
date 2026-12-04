@@ -24,13 +24,15 @@ test('the built-in free models are named "Free API by Agent Population Desk", sh
   } finally { await t.close(); }
 });
 
-// A stand-in that speaks Ollama's API: /api/tags, /api/ps and the OpenAI-compatible /v1/chat/completions.
+// A stand-in that speaks Ollama's API: /api/tags, /api/ps, /api/show (read by the door before a call, answered at once
+// and not counted as a call) and the OpenAI-compatible /v1/chat/completions.
 async function standInOllama(reply) {
   const calls = [];
   const server = http.createServer(async (req, res) => {
     const send = (s, j) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
     if (req.url === '/api/tags') return send(200, { models: [{ name: 'llama3.2:1b', size: 1300000000, details: { family: 'llama', parameter_size: '1.2B' } }] });
     if (req.url === '/api/ps') return send(200, { models: [] });
+    if (req.url === '/api/show') return send(200, { capabilities: ['completion'] });
     for await (const c of req) void c;
     calls.push(req.url);
     const out = await reply(calls.length);

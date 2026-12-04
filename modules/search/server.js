@@ -62,14 +62,15 @@ export async function activate(ctx) {
   /**
    * read(url, { signal, cache, who }) -> { url, title, text, markdown, ... }. `cache` is a Map a job keeps for its whole life.
    * who = { agentId, chatId, jobId }: the owner's website rules are checked first (a saved copy too), and the read is one
-   * line in the Network module's log of where the agents went.
+   * line in the Network module's log of where the agents went. noService: true never sends the page to a reading service and
+   * never answers from a copy one read; a page that refused, showed a bot check or came back empty fails as not read.
    */
   async function read(url, opts = {}) {
     const who = opts.who || currentWho() || { module: callerModule(new Error().stack) };
     return withWho(who, async () => {
       try {
         const u = checkUrl(url, { deskPort: ctx.port, who, asking: true }); await siteRuleAsk(u.hostname, u.href, { who });
-        let p; try { p = await readOnce(url, opts); } catch (e) { if (!secondTry(e, opts.readWith)) throw e; p = await readAgain(url, e, opts); }
+        let p; try { p = await readOnce(url, opts); } catch (e) { if (opts.noService || !secondTry(e, opts.readWith)) throw e; p = await readAgain(url, e, opts); }
         visit(url, who, null, p); return p;
       } catch (e) { visit(url, who, e); throw e; }
     });
@@ -108,12 +109,13 @@ export async function activate(ctx) {
     });
   }
   const visit = (url, who, e, p) => { try { ctx.modules.api('network')?.logVisit?.({ url, via: 'read', who, error: e || null, finalUrl: p?.finalUrl || null, ...(p?.through ? { through: p.through } : {}) }); } catch {} };
-  async function readOnce(url, { signal, cache } = {}) {
+  async function readOnce(url, { signal, cache, noService } = {}) {
     refuseOffline();
     const k = normUrl(url);
-    if (cache?.has(k)) { const c = await cache.get(k); if (c.error) throw c.error; return c.value; }
+    const own = (c) => !(noService && c?.value?.through);                // noService: a copy a reading service made is not used
+    if (cache?.has(k)) { const c = await cache.get(k); if (own(c)) { if (c.error) throw c.error; return c.value; } }
     const hit = readCache.get(k);
-    if (hit && Date.now() - hit.at < 15 * 60_000) { cache?.set(k, hit); if (hit.error) throw hit.error; return hit.value; }
+    if (hit && own(hit) && Date.now() - hit.at < 15 * 60_000) { cache?.set(k, hit); if (hit.error) throw hit.error; return hit.value; }
     let entry;
     try { entry = { at: Date.now(), value: await readPage(send, url, { signal, deskPort: ctx.port, lookup: testHooks.lookup || undefined }) }; }
     catch (e) { if (e.code === 'aborted' || signal?.aborted) throw e; entry = { at: Date.now(), error: e }; }

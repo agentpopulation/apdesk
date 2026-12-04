@@ -59,6 +59,7 @@ test('the kit samples come out with no red line; the kit test host copy is recog
     const hn = await checkModule(path.join(s.dir, 'hello-notes'), { testhost });
     assert.deepEqual(hn.label.tools, ['notes_add']); assert.deepEqual(hn.label.hosts, []); assert.equal(hn.label.signed, 'Not signed.');
     assert.ok(hn.label.can.some((c) => /menu: Notes/.test(c)) && hn.label.can.some((c) => /asks a model/.test(c)), hn.label.can.join('; '));
+    assert.ok(hn.label.can.includes('asks you before it acts (to write a file)'), 'the action in plain words, never its code name: ' + hn.label.can.join('; '));
     // without the kit's hash the test host is read as code, and its look for the kit's harness is red
     assert.ok((await checkModule(path.join(s.dir, 'hello-notes'))).red > 0);
   } finally { s.done(); }
