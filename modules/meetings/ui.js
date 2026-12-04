@@ -119,6 +119,7 @@ export const pages = {
       if (!document.getElementById('mtv-css')) document.head.append(h('style', { id: 'mtv-css' }, CSS));
       el.classList.add('mtv');
       let info = { agents: [], agentId: '', record: { available: false, why: '' }, today: '', keep: false, mailOn: false, crm: { available: false } };
+      const memo = new Map();   // the ticks of each open meeting, kept while the page is redrawn (after Add as tasks, for one)
       let items = []; let openId = null; let tab = 0; let q = ''; let live = null; let rec = null; let ending = null;
       const tabs = seg(['Meetings', 'Team tasks'], 0, (_, i) => { tab = i; paint(); });
       const newBtn = btn('New meeting', { onClick: () => { openId = 'new'; tab = 0; tabs.set(0); paint(); } });
@@ -240,6 +241,7 @@ export const pages = {
         } }));
         else if (m.words) ctl.append(btn(m.state === 'ready' ? 'Make notes again' : 'Make notes', { kind: m.state === 'ready' ? 'ghost sm' : 'sm', onClick: async () => {
           if (m.state === 'ready' && !await confirm('Make the notes again? The notes you see now are replaced. Tasks already added stay.', { ok: 'Make again' })) return;
+          memo.delete(m.id);   // new notes, new items: nothing stays ticked from the old ones
           try { await api(`${API}/m/${m.id}/make`, { body: {} }); toast('Making the notes now.', 'ok'); await loadList(); paint(); } catch (e) { toast(e.message, 'err'); }
         } }));
         ctl.append(btn('Delete', { kind: 'ghost sm', onClick: async () => {
@@ -256,11 +258,14 @@ export const pages = {
 
       function notesView(m) {
         const n = m.notes; const out = [];
+        if (!memo.has(m.id)) memo.set(m.id, { a: new Set(), d: new Set(), q: new Set(), p: new Set(), s: false });
+        const kept = memo.get(m.id);
+        const tickBox = (set, key, label) => { const c = h('input', { type: 'checkbox', checked: set.has(key), 'aria-label': label }); c.onchange = () => { c.checked ? set.add(key) : set.delete(key); }; return c; };
         // what the check did and did not do, in plain words; nothing is ticked for the owner
         out.push(h('div', { class: 'mt-check', role: 'note' }, h('p', null, CLAIM),
           h('p', { class: 'sub' }, 'Nothing is ticked for you. Tick what you have read and agree with: only ticked items go into Add as tasks and the follow-up.'),
           ...(n.leftText || []).map(t => h('p', { class: 'sub' }, t))));
-        const sumTick = h('input', { type: 'checkbox', checked: false, 'aria-label': 'Include the summary' });
+        const sumTick = h('input', { type: 'checkbox', checked: kept.s, 'aria-label': 'Include the summary' }); sumTick.onchange = () => { kept.s = sumTick.checked; };
         const lineList = (from) => from.map(f => h('div', { class: 'q' }, `Line ${f.line}: ${f.source}`));
         out.push(card(h('h4', null, SUMMARY_HEAD), h('p', { class: 'sub', style: { margin: '0 0 8px' } }, SUMMARY_CLAIM),
           n.summary.length ? h('ul', { class: 'mt-sum' }, n.summary.map(s => h('li', null, h('span', null, s.text),
@@ -273,7 +278,7 @@ export const pages = {
         const actRes = h('div');
         const acts = card(h('h4', null, `Action items (${n.actions.length})`),
           n.actions.length ? h('div', null, n.actions.map((a, i) => {
-            const c = h('input', { type: 'checkbox', checked: false, 'aria-label': 'Tick ' + a.what }); ticks.push([i, c, a.added]);
+            const c = tickBox(kept.a, i, 'Tick ' + a.what); ticks.push([i, c, a.added]);
             const when = a.due ? `${a.dueText} ("${a.when}", worked out from the meeting day)` : a.when === NOT_SAID ? 'When: not said' : `When: "${a.when}" (no day worked out from these words)`;
             return h('label', { class: 'mt-it' }, c, h('div', null, h('span', { class: 'w' }, a.what),
               h('span', { class: 'f' }, h('span', null, 'Who: ' + a.who), h('span', null, a.due ? 'When: ' + when : when), a.added ? pill('Added', 'ok') : null),
@@ -287,16 +292,16 @@ export const pages = {
             catch (err) { actRes.replaceChildren(answer(err.message)); e.target.disabled = false; }
           } })) : null, h('div', { class: 'mt-act-res' }, actRes));
         out.push(acts);
-        const list = (title, arr, emptyText, into) => card(h('h4', null, `${title} (${arr.length})`), arr.length ? h('div', null, arr.map((d, i) => {
-          const c = h('input', { type: 'checkbox', checked: false, 'aria-label': 'Tick ' + d.text }); into.push([i, c]);
+        const list = (title, arr, emptyText, into, set) => card(h('h4', null, `${title} (${arr.length})`), arr.length ? h('div', null, arr.map((d, i) => {
+          const c = tickBox(set, i, 'Tick ' + d.text); into.push([i, c]);
           return h('label', { class: 'mt-it' }, c, h('div', null, h('span', { class: 'w' }, d.text), ...fromLines(d)));
         })) : h('p', { class: 'sub' }, emptyText));
         const dTicks = []; const qTicks = [];
-        out.push(list('Decisions', n.decisions, 'No decisions are left to show.', dTicks));
-        out.push(list('Open questions', n.questions, 'No open questions are left to show.', qTicks));
+        out.push(list('Decisions', n.decisions, 'No decisions are listed. Either the model listed none or the check left them out: read the meeting text below.', dTicks, kept.d));
+        out.push(list('Open questions', n.questions, 'No open questions are listed. Either the model listed none or the check left them out: read the meeting text below.', qTicks, kept.q));
         const picked = (arr) => arr.filter(([, c]) => c.checked).map(([i]) => i);
         // people and firms; the follow-up goes to the people he ticks
-        const pTicks = n.people.map(p => [p, h('input', { type: 'checkbox' })]);
+        const pTicks = n.people.map(p => { const c = tickBox(kept.p, p, 'Tick ' + p); return [p, c]; });
         const to = h('input', { type: 'text', placeholder: 'Mail addresses, for example kim@northwind.example', 'aria-label': 'Send the follow-up to', value: (m.mails || []).join(', ') });
         const fuRes = h('div');
         const fu = btn('Draft a follow-up', { kind: 'sm', onClick: async () => {

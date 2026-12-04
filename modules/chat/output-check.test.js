@@ -113,3 +113,15 @@ test('a figure a CRM tool returned is the owner\'s own record, in his number sty
   assert.equal(r.marked, 0, r.text);
   assert.equal(checkFigures('Another is worth ₹4,10,000.', { given, currency: 'INR' }).marked, 1, 'a figure no record gave is still marked');
 });
+
+test('C9: a reply may not say a file is attached when no step made or attached one; "the file you attached" and an offer stay', async () => {
+  const { dropAttachClaims } = await import('./output-check.js');
+  const draft = 'Dear Mr Weber,\n\nThank you for your interest. I\'ve attached our current catalogue (PDF, ~15 MB). Our lead time is three weeks.\n\nBest regards';
+  let r = dropAttachClaims(draft, { made: false });
+  assert.doesNotMatch(r.text, /attached our current catalogue/); assert.match(r.text, /lead time is three weeks/); assert.match(r.text, /Best regards/);
+  assert.match(r.text, /No file is attached/);
+  r = dropAttachClaims(draft, { made: true }); assert.equal(r.text, draft, 'a step made or attached a file: as written');
+  r = dropAttachClaims('I read the file you attached. Shall I attach the price list to the draft?', { made: false });
+  assert.equal(r.removed, 0);
+  assert.equal(dropAttachClaims('Please find attached the price list.', { made: false }).removed, 1);
+});

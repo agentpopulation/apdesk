@@ -297,7 +297,8 @@ async function render(el, ui, route) {
     let sel = null;
     // a group the owner made keeps its own name even when its members are a starting room's ("New chat · Sales room" came from that)
     const made = !chat.seeded;
-    for (const [id, name] of PRESETS) { opts.push(['g:' + id, name]); if (!sel && !made && (id === 'everyone' ? chat.everyone : sameSet(chat.members, PRESET_MEMBERS[id]))) sel = 'g:' + id; }
+    for (const [id, name] of PRESETS) { if (!chats.some(c => c.id === id) && chat.id !== id) continue;   // a starting room left out (no such chat) is not offered
+      opts.push(['g:' + id, name]); if (!sel && !made && (id === 'everyone' ? chat.everyone : sameSet(chat.members, PRESET_MEMBERS[id]))) sel = 'g:' + id; }
     for (const a of ui.state.agents) { opts.push(['a:' + a.id, agentName(a.id)]); if (!sel && chat.members.length === 1 && chat.members[0] === a.id) sel = 'a:' + a.id; }
     if (!sel) { sel = 'cur'; opts.unshift(['cur', chatTitle(chat)]); }
     // a chat's own title is shown beside the group it holds, never twice ("Everyone · Everyone" came from an Everyone chat that
@@ -412,7 +413,7 @@ async function render(el, ui, route) {
     const t = await ui.ask(`A name for your ${role}`, { value: '' });
     const name = String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (!name) { repaintSoon(); return; }
-    try { const a = await api(`agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name } }); const i = ui.state.agents.findIndex(x => x.id === id); if (i >= 0 && a?.id) ui.state.agents[i] = a; toast(`Your ${role} is now called ${name}.`, 'ok'); paintRail(); paintHeader(); }
+    try { const a = await api(`agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name } }); const i = ui.state.agents.findIndex(x => x.id === id); if (i >= 0 && a?.id) ui.state.agents[i] = a; toast(`Your ${role} is now called ${name}.`, 'ok'); paintRail(); paintHeader(); paintPanel(); }
     catch (e) { toast(e.message, 'err'); }
     repaintSoon();
   }

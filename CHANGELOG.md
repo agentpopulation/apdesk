@@ -367,6 +367,51 @@ New in this version: a team with plain roles and names of your own, three new mo
 ### Records
 - README counts 38 modules and lists the roles; the measured table carries the numbers of 24 Nov 2026.
 
+## 0.2.1 (4 Dec 2026)
+
+Corrections from two independent tests of 0.2.0 on real free models (24 and 25 Nov 2026): a first-time small business owner (21 passed, 18 partial, 4 failed, 1 not checked of 44) and the CRM through the screen (47 passed, 3 partial, 0 failed of 50). These corrections have the project's own tests behind them; the independent testers have not yet tried them again.
+
+### Chat and your team
+- Prices and other figures you type in the chat, or that are in your own records or files, stay as you gave them in a table file; only figures said to come from the web with no page behind them are marked "not checked".
+- A sum, margin or percent the desk works out from your own figures is no longer marked "not checked".
+- Agents are told who is really on your team. Work for a role you have not hired is done by the Manager, who says which role to hire if it cannot do the work.
+- In a group, a file you ask for is made even when the role that usually makes files is not on your team.
+- When you say No to a standing instruction, a repeating schedule or a change to your records, the reply says plainly that it was not done, and you are not asked again about the same thing in the same reply.
+- Approving a repeating schedule no longer brings a second question asking to keep it as a standing instruction.
+- A reply can no longer say a file is attached unless the desk actually made or attached one.
+- A question about your own deals in Everyone is answered from your records; the Researcher no longer adds web pages about it.
+- Memory keeps lasting things only: a one-off reminder for tomorrow is not saved as a fact.
+- The wait counter keeps counting for the whole reply instead of going back to 0 s.
+- The group list in Chat offers only the rooms you have; a new name for an agent shows in the side panel at once.
+- Tasks, schedules, chains and the morning brief now name an agent the way the rest of the desk does: "Kavya · Secretary", "Researcher", never an old code name.
+
+### First start
+- Choosing a country offers that country's usual currency and time zone straight away (India gives rupees and Asia/Kolkata); you can still change either before saving.
+- The small-business team now includes the Coder, who makes your files.
+- Nothing that downloads gigabytes is ticked for you. A local model is offered with its name and size, and only your own tick starts it.
+
+### Module Store and the module kit
+- A module you build in the Store and the kit's own sample can now both be added: the desk gives each one a free number by itself, and a number is never a reason to refuse a module.
+- The Admin's cards for adding or removing a module now read in plain words: which module, who made it, what it can do in one line, and "Add a module" or "Remove a module". There are no codes or internal fields on the card, and the phone shows the same words.
+- The Store's paragraph on what its check cannot do is now written for a business owner. The technical detail is in the module kit's own text.
+- The module kit now speaks of the Manager instead of the Coordinator, names AP Desk 0.2.1, and its guide tells builders to leave the module number out. Its rules were updated where 0.2 changed them: listed addresses and tools are enforced for an added module, and chat commands exist.
+- The kit's checker is again the same copy as the desk's, and a test now fails if they ever differ.
+
+### CRM
+- Editing a contact's phone to a number another contact already has now saves, and tells you who else has that number, instead of showing an error.
+- Importing the same file twice and then taking the imports back now clears the rows when you take back the last one. Taking back the first of the two keeps the rows and says why, in plain words.
+
+### Playbooks, Meeting notes and Scorecard
+- Playbooks fill "Your business in one line" and "Sign the drafts as" from what you told setup; anything you type or saved wins.
+- A playbook result that says nothing changed and also says a site could not be reached now carries a line asking you to read the sources before you rely on it.
+- "Download as a file" gives you a real download. Pressing it again does not make a "(2)" copy of the same file, and the page says so.
+- The playbook import preview no longer says the agent reads your records and, a line later, that it is handed none.
+- Meeting notes keep your ticks after "Add as tasks"; an empty Decisions or Open questions list says it may be the model or the check, and to read the meeting text.
+- Scorecard: a reply you stopped, or that Panic stopped, is counted under Stopped. "Time to answer" is now how long each finished reply took, from start to end, and the page says so.
+
+### Models
+- Two newer local models are offered where they fit the PC: Qwen3.8 and Inkling 2 Mini, added on 4 Dec 2026 from the Ollama library's pages. Both are described in their makers' words and marked "not yet tried on this desk".
+
 ### Known weak points
 Each line that names a result carries the date it was measured. A line without a date is a limit of the design or of the code as of 22 Nov 2026.
 - Website rules apply only while the Network module is on, and an open auto-approve window lets an "ask first" site through.
@@ -389,7 +434,7 @@ Each line that names a result carries the date it was measured. A line without a
 - Offline does not cover programs the desk starts as separate processes, mail servers, or DNS lookups.
 - A module timer that ignores Panic keeps running after Panic; everything it tries through the desk's doors is refused
   while halted (`tools/safety/05_panic.js`, 14 Nov 2026).
-- Release 0.2.0, as of 24 Nov 2026: approving from a phone was not tried on a real phone. "Write the rest with a model" in Build your own module has not produced an accepted module on a free model in our runs. Saving meeting notes to a contact or company was pressed in the server test only, not in a browser. The CRM corrections were scored by the project's own reviewer, not yet by the independent tester.
+- Release 0.2.0, as of 24 Nov 2026: approving from a phone was not tried on a real phone. "Write the rest with a model" in Build your own module has not produced an accepted module on a free model in our runs. Saving meeting notes to a contact or company was pressed in the server test only, not in a browser. The CRM corrections were then tried by an independent tester on 24 and 25 Nov 2026: 47 passed, 3 partial, 0 failed of 50.
 - The module check reads text. A member reached by a name worked out while the module runs (x[name]) can hide what it reaches; the label counts those places and the desk closes the way from there to code made from text, but a module still runs with the desk's own powers. Add one only from someone you would run a program from.
-- A plain fact an agent chooses to remember is kept without asking, even from a pasted meeting; only standing instructions ask. A reply can still say "saved" for a standing instruction you refused, with the footer line saying it did not work (seen with a scripted stand-in model on 24 Nov 2026).
-- The desk's own model work in this version was checked on free models in single asks only; the 17 acceptance asks and the independent first-user test have not been re-run on 0.2.0.
+- A plain fact an agent chooses to remember is kept without asking, even from a pasted meeting; only standing instructions ask.
+- Release 0.2.1, as of 4 Dec 2026: the corrections were checked by the project's own tests and, for the chat corrections, by single asks on free models. The independent testers have not tried 0.2.1, and the 17 acceptance asks have not been re-run. In the first-user test of 0.2.0, approving from a phone could not be checked (no home network in the test).

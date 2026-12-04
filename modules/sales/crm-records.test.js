@@ -102,6 +102,37 @@ test('duplicates: the same mail on edit is refused; phones are compared after ti
   } finally { await t.close(); }
 });
 
+test('edit: a phone another contact has is saved and the other contact is named; no company or deal edit crashes', async () => {
+  const t = await testDesk({ modules: ['sales'] });
+  try {
+    const add = (b) => t.call('/api/m/sales/crm/contacts', { body: b });
+    const priya = (await add({ name: 'Priya Sharma', email: 'priya@kt.example', phone: '+91 98765 43210' })).json.contact;
+    const ok = (await add({ name: 'Phone Ok', email: 'ok@kt.example', phone: '+91 90000 11111' })).json.contact;
+    const e = await t.call(`/api/m/sales/crm/contacts/${ok.id}`, { method: 'PATCH', body: { phone: '098765-43210' } });
+    assert.equal(e.status, 200, JSON.stringify(e.json)); assert.equal(e.json.contact.samePhone, 'Priya Sharma'); assert.equal(e.json.contact.phone, '098765-43210');
+    const n = await t.call(`/api/m/sales/crm/contacts/${ok.id}`, { method: 'PATCH', body: { phone: '+91 91111 22222' } });
+    assert.equal(n.status, 200); assert.equal(n.json.contact.samePhone, undefined);
+    const co = (await t.call('/api/m/sales/crm/companies', { body: { name: 'Edit Co', phone: '+91 80000 11111' } })).json.company;
+    assert.equal((await t.call(`/api/m/sales/crm/companies/${co.id}`, { method: 'PATCH', body: { phone: '+91 80000 22222', city: 'Pune' } })).status, 200);
+    const d = (await t.call('/api/m/sales/crm/deals', { body: { title: 'Edit deal', companyId: co.id } })).json.deal;
+    assert.equal((await t.call(`/api/m/sales/crm/deals/${d.id}`, { method: 'PATCH', body: { title: 'Edit deal 2', contactId: priya.id } })).status, 200);
+  } finally { await t.close(); }
+});
+
+test('import: the same file saved twice; taking back the first keeps the rows with a reason, the last removes them', async () => {
+  const t = await testDesk({ modules: ['sales'] });
+  try {
+    const a = (await save(t, CLEAN, { fileName: 'clean.csv' })).json; const b = (await save(t, CLEAN, { fileName: 'clean.csv' })).json;
+    assert.equal(a.added, 2); assert.equal(b.added, 0);
+    const first = (await t.call(`/api/m/sales/crm/imports/${a.importId}`, { method: 'DELETE' })).json;
+    assert.equal(first.removed.contacts, 0); assert.match(first.line || first.message || JSON.stringify(first), /more than once|kept/);
+    let v = await view(t); assert.equal(v.contacts.length, 2); assert.equal(v.imports.length, 1);
+    const last = (await t.call(`/api/m/sales/crm/imports/${b.importId}`, { method: 'DELETE' })).json;
+    assert.equal(last.removed.contacts, 2); assert.equal(last.removed.companies, 2);
+    v = await view(t); assert.equal(v.contacts.length, 0); assert.equal(v.companies.length, 0); assert.equal(v.imports.length, 0);
+  } finally { await t.close(); }
+});
+
 test('typed data is never dropped without a word: a bad site, a long name, a phone that is not one', async () => {
   const t = await testDesk({ modules: ['sales'] });
   try {

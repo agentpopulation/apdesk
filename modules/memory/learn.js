@@ -14,6 +14,10 @@ const SECRET = [
 const JUNK = [/lorem ipsum/i, /\bplaceholder\b/i, /\b(foo|bar|baz|asdf|qwerty|xyz123)\b/i, /^(test|testing|this is a test)\b/i, /\bjust (a )?test(ing)?\b/i, /<[^>]{1,40}>|\{\{[^}]*\}\}|\[(name|company|city|x)\]/i, /\bTODO\b/];
 export function looksSecret(text) { return SECRET.some(r => r.test(String(text || ''))); }
 export function looksJunk(text) { const t = String(text || '').trim(); return t.length < 8 || t.length > 400 || JUNK.some(r => r.test(t)); }
+/** A memory the learner wrote that is tied to one coming or past day or hour ("a reminder tomorrow at 10 am", "call him in an
+ *  hour") is a one-off ask or task, not a lasting thing. A clock time alone ("the shop opens at 10 am") is lasting. */
+const ONE_OFF = /\b(?:tomorrow|today|tonight|yesterday|this (?:morning|afternoon|evening|week|weekend|month)|next (?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in (?:an?|one|two|three|\d+) (?:minutes?|hours?|days?|weeks?))\b/i;
+export function looksOneOff(text) { return ONE_OFF.test(String(text || '')); }
 export function worthAsking(user) {
   const t = String(user || '').trim();
   if (t.length < 15) return false;
@@ -28,7 +32,7 @@ Keep only durable things about the owner, his business, his people and how he wa
 - preference: likes, dislikes, tone, formats, tools, how he wants answers.
 - lesson: a standing instruction for this agent ("when I ask for leads, always include the city").
 
-Never keep: anything from the assistant's reply that the owner did not say or confirm; small talk; one-off questions or tasks ("what is 2+2", "test this", "try again"); placeholder or sample text; passwords, keys, codes, card numbers or any secret; guesses.
+Never keep: anything from the assistant's reply that the owner did not say or confirm; small talk; one-off questions or tasks ("what is 2+2", "test this", "try again"), reminders and jobs for a given time ("remind me tomorrow at 10 to call Ravi"); placeholder or sample text; passwords, keys, codes, card numbers or any secret; guesses.
 
 Compare each new item with the existing memories you are given (each has an id). Decide:
 - ADD: new information not in memory.

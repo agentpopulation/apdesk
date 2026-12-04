@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache_2.0-6a1fd0"></a>
-  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-e0308c">
+  <img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-e0308c">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/node-22.13%2B-22c58b">
   <img alt="No build step" src="https://img.shields.io/badge/build_step-none-ff8a3d">
   <img alt="Runs on your PC" src="https://img.shields.io/badge/runs-on_your_PC-4f9dff">
@@ -226,15 +226,15 @@ Keys found in the environment when the desk starts are used for that run and are
 
 ## 📏 Honest status
 
-This is version **0.2.0**. We only state what was measured, with the date.
+This is version **0.2.1**. We only state what was measured, with the date.
 
 | What was measured | Result | When |
 |---|---|---|
-| Automated tests (`npm test`), Linux x64, Node 22 | 1,340 of 1,340 pass | 24 Nov 2026 |
-| Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 46 places opened, 0 with problems | 24 Nov 2026 |
+| Automated tests (`npm test`), Linux x64, Node 22 | 1,371 of 1,371 pass | 4 Dec 2026 |
+| Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 46 places opened, 0 with problems (run twice: the first run showed one page empty once, the second showed none) | 4 Dec 2026 |
 | New features of 20–21 Nov, tried on a real desk with free models (first chat, Bench, Finder, APIs, Tables, CRM, advisors, Doctor, Network) | 9 passed, 8 partial, 1 failed of 19, then corrected and re-checked | 21 Nov 2026 |
-| Independent test of the desk on real free models, as a first-time user (version 0.1.1) | 8 passed, 10 partial, 1 failed of 19; corrected in 0.1.1 and 0.1.2, not yet re-tested, also not on 0.2.0 | 22 Nov 2026 |
-| Independent test of the CRM through the screen (version 0.1.1) | 18 passed, 19 partial, 13 failed of 50; corrected in 0.2.0. The project's own reviewer then scored 38 passed, 11 partial, 1 failed, and a further round of corrections followed. Not yet re-tested by the independent tester | 22 and 23 Nov 2026 |
+| Independent test of the desk on real free models, as a first-time small business owner (version 0.2.0) | 21 passed, 18 partial, 4 failed, 1 not checked of 44; the 4 failures and several partials were corrected in 0.2.1, not yet re-tested | 24 and 25 Nov 2026 |
+| Independent test of the CRM through the screen (version 0.2.0; the same test scored 18 passed, 19 partial, 13 failed on 0.1.1) | 47 passed, 3 partial, 0 failed of 50; the 3 partials were corrected in 0.2.1, not yet re-tested | 24 and 25 Nov 2026 |
 | Full review of 0.1.1 by six reviewers, each finding checked a second time | 90 faults stood (6 serious, 29 medium, 55 small); corrected in 0.1.2, then 25 more found in the corrections and corrected | 22 Nov 2026 |
 | 17 acceptance asks, answered by real free models | 13 passed, 3 failed, 1 not checked, on the 15 Nov code; not re-run since | 15 Nov 2026 |
 | Release 0.2.0, part by part on a running desk by one verifier (roles and names, chat, Module Store, CRM, phone approvals, always-ask actions, Playbooks, Scorecard, Meeting notes) | 2 parts fit as they are, 7 fit with a stated limit; 4 faults that had to be corrected first were corrected. The limits are listed below | 24 Nov 2026 |

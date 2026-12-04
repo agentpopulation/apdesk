@@ -167,12 +167,12 @@ export async function activate(ctx) {
   const NK = 'not known';
   function csvFor(rep, week) {
     const w = rep.weeks[week]; const cur = rep.currency || '';
-    const head = ['Agent', 'Week from', 'Week to', 'Replies written', 'Jobs done', 'Jobs failed', 'Jobs stopped', 'Approvals asked', 'Approvals refused', 'Rated good', 'Rated poor', 'Share rated good', 'Middle time to answer (seconds)', 'Cost' + (cur ? ' (' + cur + ')' : ''), 'Calls of unknown cost', 'Models that answered'];
+    const head = ['Agent', 'Week from', 'Week to', 'Replies written', 'Jobs done', 'Jobs failed', 'Stopped (jobs and replies)', 'Approvals asked', 'Approvals refused', 'Rated good', 'Rated poor', 'Share rated good', 'Middle time to answer (seconds)', 'Cost' + (cur ? ' (' + cur + ')' : ''), 'Calls of unknown cost', 'Models that answered'];
     const rows = [head];
     for (const r of rep.rows) {
       const c = week === 0 ? r.this : r.last; const rt = c.ratings;
       rows.push([
-        r.agent.name, w.label.split(' to ')[0], w.label.split(' to ')[1], c.replies, c.jobs.done, c.jobs.failed, c.jobs.stopped,
+        r.agent.name, w.label.split(' to ')[0], w.label.split(' to ')[1], c.replies, c.jobs.done, c.jobs.failed, c.jobs.stopped + (c.stoppedReplies || 0),
         c.approvals ? c.approvals.asked : NK, c.approvals ? c.approvals.refused : NK,
         rt ? rt.good : NK, rt ? rt.poor : NK, rt && rt.share != null ? Math.round(rt.share * 100) + '%' : NK,
         c.timeMs != null ? (c.timeMs / 1000).toFixed(1) : NK,

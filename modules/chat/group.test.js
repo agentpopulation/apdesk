@@ -258,3 +258,23 @@ test('the plan call is given today\'s date, so a plan for next year is not fille
     assert.match(plan.messages[1].content, new RegExp(`^Today is \\w+day, \\d{1,2} \\w+ ${year}\\.`));
   } finally { await t.close(); }
 });
+
+test('CRM 43: the owner\'s own records answer a question about them; the research agent passes and reads no web page for it', async () => {
+  const read = [];
+  const { t } = await groupDesk({
+    Closer: (b) => b.messages.some(m => m.role === 'tool' || /Result of crm_find/.test(String(m.content))) ? 'Two deals close this month: Asha Traders ₹12,34,567 and Mehta & Sons ₹3,50,000.' : { toolCalls: [{ name: 'crm_find', args: { what: 'deals' } }] },
+    Operator: 'PASS', Coder: 'PASS', Scout: 'From the web: December shopping deals.',
+  }, { plan: { needsFacts: true, parts: ['deals closing this month'], compare: '' }, go: { Scout: 'GO', Closer: 'GO', Operator: 'PASS', Coder: 'PASS' } });
+  try {
+    t.core.modules.tools.set('crm_find', { module: 'sales', name: 'crm_find', description: 'find in the CRM', parameters: { type: 'object', properties: {} }, async run() { return { ok: true, records: true, text: 'Found 2 deals: Asha Traders ₹12,34,567 closes 20 Dec; Mehta & Sons ₹3,50,000 closes 28 Dec.' }; } });
+    t.core.modules.tools.set('web_search', { module: 'search', name: 'web_search', description: 's', parameters: { type: 'object', properties: {} }, async run() { read.push('search'); return { results: [{ url: 'https://example.com/crm-software' }] }; } });
+    t.core.modules.tools.set('web_read', { module: 'search', name: 'web_read', description: 'r', parameters: { type: 'object', properties: {} }, async run(a) { read.push(a.url); return { url: a.url, title: 'CRM software', text: 'Best CRM software deals. '.repeat(30) }; } });
+    await t.call('/api/m/chat/chats/everyone/send', { body: { text: 'Which deals are closing this month in my CRM?' } });
+    const msgs = await settle(t, 'everyone');
+    const closer = msgs.find(m => m.agentId === 'closer' && m.role === 'assistant');
+    assert.match(closer.text, /Asha Traders/);
+    assert.deepEqual(read, [], 'no web search or page for his own records');
+    const scout = msgs.find(m => m.agentId === 'scout' && m.role === 'assistant');
+    assert.ok(!scout || scout.meta?.passed, 'the Researcher passes: ' + (scout?.text || ''));
+  } finally { await t.close(); }
+});

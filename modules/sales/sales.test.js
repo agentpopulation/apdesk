@@ -947,3 +947,17 @@ test('purpose line: "Leads for" names the owner\'s saved text or quotes his word
     await t.core.jobs.wait(typed.jobId, 60000);
   } finally { await t.close(); }
 });
+
+test('a lead value with paise keeps them in what the model is given (499.50 is not 500); a whole value stays whole', async () => {
+  const prompts = [];
+  const t = await testDesk({ modules: ['chat', 'agents', 'sales'], script: (b) => { prompts.push(b.messages.map(m => m.content).join('\n')); return 'Call Acme first.'; } });
+  try {
+    t.core.settings.set('currency', 'INR'); t.core.settings.set('locale', 'en-IN');
+    await t.core.modules.runTool('lead_add', { company: 'Acme Bakery', value: 499.5 }, { chatId: 'sales-room' });
+    await t.core.modules.runTool('lead_add', { company: 'Bose Traders', value: 1234 }, { chatId: 'sales-room' });
+    await t.call('/api/m/sales/coach', { method: 'POST', body: {} });
+    const p = prompts.at(-1) || '';
+    assert.ok(p.includes('Acme Bakery · New · ₹499.50'), p.slice(-300));
+    assert.ok(p.includes('Bose Traders · New · ₹1,234 '), p.slice(-300));
+  } finally { await t.close(); }
+});

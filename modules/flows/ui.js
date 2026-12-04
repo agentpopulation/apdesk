@@ -51,7 +51,7 @@ export const pages = {
         const nodes = [['Clock', clockFor(s)], ['Tasks', 'running, waiting']];
         if (data.salesOn) nodes.push(['Pipeline', 'changes']);
         if (s.topics?.length) nodes.push(['News', s.topics.slice(0, 2).join(', ')]);
-        nodes.push([s.agentName, 'writes the brief']);
+        nodes.push([s.agentId ? agentName(s.agentId) : s.agentName, 'writes the brief']);
         return h('div', { class: 'card' },
           h('div', { class: 'row', style: { marginBottom: '8px' } }, h('b', null, s.title), pill(s.enabled ? s.when : 'Paused'), h('span', { class: 'grow' }),
             btn('Run now', { kind: 'ghost sm', onClick: () => runSchedule(s) }), btn('Edit', { kind: 'ghost sm', onClick: () => editSchedule(s) })),
@@ -59,7 +59,7 @@ export const pages = {
       }
       function chainCard(c) {
         const sched = data.schedules.find(s => s.chainId === c.id);
-        const nodes = [...(sched ? [['Clock', clockFor(sched)]] : []), ...c.steps.map(st => [st.agentName, short(st.instruction, 28), st.instruction])];
+        const nodes = [...(sched ? [['Clock', clockFor(sched)]] : []), ...c.steps.map(st => [st.agentId ? agentName(st.agentId) : st.agentName, short(st.instruction, 28), st.instruction])];
         const cur = c.running && c.currentStep != null ? c.currentStep + (sched ? 1 : 0) : null;
         const st = statusWord[c.lastStatus];
         return h('div', { class: 'fl-chain', dataset: { chain: c.id } },

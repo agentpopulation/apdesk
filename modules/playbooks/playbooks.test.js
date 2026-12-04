@@ -462,7 +462,7 @@ test('a playbook from a file, or written by hand, runs only after the tick, neve
     assert.equal(b.trusted, false); assert.equal(b.ranOnce, false);
     assert.match(b.untrusted.why, /came from a file/);
     assert.equal(b.scope.limited, true);
-    assert.match(b.scope.words, /^This playbook reads your records and cannot reach the web\. In this run the agent has only these tools: read files in your workspace; list files in your workspace; search your saved knowledge[^.]*\. It has no tool to make schedules, flows, tasks or reminders, save lessons or memory, change agents, keys or modules, change your settings or your sales records, send mail or messages, post or pay, delete, change a file that is there, save a file or use the browser\.( A draft waits for you: sending or posting it always asks you\.)? This playbook is not trusted yet, so in this run everything with a side effect asks you first, whatever your level, until you have run it once and ticked "I trust this playbook"\. The desk hands this run none of your records\. Its result is shown in History as plain text: an address in it is written out in full, and the desk never opens it or makes it a link\. You can save it as a text file\. The run is also kept in a chat of its own, where Chat draws links and pictures, and a picture loads its address as soon as that chat is opened: read the result in History\.$/);
+    assert.match(b.scope.words, /^This playbook reads your records and cannot reach the web\. In this run the agent has only these tools: read files in your workspace; list files in your workspace; search your saved knowledge[^.]*\. It has no tool to make schedules, flows, tasks or reminders, save lessons or memory, change agents, keys or modules, change your settings or your sales records, send mail or messages, post or pay, delete, change a file that is there, save a file or use the browser\.( A draft waits for you: sending or posting it always asks you\.)? This playbook is not trusted yet, so in this run everything with a side effect asks you first, whatever your level, until you have run it once and ticked "I trust this playbook"\. The desk puts none of your records into the ask itself\. The agent can still read records of yours with its tools, as said above\. Its result is shown in History as plain text: an address in it is written out in full, and the desk never opens it or makes it a link\. You can save it as a text file\. The run is also kept in a chat of its own, where Chat draws links and pictures, and a picture loads its address as soon as that chat is opened: read the result in History\.$/);
     // no run without the tick; never from chat; never on a schedule
     const no = await t.call(`/api/m/playbooks/books/${id}/run`, { body: {} });
     assert.equal(no.status, 409); assert.equal(no.json.code, 'needs_tick');
@@ -498,7 +498,7 @@ test('a playbook from a file, or written by hand, runs only after the tick, neve
     // Strict is no way round the tick, or round chat and schedules: the level does not cover every tool
     t.core.settings.set('security.level', 'strict');
     const strict = (await t.call(`/api/m/playbooks/books/${mine.id}`)).json.book;
-    assert.match(strict.scope.words, /At the Strict level, saving a new file asks you each time\. This playbook is not trusted yet, so in this run everything with a side effect asks you first, whatever your level, until you have run it once and ticked "I trust this playbook"\. The desk hands this run none of your records\. In its result, every link shows its full address, and one that carries a query or is long asks "Open this address\?" before it opens\.$/);
+    assert.match(strict.scope.words, /At the Strict level, saving a new file asks you each time\. This playbook is not trusted yet, so in this run everything with a side effect asks you first, whatever your level, until you have run it once and ticked "I trust this playbook"\. The desk puts none of your records into the ask itself\. The agent can still read records of yours with its tools, as said above\. In its result, every link shows its full address, and one that carries a query or is long asks "Open this address\?" before it opens\.$/);
     assert.equal((await t.call(`/api/m/playbooks/books/${mine.id}/run`, { body: {} })).json.code, 'needs_tick');
     const chat2 = await t.core.modules.runTool('playbook_run', { playbook: 'Mine' }, { agentId: 'coordinator', chatId: 'everyone' });
     assert.equal(chat2.ok, false); assert.match(chat2.error, /Start it from the Playbooks page/);
@@ -933,7 +933,7 @@ test('every run box sentence at each level, with and without Chat\'s tool limits
         const b = await words(id); const at = `${id} limits=${limits} ${level}`;
         if (!b.scope) { assert.equal(limits, false, at); assert.equal(b.origin, 'file', at); continue; }   // a file without limits: the one line that it cannot run
         assert.doesNotMatch(b.scope.words, /undefined|null|NaN|\[object|\s{2}/, at);
-        assert.match(b.scope.words, /The desk hands this run (these records of yours: |none of your records)/, at);
+        assert.match(b.scope.words, /The desk (hands this run these records of yours: |puts none of your records into the ask itself|hands this run none of your records)/, at);
         if (b.origin === 'file') { assert.match(b.scope.words, /shown in History as plain text/, at); assert.doesNotMatch(b.scope.words, /every link shows/, at); }
         else { assert.match(b.scope.words, /every link shows its full address/, at); assert.doesNotMatch(b.scope.words, /plain text/, at); }
       }
@@ -952,4 +952,55 @@ test('every run box sentence at each level, with and without Chat\'s tool limits
     assert.equal((await t.call(`/api/m/playbooks/books/${web}/runs`)).json.runs[0].chatOpen, true);
     chat.supports = noPlain; assert.equal((await t.call(`/api/m/playbooks/books/${web}/runs`)).json.runs[0].chatOpen, false);
   } finally { Object.assign(chat, had); await t.close(); }
+});
+
+test('the business line of a playbook is filled from what setup knows; a saved or typed value always wins', async () => {
+  const t = await testDesk({ modules: MODS, script: () => 'Done. Waiting for you: nothing' });
+  try {
+    const open = async () => (await t.call('/api/m/playbooks/books/competitor-watch')).json.book.values.business;
+    assert.equal(await open(), '', 'nothing is known yet: nothing is made up');
+    t.core.settings.set('business.about', 'We sell brass handicrafts to buyers abroad. Orders ship from Moradabad.');
+    assert.equal(await open(), 'We sell brass handicrafts to buyers abroad.');
+    t.core.settings.set('business.about', ''); t.core.settings.set('companyName', 'Example Exports');
+    assert.equal(await open(), 'Example Exports');
+    t.core.settings.set('ownerName', 'Sam');
+    assert.equal((await t.call('/api/m/playbooks/books/competitor-watch')).json.book.values.business, 'Example Exports');
+    const started = await t.call('/api/m/playbooks/books/competitor-watch/run', { body: { inputs: { competitors: 'Acme, acme.example', business: 'My own line' } } });
+    await t.core.jobs.wait(started.json.jobId, 15000); await sleep(300);
+    assert.equal(await open(), 'My own line', 'what the owner typed wins');
+  } finally { await t.close(); }
+});
+
+test('a result that says "no visible changes" and also "could not be reached" gets one plain line beside it; a clean one gets none', () => {
+  const both = 'No visible price changes were found on the home page of Acme.\nThe site of Blue Harbour could not be reached.';
+  assert.match(B.mixedClaim(both), /not be reached.*read each source/);
+  assert.equal(B.mixedClaim('Acme cut the price of brass lamps. Blue Harbour: no changes.'), '');
+  assert.equal(B.mixedClaim('Blue Harbour could not be reached, so nothing is known about it.'), '');
+});
+
+test('saving a playbook as a file twice makes no "(2)" copy of the same text, returns the text to download, and says so', async () => {
+  const t = await testDesk({ modules: MODS, script: () => 'ok' });
+  try {
+    const one = (await t.call('/api/m/playbooks/books/supplier-prices/file', { body: {} })).json;
+    assert.equal(one.existed, false); assert.match(one.text, /"format": "apdesk-playbook"/);
+    const two = (await t.call('/api/m/playbooks/books/supplier-prices/file', { body: {} })).json;
+    assert.equal(two.existed, true); assert.equal(two.path, one.path); assert.equal(two.text, one.text);
+    assert.equal((await t.call('/api/m/playbooks/files')).json.files.length, 1, 'still one file');
+    const abs = path.join(t.dataDir, 'workspace', one.path); fs.writeFileSync(abs, 'something else');
+    const three = (await t.call('/api/m/playbooks/books/supplier-prices/file', { body: {} })).json;
+    assert.equal(three.existed, false); assert.equal(three.renamed, true); assert.match(three.name, /\(2\)/);
+  } finally { await t.close(); }
+});
+
+test('the import preview never says the agent reads your records and, one line later, that the desk hands it none', async () => {
+  const t = await testDesk({ modules: MODS });
+  try {
+    const b = B.cleanBook({ title: 'Read a sheet', kind: 'money', steps: ['Read the sheet and summarise it.'], outcome: 'A short summary of the sheet.' });
+    const r = (await t.call('/api/m/playbooks/import/check', { body: { text: B.toFile(b) } })).json;
+    assert.match(r.side, /reads your records/);
+    assert.doesNotMatch(r.records, /hands this run none of your records\.$/);
+    assert.match(r.records, /can still read records of yours with its tools/);
+    const web = B.cleanBook({ title: 'Look up', kind: 'research', steps: ['Search the web for the topic.'], outcome: 'A short note with sources.' });
+    assert.match((await t.call('/api/m/playbooks/import/check', { body: { text: B.toFile(web) } })).json.records, /none of your records or files/);
+  } finally { await t.close(); }
 });

@@ -38,6 +38,15 @@ async function storeDesk({ script } = {}) {
   return { t, dir, send, pending, until, async close() { await t.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 const allLines = (j) => (j.report?.sections || j.request?.lines || []).flatMap((s) => s.lines);
+/** An Admin card for a module reads in plain words: no hash, no internal field name, no true/false, no id. */
+function plainCard(card) {
+  const p = card.payload;
+  assert.deepEqual(Object.keys(p).filter((k) => !['doing', 'module', 'madeBy', 'canDo', 'files', 'itsData'].includes(k)), [], 'only plain rows: ' + JSON.stringify(p));
+  const all = Object.values(p).join(' | ') + ' | ' + card.title + ' | ' + card.detail;
+  assert.doesNotMatch(all, /\b[0-9a-f]{16,}\b|custom-module|\btrue\b|\bfalse\b|\bnull\b|undefined|sha256|replaces/i, all);
+  assert.match(p.doing, /^(Add|Remove) a module$/);
+  if (p.doing === 'Add a module') { assert.ok(p.canDo && !p.canDo.includes('\n') && p.canDo.length <= 300, 'what it can do, in one line'); assert.ok(p.madeBy, 'from whom'); }
+}
 
 test('every hostile sample is refused or marked by Add a module exactly as by the kit check', async () => {
   const s = await storeDesk();
@@ -88,7 +97,8 @@ test('add a module: checked, asked, the Admin approves, found without a restart,
     assert.equal(ask.status, 200); assert.match(ask.json.message, /waits until the Admin approves it/);
     const card = await s.pending();
     assert.ok(card, 'an install approval waits'); assert.equal(card.title, 'Add the module Hello notes'); assert.match(card.detail, /^From a zip file chosen in the Module Store\./);
-    assert.equal(card.payload.kind, 'custom-module'); assert.equal(card.payload.id, 'hello-notes');
+    assert.equal(card.payload.doing, 'Add a module'); assert.equal(card.payload.module, 'Hello notes');
+    plainCard(card);
     assert.ok(!fs.existsSync(path.join(s.dir, 'hello-notes')), 'nothing is added before the Admin says yes');
     s.t.core.approval.decide(card.id, 'approve', 'owner');
     assert.ok(await s.until(() => s.t.core.modules.manifests.has('hello-notes')), 'found without a restart');
@@ -109,6 +119,36 @@ test('add a module: checked, asked, the Admin approves, found without a restart,
     const old = fs.readdirSync(s.dir).find((n) => n.startsWith('hello-notes.old-'));
     assert.ok(old && fs.existsSync(path.join(s.dir, old, 'module.json.old')) && !fs.existsSync(path.join(s.dir, old, 'module.json')));
     assert.equal((await s.t.call('/api/modules')).json.modules.find((x) => x.id === 'hello-notes').restart, true);
+  } finally { await s.close(); }
+});
+
+test('a module built here and the kit\'s sample never clash on a number: each is added with a free one, and no number is ever a reason', async () => {
+  const s = await storeDesk();
+  const addVia = async (q) => {
+    await s.t.call(`/api/m/store/requests/${q.rid}/ask`, { method: 'POST' });
+    const card = await s.pending(); s.t.core.approval.decide(card.id, 'approve', 'owner');
+    assert.ok(await s.until(() => s.t.core.modules.manifests.has(q.id)), q.id + ' is added');
+  };
+  try {
+    const b = await s.t.call('/api/m/store/build', { body: { purpose: 'Keep the shipments I send to buyers', page: 'Shipments' } });
+    assert.equal(b.json.refused, false); await addVia(b.json.request);
+    const r = await s.send(sampleZip('hello-notes'));
+    assert.equal(r.json.refused, false, JSON.stringify(allLines(r.json)).slice(0, 400));
+    assert.ok(!allLines(r.json).some((l) => /number/i.test(l.text)), 'no line about numbers');
+    await addVia(r.json.request);
+    // a zip that names the number of a module that comes with the desk (alpha is 17)
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'apd-num-')); fs.mkdirSync(path.join(own, 'price-list'));
+    fs.writeFileSync(path.join(own, 'price-list', 'module.json'), JSON.stringify({ id: 'price-list', number: 17, name: 'Price list', description: 'A module whose number the desk already uses.', kind: 'switch-on', status: 'stub', tools: [], hosts: [] }));
+    const p = await s.send(zipOf(path.join(own, 'price-list'))); fs.rmSync(own, { recursive: true, force: true });
+    assert.equal(p.json.refused, false, JSON.stringify(allLines(p.json)).slice(0, 400)); await addVia(p.json.request);
+    const mods = (await s.t.call('/api/modules')).json.modules;
+    const nums = mods.map((m) => m.number);
+    assert.equal(new Set(nums).size, nums.length, 'every module shows its own number: ' + JSON.stringify(mods.map((m) => [m.id, m.number])));
+    assert.equal(mods.find((m) => m.id === 'alpha').number, 17, 'the desk\'s own module keeps its number');
+    // the numbers stay as given after the desk reads its folders again
+    const before = JSON.stringify(mods.map((m) => [m.id, m.number]));
+    s.t.core.modules.discover();
+    assert.equal(JSON.stringify((await s.t.call('/api/modules')).json.modules.map((m) => [m.id, m.number])), before);
   } finally { await s.close(); }
 });
 
@@ -173,6 +213,7 @@ test('build it here: the form makes a starter with no red line, it goes through 
     assert.deepEqual(q.label.tools, ['supplier_quotes_add_a_quote', 'supplier_quotes_list_quotes']);
     await s.t.call(`/api/m/store/requests/${q.rid}/ask`, { method: 'POST' });
     const card = await s.pending(); assert.match(card.detail, /^From the Module Store form\./);
+    plainCard(card); assert.equal(card.payload.madeBy, 'You, with the Module Store form');
     s.t.core.approval.decide(card.id, 'approve', 'owner');
     assert.ok(await s.until(() => s.t.core.modules.manifests.has('supplier-quotes')));
     await s.t.call('/api/modules/supplier-quotes/on', { method: 'POST' });
@@ -182,7 +223,9 @@ test('build it here: the form makes a starter with no red line, it goes through 
     assert.equal((await s.t.call('/api/m/supplier-quotes/items')).json.items.length, 2);
     // remove, keeping the data: the table stays
     await s.t.call('/api/m/store/remove/supplier-quotes', { body: { data: false } });
-    s.t.core.approval.decide((await s.pending()).id, 'approve', 'owner');
+    const rmCard = await s.pending(); plainCard(rmCard);
+    assert.equal(rmCard.payload.doing, 'Remove a module'); assert.equal(rmCard.payload.itsData, 'Stays');
+    s.t.core.approval.decide(rmCard.id, 'approve', 'owner');
     assert.ok(await s.until(() => !s.t.core.modules.manifests.has('supplier-quotes')));
     assert.ok(!fs.existsSync(path.join(s.dir, 'supplier-quotes')), 'out of the modules folder');
     assert.equal(fs.readdirSync(path.join(s.t.dataDir, 'module-store', 'removed')).length, 1, 'its files are kept in the data folder');
@@ -193,7 +236,7 @@ test('build it here: the form makes a starter with no red line, it goes through 
     s.t.core.approval.decide((await s.pending()).id, 'approve', 'owner');
     assert.ok(await s.until(() => s.t.core.modules.manifests.has('supplier-quotes')));
     const rm = await s.t.call('/api/m/store/remove/supplier-quotes', { body: { data: true } });
-    const card3 = await s.pending(); assert.match(card3.detail, /Its data is removed too/);
+    const card3 = await s.pending(); assert.match(card3.detail, /Its data is removed too/); plainCard(card3); assert.equal(card3.payload.itsData, 'Removed too');
     s.t.core.approval.decide(card3.id, 'approve', 'owner'); void rm;
     assert.ok(await s.until(() => !s.t.core.storage.get("SELECT name FROM sqlite_master WHERE name = 'm_supplier_quotes_items'")), 'its data went');
   } finally { await s.close(); }

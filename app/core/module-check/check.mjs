@@ -39,19 +39,21 @@ export const HONEST = [
   'starts the module once, and runs its tests, in a separate Node process that may read only a copy of the module and write',
   'only in a temp folder, with no programs, no workers and the network refused. It cannot prove that code is harmless: names',
   'built at run time, code that waits until it is in the real desk, and code that finds a way round those locks can all pass.',
+  'It reads each file on its own and does not follow a value from one place to another. It refuses the uses of',
+  'process, Function, globalThis, fetch or node:fs that it can see but cannot follow, and any import of the parts of Node',
+  'that start programs or open connections; a member reached by a name held in a variable (x[name]) can still hide one of',
+  'these.',
   'A signature proves only that the files are unchanged since that key signed them. Add a module only from someone you would',
   'run a program from.',
 ].join('\n');
 /** The same paragraph as the desk's Module Store shows it: the desk reads the files and never runs them to check. */
 export const HONEST_DESK = [
-  'A module, once added, runs inside the desk with the desk\'s own powers: your files, your keys, the network.',
-  'This check reads the files and compares them with what the module says it does and with its signature. It does not run',
-  'the module\'s code. It cannot prove that code is harmless: names built at run time, code that waits until it is in the',
-  'real desk, and code that finds a way round the checks can all pass. It reads each file on its own and does not follow a',
-  'value from one place to another. It refuses the uses of process, Function, globalThis, fetch or node:fs that it can see but',
-  'cannot follow, and any import of the parts of Node that start programs or open connections; a member reached by a name held in a',
-  'variable (x[name]) can still hide one of these, including code that starts a program. A signature proves only that the files are unchanged',
-  'since that key signed them. Add a module only from someone you would run a program from.',
+  'A module, once added, works inside the desk with the desk\'s own powers: it can reach your files, your saved keys and',
+  'the internet. This check reads the module\'s files and compares them with what the module says it does and with its',
+  'signature. It does not run the module. It cannot prove that code is harmless: a module can be written so that the',
+  'check does not see what it really does, or so that it does harm only once it is working in your desk. A signature',
+  'proves only that the files have not changed since they were signed, not that they are safe.',
+  'Add a module only from someone you would run a program from.',
 ].join(' ');
 const NOT_RUN = 'Not run. Add --run to start it once and run its tests, in a separate Node process that may read only a copy of the module and write only in a temp folder, with no programs, no workers and the network refused. Read the label above first: code that finds a way round those locks could still do harm on this PC.';
 
@@ -107,12 +109,13 @@ export async function checkModule(dir, { keys = null, trusted = null, runner = n
   catch (e) { red(fs.existsSync(path.join(dir, 'module.json')) ? `module.json is not valid JSON: ${e.message}` : 'There is no module.json in the folder.'); }
   const id = m?.id;
   if (m) {
-    for (const f of ['id', 'number', 'name', 'description', 'kind', 'status']) if (m[f] == null || m[f] === '') red(`module.json has no "${f}".`);
+    for (const f of ['id', 'name', 'description', 'kind', 'status']) if (m[f] == null || m[f] === '') red(`module.json has no "${f}".`);
     if (id != null && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(id))) red(`The id "${id}" must be lower-case letters, digits and single dashes.`);
     if (id && path.basename(dir) !== id && !dir.includes(`${path.sep}apd-check-`)) red(`The folder is called "${path.basename(dir)}" but the id is "${id}"; they must match.`);
     if (id && deskModules.includes(id)) red(`The id "${id}" is already a module of the desk.`);
     if (m.number != null && (!Number.isInteger(m.number) || m.number < 1 || m.number > 999)) red('"number" must be a whole number from 1 to 999.');
-    else if (deskNumbers.includes(m.number)) red(`The number ${m.number} is already used by a module of the desk (used: ${deskNumbers.join(', ')}).`);
+    // the number only orders the Store's list: the desk gives an added module a free one when its own is taken or missing
+    else if (m.number == null || deskNumbers.includes(m.number)) info(m.number == null ? 'It has no "number"; the desk gives it a free one when it is added.' : `The number ${m.number} is taken on this desk; the desk gives it a free one when it is added.`);
     if (m.kind === 'core') red('An added module cannot be "core": the owner could not switch it off. Use "switch-on".');
     else if (m.kind && m.kind !== 'switch-on') red(`"kind" must be "switch-on" for an added module, not "${m.kind}".`);
     if (m.defaultOn === true) yellow('It asks to be on from the first run ("defaultOn": true). An added module should wait for the owner\'s switch.');

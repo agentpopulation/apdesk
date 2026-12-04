@@ -444,10 +444,11 @@ export const handedRecords = (book, { fromFile = false } = {}) => (fromFile ? bo
 /** The records a playbook from a file asks for that its kind is never handed. */
 export const refusedRecords = (book) => book.uses.filter(u => !(FILE_RECORDS[book.kind] || []).includes(u));
 /** One sentence for the import box and the run box: what the desk hands this run. `webOnly`: a research file. */
-export function recordsLine(book, { fromFile = false, webOnly = false } = {}) {
+export function recordsLine(book, { fromFile = false, webOnly = false, reads = false } = {}) {
   if (webOnly) return 'The desk hands this run none of your records or files.';
   const list = [...handedRecords(book, { fromFile }).map(u => RECORD_WORDS[u]), ...book.inputs.filter(x => x.type === 'file').map(x => `the file you name in "${x.label}"`)];
-  return list.length ? `The desk hands this run these records of yours: ${list.join('; ')}.` : 'The desk hands this run none of your records.';
+  // `reads`: the agent's tools can read records. Then "none" would contradict the line about the tools, so it says what is true.
+  return list.length ? `The desk hands this run these records of yours: ${list.join('; ')}.` : reads ? 'The desk puts none of your records into the ask itself. The agent can still read records of yours with its tools, as said above.' : 'The desk hands this run none of your records.';
 }
 /** How History draws the result of a run: 'text' for a playbook from a file, 'links' for a built-in one or the owner's own. */
 export const resultShown = (origin) => (['built-in', 'written', 'copy'].includes(origin) ? 'links' : 'text');
@@ -507,3 +508,14 @@ export function checkFigures(answer, sources, amounts = []) {
   return { unknown: unknown.slice(0, 12), added: added.slice(0, 12) };
 }
 export const unmatchedFigures = (answer, sources) => checkFigures(answer, sources).unknown;
+
+// A result that says a site showed no changes and also says the same work could not reach a site claims a look it may not
+// have had. The desk does not rewrite the answer: it adds one plain line beside it. (A check on the desk's own output.)
+const SAYS_NO_CHANGE = /\bno (?:visible |clear |new |recent |obvious )*(?:\w+ )?(?:changes?|updates?)\b/i;
+const SAYS_UNREACHED = /\b(?:could not|couldn['’]t|cannot|can['’]t|unable to|was not able to|did not manage to|failed to) (?:be )?(?:reach(?:ed)?|open(?:ed)?|load(?:ed)?|access(?:ed)?)\b|\bunreachable\b|\bnot reachable\b/i;
+export function mixedClaim(answer) {
+  const t = String(answer ?? '');
+  return SAYS_NO_CHANGE.test(t) && SAYS_UNREACHED.test(t)
+    ? 'The result says nothing changed on a site and also says a site could not be reached. A site that was not reached shows no changes, so read each source before you rely on it.'
+    : '';
+}

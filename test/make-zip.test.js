@@ -14,3 +14,12 @@ test('make-zip: modules/shipped.json names every shipped module folder, sorted, 
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'shipped.json'), 'utf8')), rec);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('one version: package.json, modules/shipped.json and the module kit\'s facts name the same desk version', async () => {
+  const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const shipped = JSON.parse(fs.readFileSync(path.join(root, 'modules', 'shipped.json'), 'utf8')).version;
+  const { DESK_VERSION } = await import('../app/core/module-check/desk-facts.mjs');
+  assert.equal(shipped, pkg, 'modules/shipped.json');
+  assert.equal(DESK_VERSION, pkg, 'the kit\'s facts');
+});

@@ -47,6 +47,7 @@ export function promptFor(part, { heldOn, index = 0, count = 1, title = '' } = {
     'Rules: "summary" has at most five lines; "lines" are the numbers of the meeting lines each one rests on (at most four), and every name, figure and date in it must be in those lines.',
     '"source" is the meeting line copied word for word, and "line" is its number. "who" is only a name that is written in the text; if no one was named, write "not said".',
     '"when" is only the words used in the text for the time ("by Friday", "on 3 March"); if no time was said, write "not said" and leave "date" empty.',
+    '"decisions" are things the people settled or agreed in the meeting, also a time they set ("next week", "from Monday"). "questions" are questions still unanswered when the meeting ended; a question that someone answers is not open.',
     '"date" is that day as YYYY-MM-DD, worked out from the meeting date. Never guess a name, a date or a figure. Use the words of the line in "what" and "text". Leave a list empty when there is nothing for it.',
   ].join('\n');
   const head = `Meeting${title ? ` "${clip(title, 120)}"` : ''} held on ${heldOn} (${weekday(heldOn)}).${count > 1 ? ` This is part ${index + 1} of ${count}; make notes for this part only.` : ''}`;

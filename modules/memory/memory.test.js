@@ -108,3 +108,16 @@ test('"Remember this chat" off in Chat is honoured: Memory asks Chat for it, it 
     assert.notEqual(r2.skipped, 'Remember this chat is off', 'switched back on, the chat switch no longer stops it');
   } finally { await t.close(); }
 });
+
+test('C11: a one-off reminder or task for a given day is not kept as a lasting fact; a lasting fact from the same turn is', async () => {
+  const t = await testDesk({ modules: ['agents', 'memory'], script: () => JSON.stringify({ memories: [
+    { event: 'ADD', kind: 'fact', text: 'The owner wants a reminder tomorrow at 10 am to call the Hamburg buyer about the lamp order.', keys: 'reminder hamburg buyer' },
+    { event: 'ADD', kind: 'fact', text: 'The owner has a buyer in Hamburg for his lamps.', keys: 'hamburg buyer lamps' },
+    { event: 'ADD', kind: 'fact', text: 'The owner\'s shop opens at 10 am.', keys: 'shop hours' }] }) });
+  try {
+    const mem = t.core.modules.api('memory');
+    const r = await mem.learnFromTurn({ chatId: 'dm-coordinator', agentId: 'coordinator', user: 'Remind me tomorrow at 10 am to call the Hamburg buyer about the lamp order.', assistant: 'I will remind you tomorrow at 10 am.' });
+    assert.deepEqual(r.added.map(m => m.text).sort(), ['The owner has a buyer in Hamburg for his lamps.', 'The owner\'s shop opens at 10 am.']);
+    assert.ok(r.ignored.some(x => /one-off/i.test(x)), JSON.stringify(r.ignored));
+  } finally { await t.close(); }
+});

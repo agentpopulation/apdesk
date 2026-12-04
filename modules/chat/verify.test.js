@@ -42,3 +42,20 @@ test('a number confirms a cell only with the column\'s own word or unit: "(170 m
   r = verifyTable({ columns: ['Phone', 'Founded'], rows: [['Acme Corp', '1999']] }, [{ url: null, text: 'Acme Corp began in 1999 in Pune.' }]);
   assert.equal(r.rows[0][1], '1999');
 });
+
+test('figures the owner gave in his own words stay in the file as he gave them; only web figures with no page are "not checked"', async () => {
+  const { checkSentence } = await import('./verify.js');
+  const owner = ['Make me an Excel table of my price list: Masala chai ₹40, Filter coffee ₹60, Samosa ₹25 and Veg sandwich ₹90.'];
+  const asked = { columns: ['Item', 'Price (₹)'], rows: [['Masala chai', '40'], ['Filter coffee', '60'], ['Samosa', '25'], ['Veg sandwich', '90']] };
+  let r = verifyTable(asked, [], { given: owner });
+  assert.deepEqual(r.rows, asked.rows, 'none of his prices is replaced');
+  assert.equal(r.notChecked, 0); assert.equal(r.given, 4);
+  assert.ok(r.cells.every(c => c.ok && c.given));
+  assert.doesNotMatch(checkSentence(r), /not checked|Could not confirm/);
+  // a price that is not his and is on no page read is still "not checked"; a swapped price is not his
+  r = verifyTable({ columns: ['Item', 'Price (₹)'], rows: [['Masala chai', '60'], ['Paneer roll', '120']] }, [], { given: owner });
+  assert.deepEqual(r.rows, [['Masala chai', '60'], ['Paneer roll', 'not checked']].map((x, i) => i === 0 ? ['Masala chai', 'not checked'] : x));
+  // a figure worked out from his own figures (a margin) is his too
+  r = verifyTable({ columns: ['Item', 'Price', 'Cost', 'Margin'], rows: [['Samosa', '25', '15', '10']] }, [], { given: ['Samosa sells at 25 and costs me 15.'] });
+  assert.deepEqual(r.rows[0], ['Samosa', '25', '15', '10']);
+});

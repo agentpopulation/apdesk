@@ -25,7 +25,7 @@ async function scoreDesk() {
   const reply = (w, h, o = {}) => {
     const models = o.models ?? [{ provider: o.provider ?? 'router', model: o.model ?? 'm-bad', ok: o.status !== 'error' }, ...(o.skipped ? [{ provider: 'router', model: 'm-slow', ok: false, skipped: true }] : [])];
     const r = S.run('INSERT INTO m_chat_messages (chat_id, role, agent_id, text, cards, label, status, meta, at, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      'dm-' + (o.agent ?? 'scout'), o.role ?? 'assistant', o.agent ?? 'scout', 'text', '[]', 'x', o.status ?? 'done', JSON.stringify({ models, ...(o.posted ? { posted: true } : {}) }), at(w, h), at(w, h));
+      'dm-' + (o.agent ?? 'scout'), o.role ?? 'assistant', o.agent ?? 'scout', 'text', '[]', 'x', o.status ?? 'done', JSON.stringify({ models, ...(o.posted ? { posted: true } : {}) }), at(w, h), stamp(Date.parse(at(w, h)) + (o.took ?? 0) * 1000));
     const id = Number(r.lastInsertRowid);
     if (o.thumb) S.run('INSERT INTO m_chat_ratings (message_id, thumb, research, reasons, comment, rated_at) VALUES (?, ?, NULL, ?, ?, ?)', String(id), o.thumb, '[]', '', at(w, h + 1));
     return id;
@@ -54,8 +54,8 @@ test('the counts: replies, jobs, cost, time, models and skipped, for this week a
   const d = await scoreDesk();
   try {
     // this week, scout
-    d.reply(0, 2, { thumb: 'up' }); d.reply(0, 3, { thumb: 'up' }); d.reply(0, 4, { thumb: 'down', skipped: true }); d.reply(0, 5, {});
-    d.reply(0, 6, { status: 'error' }); d.reply(0, 7, { posted: true }); d.reply(0, 8, { role: 'user' }); d.reply(0, 9, { status: 'streaming' });
+    d.reply(0, 2, { thumb: 'up', took: 10 }); d.reply(0, 3, { thumb: 'up', took: 20 }); d.reply(0, 4, { thumb: 'down', skipped: true, took: 30 }); d.reply(0, 5, { took: 60 });
+    d.reply(0, 6, { status: 'error', took: 99 }); d.reply(0, 7, { posted: true }); d.reply(0, 8, { role: 'user' }); d.reply(0, 9, { status: 'streaming' });
     d.job(0, 2, 'done'); d.job(0, 3, 'done'); d.job(0, 4, 'failed'); d.job(0, 5, 'stopped'); d.job(0, 6, 'interrupted'); d.job(0, 7, 'running');
     d.job(0, 8, 'done', { input: JSON.stringify({ quiet: true }) }); d.job(0, 9, 'done', { agent: null });
     d.call(0, 2, { ms: 1000 }); d.call(0, 3, { ms: 3000 }); d.call(0, 4, { ms: 2000, provider: 'openai', model: 'gpt-x', cost: 120 });
@@ -76,7 +76,7 @@ test('the counts: replies, jobs, cost, time, models and skipped, for this week a
     assert.deepEqual({ ...c.approvals }, { asked: 0, refused: 0 }, 'the door offers counts: none asked this week is a real 0');
     assert.equal(rep.available.approvals, true); assert.equal(rep.available.ratings, true);
     assert.equal(c.cost.minor, 120, 'known costs only; the INR call is not added to EUR'); assert.equal(c.cost.unknownCalls, 2, 'one NULL and one in another currency'); assert.equal(c.cost.calls, 7);
-    assert.equal(c.timeMs, 2000, 'the middle of 1000, 2000, 3000 (embeddings and the failed call are left out)');
+    assert.equal(c.timeMs, 25000, 'the middle of how long the four finished replies took (10, 20, 30, 60 s); a failed reply and the model calls are not in it');
     const by = Object.fromEntries(c.models.map(m => [m.model, m]));
     assert.equal(by['m-bad'].calls, 4); assert.equal(by['m-bad'].failed, 1); assert.equal(by['m-slow'].skipped, 1, 'the skipped attempt on the reply is counted for the model skipped');
     assert.equal(by['gpt-x'].ok, 2);
@@ -253,14 +253,14 @@ test('on the desk: too little data says how much more; paid off holds a paid mod
 test('the file: the same rows as a CSV in the workspace, after the approval door says yes; not known stays not known', async () => {
   const d = await scoreDesk();
   try {
-    d.reply(0, 2, { thumb: 'up' }); d.reply(0, 3, { thumb: 'down' }); d.job(0, 2, 'done'); d.call(0, 2, { ms: 2500, cost: 150 }); d.call(0, 3, { cost: null, provider: 'gemini', model: 'g-1', ms: 2500 });
+    d.reply(0, 2, { thumb: 'up', took: 2.5 }); d.reply(0, 3, { thumb: 'down', took: 2.5 }); d.job(0, 2, 'done'); d.call(0, 2, { ms: 9000, cost: 150 }); d.call(0, 3, { cost: null, provider: 'gemini', model: 'g-1', ms: 2500 });
     d.reply(0, 4, { agent: 'closer' }); d.call(0, 4, { agent: 'closer', cost: null, provider: 'gemini', model: 'g-1' });
     assert.equal((await d.t.call('/api/m/scorecard/save', { body: { week: 0 }, session: false })).status, 403);
     const r = await d.t.call('/api/m/scorecard/save', { body: { week: 0 } });
     assert.equal(r.status, 200, r.text); assert.match(r.json.name, /^scorecard-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = fs.readFileSync(d.t.core.storage.workspacePath(r.json.path), 'utf8');
     const lines = text.replace(/^﻿/, '').trim().split('\r\n');
-    assert.match(lines[0], /^Agent,Week from,Week to,Replies written,Jobs done,Jobs failed,Jobs stopped,Approvals asked,Approvals refused,Rated good,Rated poor,Share rated good,Middle time to answer \(seconds\),Cost \(EUR\),Calls of unknown cost,Models that answered$/);
+    assert.match(lines[0], /^Agent,Week from,Week to,Replies written,Jobs done,Jobs failed,Stopped \(jobs and replies\),Approvals asked,Approvals refused,Rated good,Rated poor,Share rated good,Middle time to answer \(seconds\),Cost \(EUR\),Calls of unknown cost,Models that answered$/);
     const scout = lines.find(l => l.startsWith('Scout,')); const closer = lines.find(l => l.startsWith('Closer,'));
     assert.match(scout, /^Scout,[^,]+,[^,]+,2,1,0,0,0,0,1,1,50%,2\.5,1\.50,1,/);
     assert.match(closer, /,not known,1,/, 'only unknown costs: the cost is not known, never 0.00');
@@ -351,8 +351,8 @@ test('a hand count: three agents, two weeks, every figure on the report equals a
     for (const a of ['scout', 'closer', 'operator']) for (const w of [0, 1]) {
       const k = a === 'scout' ? 6 : a === 'closer' ? 4 : 2;
       for (let i = 0; i < k + w; i++) {
-        const thumb = i % 3 === 0 ? 'down' : i % 3 === 1 ? 'up' : null; d.reply(w, 2 + i, { agent: a, thumb }); const t = T(a, w); t.replies++; if (thumb === 'up') t.good++; if (thumb === 'down') t.poor++;
-        const cost = i % 2 ? null : 30 + i; d.call(w, 2 + i, { agent: a, cost, ms: 800 + 300 * i }); t.calls++; cost == null ? t.unknown++ : (t.minor += cost); t.ms.push(800 + 300 * i);
+        const thumb = i % 3 === 0 ? 'down' : i % 3 === 1 ? 'up' : null; const took = 5 + 4 * i; d.reply(w, 2 + i, { agent: a, thumb, took }); const t = T(a, w); t.replies++; t.ms.push(took * 1000); if (thumb === 'up') t.good++; if (thumb === 'down') t.poor++;
+        const cost = i % 2 ? null : 30 + i; d.call(w, 2 + i, { agent: a, cost, ms: 800 + 300 * i }); t.calls++; cost == null ? t.unknown++ : (t.minor += cost);
       }
       d.reply(w, 20, { agent: a, status: 'error' }); T(a, w).failedReplies++;
       for (const st of ['done', 'done', 'failed', 'stopped']) { d.job(w, 21, st, { agent: a }); const t = T(a, w); st === 'done' ? t.done++ : st === 'failed' ? t.failed++ : t.stopped++; }
@@ -364,5 +364,19 @@ test('a hand count: three agents, two weeks, every figure on the report equals a
         { r: t.replies, fr: t.failedReplies, j: { done: t.done, failed: t.failed, stopped: t.stopped }, g: t.good, p: t.poor, minor: t.minor, calls: t.calls, un: t.unknown, ms: m }, `${a} week ${w}`);
       assert.equal(c.work, t.replies + t.done);
     }
+  } finally { await d.close(); }
+});
+
+test('a reply stopped by Stop or Panic is counted as stopped, never as an answer, and does not enter the time to answer', async () => {
+  const d = await scoreDesk();
+  try {
+    d.reply(0, 2, { agent: 'coordinator', status: 'stopped', took: 40 }); d.reply(0, 3, { agent: 'coordinator', took: 10 });
+    d.job(0, 4, 'stopped', { agent: 'coordinator' });
+    const c = rowOf(await d.get(), 'coordinator').this;
+    assert.equal(c.stoppedReplies, 1); assert.equal(c.replies, 1); assert.deepEqual(c.jobs, { done: 0, failed: 0, stopped: 1 });
+    assert.equal(c.timeMs, 10000); assert.equal(c.any, true);
+    const csv = (await d.t.call('/api/m/scorecard/save', { body: { week: 0 } }));
+    const line = fs.readFileSync(d.t.core.storage.workspacePath(csv.json.path), 'utf8').split('\r\n').find(l => l.startsWith('Manager,') || l.startsWith('Coordinator,'));
+    assert.match(line, /^[^,]+,[^,]+,[^,]+,1,0,0,2,/, 'the Stopped column holds the job and the reply');
   } finally { await d.close(); }
 });

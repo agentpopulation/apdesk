@@ -62,8 +62,8 @@ test('import: the same file twice stays until its last import is taken back', as
     const r = (await t.call(`/api/m/sales/crm/imports/${one.importId}`, { method: 'DELETE' })).json;
     assert.deepEqual(r.removed, { companies: 0, contacts: 0 }); assert.equal((await view(t)).contacts.length, 1);
     const r2 = (await t.call(`/api/m/sales/crm/imports/${two.importId}`, { method: 'DELETE' })).json;
-    assert.deepEqual(r2.removed, { companies: 0, contacts: 0 }, 'the second import made nothing of its own');
-    assert.equal((await view(t)).imports.length, 0);
+    assert.deepEqual(r2.removed, { companies: 1, contacts: 1 }, 'the last import of the file takes its rows with it');
+    assert.equal((await view(t)).contacts.length, 0); assert.equal((await view(t)).imports.length, 0);
   } finally { await t.close(); }
 });
 

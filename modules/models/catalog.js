@@ -21,10 +21,14 @@ export const PROVIDER_TERMS = {
   custom: 'Any OpenAI-compatible server: a LiteLLM proxy, LM Studio, vLLM, or another router.',
 };
 // Ollama models worth pulling. Order is the rank. Sizes are the Ollama library's download sizes, rounded (about).
+// The two entries marked "new" were added on 4 Dec 2026 from the Ollama library's own pages; their strengths are their makers' claims,
+// not something this desk has measured.
 export const OLLAMA_PICKS = [
   { tag: 'qwen3:14b', gb: 9.3, why: 'strong all-rounder with tools' },
   { tag: 'gemma3:27b', gb: 17, why: 'bigger all-rounder, reads images' },
   { tag: 'qwen3:32b', gb: 20, why: 'the strongest general model that fits 32 GB of graphics memory' },
+  { tag: 'qwen3.8', gb: 18, why: 'new 27B all-rounder for a strong PC; not yet tried on this desk' },
+  { tag: 'inkling-2-mini', gb: 20, why: 'new, for coding and long agent work by its maker\'s own scores; its maker says a Mac with 32 GB of RAM runs it; not yet tried on this desk' },
   { tag: 'qwen3-coder:30b', gb: 19, why: 'coding on a strong PC' },
   { tag: 'gpt-oss:20b', gb: 14, why: 'reasoning and tools' },
   { tag: 'qwen3:8b', gb: 5.2, why: 'stronger reasoning, still small' },

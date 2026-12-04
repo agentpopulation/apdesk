@@ -1,5 +1,7 @@
 // Web facts in files: every cell the Coordinator writes from the web must be said by a page read in this turn, or it is "not checked".
-// Deterministic: no model call. Used by coordinator.js before table_file runs.
+// Deterministic: no model call. Used by coordinator.js before table_file runs. Figures the owner gave (his words, records and
+// files) are given, never looked up: they stay as he gave them.
+import { workedOut } from './output-check.js';
 
 export const FACT_TOOLS = /^(?:web_search|web_read|knowledge_search|file_read|browser_\w+|research_\w+)$/;   // tools that gather facts (search tells the model what to read)
 export const PAGE_TOOLS = /^(?:web_read|knowledge_search|file_read|browser_\w+|research_\w+)$/;               // only text from pages actually read may confirm a cell
@@ -89,11 +91,40 @@ export function pagesFrom(tool, args, out) {
  * A number passes when it appears within `window` characters of the full row name (words and model number); a text value passes
  * when it appears in such a passage. Each confirmed cell carries the page URL and the passage. Anything else is "not checked".
  */
-export function verifyTable({ columns = [], rows = [] }, pages, { window = 300 } = {}) {
+export function verifyTable({ columns = [], rows = [] }, pages, { window = 300, given = [] } = {}) {
   const docs = (Array.isArray(pages) ? pages : [{ url: null, text: String(pages || '') }]).filter(d => d && d.text);
-  const out = []; const cells = []; let confirmed = 0; let notChecked = 0; const sources = new Map();
-  for (const row of rows) {
+  const own = (Array.isArray(given) ? given : [given]).map(t => String(t || '')).filter(Boolean);
+  const out = []; const cells = []; let confirmed = 0; let notChecked = 0; let givenN = 0; const sources = new Map();
+  const names = rows.map(row => namePattern(Array.isArray(row) ? row[0] : ''));
+  /** Did the owner give this number for this row: in his own words, records or files, the row name nearest to the number
+   *  (ending before it, or starting just after it) is this row's? */
+  const ownHas = (n, ri) => {
+    const re = numberPattern(n);
+    for (const t of own) {
+      re.lastIndex = 0; let m;
+      while ((m = re.exec(t))) {
+        let best = null;
+        names.forEach((np, k) => {
+          if (!np) return; np.anchor.lastIndex = 0; let a;
+          while ((a = np.anchor.exec(t))) {
+            if (a.index > m.index + 200) break;
+            np.full.lastIndex = a.index; if (!np.full.test(t)) continue;
+            const end = np.full.lastIndex;   // a name before the number counts from its last word, one after from its first
+            const d = end <= m.index ? m.index - end : a.index >= m.index + m[0].length ? (a.index - m.index - m[0].length) * 1.5 : Infinity;
+            // in the same item of his list: no ", " or ";" or line break between the name and the number
+            const between = end <= m.index ? t.slice(end, m.index) : t.slice(m.index + m[0].length, a.index);
+            if (d <= 200 && !/[;\n]|,\s/.test(between) && (!best || d < best.d)) best = { k, d };
+          }
+        });
+        if (best && best.k === ri) return true;
+      }
+    }
+    return false;
+  };
+  for (const [ri, row] of rows.entries()) {
     const r = Array.isArray(row) ? row.map(v => v == null ? '' : String(v)) : [];
+    const mine = [];   // this row's cells the owner gave, for a cell worked out from them
+    if (own.length) for (let c = 1; c < r.length; c++) { const ns = r[c].trim().match(/\d[\d,]*(?:\.\d+)?/g); if (ns && ns.every(n => ownHas(n, ri))) mine.push(...ns); }
     const np = namePattern(r[0]);
     // the mention of this product closest to the value must be the full name (not a sibling model)
     const nameNear = (text, pos, len) => {
@@ -109,6 +140,8 @@ export function verifyTable({ columns = [], rows = [] }, pages, { window = 300 }
       const v = r[c].trim();
       if (!v || /^(?:not checked|n\/?a|unknown|-|—)$/i.test(v)) { notChecked++; r[c] = NOT_CHECKED; cells.push({ row: r[0], column: columns[c], value: NOT_CHECKED, ok: null }); continue; }   // the model left it open
       const nums = v.match(/\d[\d,]*(?:\.\d+)?/g);
+      // the owner's own figure, or one worked out from his figures in this row, stays as written: it is given, not looked up
+      if (own.length && nums && nums.every(n => ownHas(n, ri) || (nums.length === 1 && workedOut(n, mine)))) { confirmed++; givenN++; cells.push({ row: r[0], column: columns[c], value: v, ok: true, given: true, url: null }); continue; }
       let hit = null;
       if (nums) { const rule = columnRule(columns[c]); const hits = nums.map(n => find(numberPattern(n), rule)); hit = hits.every(Boolean) ? hits[0] : null; }
       else if (v.length >= 2) hit = find(new RegExp(esc(v), 'gi'));
@@ -121,7 +154,7 @@ export function verifyTable({ columns = [], rows = [] }, pages, { window = 300 }
     }
     out.push(r);
   }
-  return { rows: out, confirmed, notChecked, cells, sources: [...sources.keys()] };
+  return { rows: out, confirmed, notChecked, given: givenN, cells, sources: [...sources.keys()] };
 }
 
 /** The sentence (or, on pages without sentences, the nearby words) around a match, about 200 characters at most. */
@@ -198,5 +231,8 @@ export function checkSentence(v) {
   const open = (v.cells || []).filter(c => c.ok !== true);
   const groups = new Map(); for (const c of open) { const k = colWord(c.column); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c.row); }
   const list = [...groups].map(([col, rows]) => `${col} (${rows.slice(0, 10).join(', ')}${rows.length > 10 ? ' and more' : ''})`).join('; ');
-  return `Checked against the pages read in this turn: ${v.confirmed} of ${total} cells confirmed.${open.length ? ` Could not confirm ${open.length === 1 ? 'one cell, which says' : open.length + ' cells, which say'} "not checked": ${list}.` : ''}${(v.sources || []).length ? ' Sources: ' + v.sources.slice(0, 6).join(', ') + '.' : ''}`;
+  const own = v.given || 0;
+  if (own && own === total) return own === 1 ? 'The value is the figure you gave, as you gave it.' : 'The values are the figures you gave, as you gave them.';
+  const mine = own ? ` ${own === 1 ? 'One value is your own figure' : own + ' values are your own figures'}, kept as you gave ${own === 1 ? 'it' : 'them'}.` : '';
+  return `Checked against the pages read in this turn: ${v.confirmed - own} of ${total - own} cells confirmed.${mine}${open.length ? ` Could not confirm ${open.length === 1 ? 'one cell, which says' : open.length + ' cells, which say'} "not checked": ${list}.` : ''}${(v.sources || []).length ? ' Sources: ' + v.sources.slice(0, 6).join(', ') + '.' : ''}`;
 }

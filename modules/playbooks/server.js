@@ -92,7 +92,7 @@ export async function activate(ctx) {
   const webOnly = (b) => fromFile(b) && B.WEB_KINDS.includes(b.kind);
   // the records the desk hands to a run (B.handedRecords): a playbook from a file only those its kind of work gets
   const handed = (b) => (webOnly(b) ? [] : B.handedRecords(b, { fromFile: fromFile(b) }));
-  const recordsLine = (b) => B.recordsLine(b, { fromFile: fromFile(b), webOnly: webOnly(b) });
+  const recordsLine = (b) => { let reads = false; try { if (limitsOn()) reads = ['own', 'both'].includes(sideOfRun(b, runTools(b))); } catch {} return B.recordsLine(b, { fromFile: fromFile(b), webOnly: webOnly(b), reads }); };
   // Chat says it draws the replies of a chat as plain text when it was made with { plain: true } (supports 'chat.plain')
   const plainChatOn = () => { const c = ctx.modules.api('chat'); return Array.isArray(c?.supports) && c.supports.includes(B.CHAT_PLAIN); };
   // how History draws a run's result (ui-result.js): plain text for a playbook from a file, links with their address else
@@ -162,7 +162,14 @@ export async function activate(ctx) {
     for (const x of b.inputs) if (given && x.id in given) out[x.id] = String(given[x.id] ?? '').replace(/\r\n?/g, '\n').normalize('NFKC');
     return out;
   }
-  const inputsFor = (b, given) => { const saved = pref(b.id).inputs; const out = {}; for (const x of b.inputs) out[x.id] = given?.[x.id] ?? saved[x.id] ?? x.default ?? (x.type === 'choice' ? x.options?.[0] : '') ?? ''; return out; };
+  /** What setup already knows for a field the owner has not filled: his business in one line, and the name to sign drafts with. Nothing else is made up. */
+  function known(id) {
+    const about = String(S('business.about') || '').replace(/\s+/g, ' ').trim(), company = String(S('companyName') || '').trim(), who = String(S('ownerName') || '').trim();
+    if (id === 'business') return (about.match(/^.*?[.!?](?=\s|$)/)?.[0] || about).slice(0, 160) || company || undefined;
+    if (id === 'signoff') return [who, company].filter(Boolean).join(', ') || undefined;
+    return undefined;
+  }
+  const inputsFor = (b, given) => { const saved = pref(b.id).inputs; const out = {}; for (const x of b.inputs) out[x.id] = given?.[x.id] ?? saved[x.id] ?? known(x.id) ?? x.default ?? (x.type === 'choice' ? x.options?.[0] : '') ?? ''; return out; };
 
   // ---------- who runs it, and on which model
   function modelLine(agentId) {
@@ -350,6 +357,7 @@ export async function activate(ctx) {
               note = [f.unknown.length ? `Not checked: these figures are not in your records or inputs: ${f.unknown.join(', ')}.` : '',
                 f.added.length ? `Worked out by the agent, not written in your records (they add up from your amounts): ${f.added.join(', ')}.` : ''].filter(Boolean).join(' ');
             }
+            note = [note, B.mixedClaim(answer)].filter(Boolean).join(' ');
             setRun(id, { ...patch, status: 'done', note });
             if (b.own) ctx.kv.set('ran', { ...ranMap(), [b.id]: hashOf(b) });
             ctx.activity(`Playbook run: ${b.title}`, `${w.name}${out?.label ? ', ' + out.label : ''}${waiting.length ? `; ${waiting.length} waiting for you` : ''}`);
@@ -468,11 +476,15 @@ export async function activate(ctx) {
   function exportBook(id) {
     const b = book(id); if (!b) throw bad('No such playbook.', 404);
     fs.mkdirSync(shareDir(), { recursive: true });
-    const base = B.fileName(b); let name = base; let n = 1;
-    while (fs.existsSync(path.join(shareDir(), name))) name = base.replace(/\.playbook\.json$/, ` (${++n}).playbook.json`);
-    fs.writeFileSync(path.join(shareDir(), name), B.toFile(b));
+    const base = B.fileName(b); let name = base; let n = 1; const text = B.toFile(b);
+    // a file with the very same text is already there: no second copy; the page says so
+    while (fs.existsSync(path.join(shareDir(), name))) {
+      if (fs.readFileSync(path.join(shareDir(), name), 'utf8') === text) return { path: `playbooks/${name}`, name, text, existed: true, renamed: false };
+      name = base.replace(/\.playbook\.json$/, ` (${++n}).playbook.json`);
+    }
+    fs.writeFileSync(path.join(shareDir(), name), text);
     ctx.activity(`Saved the playbook "${b.title}" as a file`, `playbooks/${name}`);
-    return { path: `playbooks/${name}`, name };
+    return { path: `playbooks/${name}`, name, text, existed: false, renamed: name !== base };
   }
   function saveResult(runId) {
     const r = ctx.db.get('SELECT * FROM m_playbooks_runs WHERE id = ?', runId); if (!r) throw bad('No such run.', 404);

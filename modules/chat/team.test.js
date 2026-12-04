@@ -65,3 +65,34 @@ test('work meant for a retired agent: the Coordinator does it and says so in one
     assert.match(last.text, /The Researcher is not on your team, so I did this myself\. Hire the Researcher on the Agents page to hand this work over\.$/);
   } finally { await t.close(); }
 });
+
+test('C1, A3 and C4: agents are told the real team; a file ask in Everyone with no Coder hired is made by the Manager, not handed to the Coder', async () => {
+  const made = []; const sys = {};
+  const ASK = 'Make me an Excel table of my price list: Masala chai ₹40, Filter coffee ₹60, Samosa ₹25 and Veg sandwich ₹90.';
+  const t = await testDesk({ modules: ['chat', 'agents'], script: (b) => {
+    const s = String(b.messages[0].content);
+    if (/You plan how the desk answers/.test(s)) return '{"needsFacts": false, "parts": []}';
+    if (/GO or PASS/.test(s)) return /^You are the Sales expert/.test(s) && /price list/.test(String(b.messages.at(-1).content)) ? 'GO' : 'PASS';
+    if (/You sum up a group chat turn/.test(s)) return 'Sales expert: a note. Manager: the file.';
+    const who = (s.match(/^You are the (.+?) on the owner's team/) || [])[1] || '?';
+    sys[who] = s;
+    if (b.messages.some(m => m.role === 'tool')) return 'The table file is ready.';
+    if ((b.tools || []).some(x => x.function.name === 'table_file')) return { toolCalls: [{ name: 'table_file', args: { title: 'Price list', columns: ['Item', 'Price (₹)'], rows: [['Masala chai', '40'], ['Filter coffee', '60'], ['Samosa', '25'], ['Veg sandwich', '90']] } }] };
+    return 'Prices look fine for a tea stall.';
+  } });
+  try {
+    t.core.modules.tools.set('table_file', { module: 'office', name: 'table_file', description: 't', parameters: { type: 'object', properties: {} }, async run(args) { made.push(args); return { ok: true, path: 'tables/price-list.xlsx' }; } });
+    for (const id of ['operator', 'coder']) await t.call(`/api/m/agents/agents/${id}`, { method: 'DELETE' });
+    // the greeting: the Manager answers alone and is told the real team
+    await t.call('/api/m/chat/chats/everyone/send', { body: { text: 'Hello team' } });
+    await settle(t, 'everyone');
+    assert.ok(sys.Manager, 'the Manager answered');
+    assert.doesNotMatch(sys.Manager, /\bCoder\b|Operations expert/, 'no role that is not hired is named to the Manager');
+    assert.match(sys.Manager, /Your team: .*Researcher.*Sales expert/);
+    // the file ask: the Sales expert goes, the file tool's own role is not hired, so the Manager makes the file itself
+    await t.call('/api/m/chat/chats/everyone/send', { body: { text: ASK } });
+    await settle(t, 'everyone');
+    assert.equal(made.length, 1, 'the file was made');
+    assert.match(sys['Sales expert'], /Your team: /); assert.doesNotMatch(sys['Sales expert'], /\bCoder\b/);
+  } finally { await t.close(); }
+});

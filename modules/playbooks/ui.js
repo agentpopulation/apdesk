@@ -258,7 +258,11 @@ export const pages = {
       function more(b) {
         const acts = [{ label: 'Close' },
           { label: 'Make a copy', onClick: async () => { try { const r = await api(`m/playbooks/books/${encodeURIComponent(b.id)}/copy`, { body: {} }); toast(`Copied as "${r.book.title}". Change it with More, Change.`, 'ok'); filter = 'own'; await load(); } catch (e) { toast(e.message, 'err'); } } },
-          { label: 'Save as a file', onClick: async () => { try { const r = await api(`m/playbooks/books/${encodeURIComponent(b.id)}/file`, { body: {} }); toast(`Saved in your workspace as ${r.path}.`, 'ok'); } catch (e) { toast(e.message, 'err'); } } }];
+          { label: 'Download as a file', onClick: async () => { try {
+            const r = await api(`m/playbooks/books/${encodeURIComponent(b.id)}/file`, { body: {} });
+            const a = h('a', { href: URL.createObjectURL(new Blob([r.text], { type: 'application/json;charset=utf-8' })), download: r.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            toast(r.existed ? `Downloaded ${r.name}. The same file is already in your workspace as ${r.path}, so no second copy was made.` : r.renamed ? `Downloaded ${r.name}. A different file with the first name was already in your workspace, so this one is saved there as ${r.path}.` : `Downloaded ${r.name}. A copy is also in your workspace as ${r.path}.`, 'ok', 8000);
+          } catch (e) { toast(e.message, 'err'); } } }];
         if (b.own) acts.push({ label: 'Change', onClick: () => { setTimeout(() => editor(b), 0); } }, { label: 'Remove', kind: 'stop', onClick: async () => {
           if (!(await confirm(`Remove "${b.title}"? Its schedule and history go with it. Built-in playbooks stay.`, { ok: 'Remove', kind: 'stop' }))) return;
           try { await api(`m/playbooks/books/${encodeURIComponent(b.id)}`, { method: 'DELETE' }); toast('Removed.', 'ok'); await load(); } catch (e) { toast(e.message, 'err'); }

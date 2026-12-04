@@ -22,8 +22,8 @@ export async function activate(ctx) {
   const contactPage = (l) => (String(l.contactOther || '').match(/https?:\/\/\S+/) || [])[0] || '';
   const contactText = (l) => l.contactName ? `${l.contactName}${l.contactRole ? ' · ' + l.contactRole : ''}` : (l.email || (contactPage(l) ? `[Contact page](${contactPage(l)})` : 'not checked'));
   const CHANNEL_WORDS = { email: 'Email', linkedin: 'LinkedIn message', whatsapp: 'WhatsApp message', text: 'Text' };
-  // no currency set: the plain number, with no symbol
-  const money = (minor, cur) => { if (minor == null) return 'not checked'; const loc = ctx.settings.get('locale') || sysLocale(); const c = cur || currency(); try { return new Intl.NumberFormat(loc, c ? { style: 'currency', currency: c, maximumFractionDigits: 0 } : { maximumFractionDigits: 0 }).format(minor / 100); } catch { return String(minor / 100); } };
+  // no currency set: the plain number, with no symbol; an amount with paise or cents keeps them
+  const money = (minor, cur) => { if (minor == null) return 'not checked'; const loc = ctx.settings.get('locale') || sysLocale(); const c = cur || currency(); const d = Math.round(minor) % 100 ? 2 : 0; try { return new Intl.NumberFormat(loc, c ? { style: 'currency', currency: c, minimumFractionDigits: d, maximumFractionDigits: d } : { minimumFractionDigits: d, maximumFractionDigits: d }).format(minor / 100); } catch { return String(minor / 100); } };
   const mdLink = (s) => s ? `[${String(s.title || s.url).replace(/[[\]]/g, '')}](${s.url})` : 'not checked';
 
   const OPEN_GROUP = 'Not checked: no page read said where these are or what they sell';
@@ -432,6 +432,7 @@ export async function activate(ctx) {
   /** What taking an import back did, in one line, with every count true. */
   const importBackLine = (r) => [`${n2(r.removed.contacts, 'contact', 'contacts')} and ${n2(r.removed.companies, 'company', 'companies')} removed`,
     r.shared.contacts + r.shared.companies ? `${r.shared.contacts + r.shared.companies} kept because another file, list or you also have them` : '',
+    r.later?.contacts + r.later?.companies ? `${r.later.contacts + r.later.companies} kept because you imported this file more than once; they go when the last of those imports is taken back` : '',
     r.kept.contacts + r.kept.companies ? `${r.kept.contacts + r.kept.companies} kept because you changed them or they are on a deal` : ''].filter(Boolean).join('; ');
   const sameOf = (body) => Object.fromEntries(Object.entries(body?.same || {}).map(([k, v]) => [Number(k), String(v)]).filter(([k]) => Number.isFinite(k)));
   const counts = (rows) => ({ added: rows.filter(r => r.action === 'new').length, merged: rows.filter(r => r.action === 'merge').length, already: rows.filter(r => r.action === 'same').length,

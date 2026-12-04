@@ -211,14 +211,14 @@ export const fmt = {
   date: (iso) => { const d = iso && when(iso); return d ? d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: zone() }) : ''; },
   when: (iso) => { const d = iso && when(iso); if (!d) return ''; return dayKey(d) === dayKey(new Date()) ? timeIn(d) : d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', timeZone: zone() }) + ', ' + timeIn(d); },
   ago: (iso) => { const d = iso && when(iso); if (!d) return ''; const s = Math.max(0, (Date.now() - d.getTime()) / 1000); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' d ago'; },
-  // Money is kept in minor units (cents, paise). Amounts of 100 or more show as whole units; a smaller amount keeps its
+  // Money is kept in minor units (cents, paise). Whole amounts of 100 or more show as whole units; a smaller amount, or one with paise or cents, keeps its
   // cents so it is true ("$0.42"), and less than one cent reads "less than $0.01", never "$0" for money that was spent.
   money: (minor, currency = prefs.currency) => {
     const n = (Number(minor) || 0) / 100; const c = cur(currency); const abs = Math.abs(n);
     const digits = () => { try { return c ? new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits : 2; } catch { return 2; } };
     const one = (v, small) => { const o = c ? { style: 'currency', currency: c } : {}; try { return new Intl.NumberFormat(loc(), small ? { ...o, minimumFractionDigits: v === Math.round(v) ? 0 : Math.min(2, digits()), maximumFractionDigits: Math.min(2, digits()) } : { ...o, maximumFractionDigits: 0 }).format(v); } catch { return String(v); } };
     if (abs > 0 && abs < 0.005) return 'less than ' + one(0.01, true) + (n < 0 ? ' below zero' : '');
-    return one(n, abs < 100);
+    return one(n, abs < 100 || Math.round(n * 100) % 100 !== 0);   // an amount with paise or cents keeps them
   },
   bytes: (n) => { n = Number(n) || 0; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; },
   pct: (p) => Math.round((Number(p) || 0) * 100) + '%',

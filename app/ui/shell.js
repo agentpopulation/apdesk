@@ -6,6 +6,7 @@ import { trackerPage, trackerBody } from '/ui/pages/tracker.js';
 import { MENU_KEY, cleanMenu, arrangeMenu, firstPlace, placeName, tabTitle, cutPlaces, menuEnds } from '/ui/menus.js';
 import { mergeJob, runningCount, needsYou, updateReady, leftWords, popShowsDownloads, whoAsks, jobWho, trackWriting, writingWords, setAgentLine, agentLineOf } from '/ui/tracker-data.js';
 import { showChooser, switcherMenu, personAvatar, takeEntryNotice } from '/ui/people.js';
+import { usualFor } from '/ui/place-usual.js';
 const { $, $$, h, api, toast } = kit;
 
 const OFFICIAL = [['chat', 'Chat'], ['research', 'Research'], ['tasks', 'Tasks'], ['sales', 'Sales'], ['files', 'Files'], ['agents', 'Agents'], ['models', 'Models'], ['settings', 'Settings']];
@@ -217,7 +218,7 @@ function stoppedSection() {
   return h('div', { class: 'card', 'data-apd': 'stopped', style: { marginBottom: '8px' } },
     h('div', { class: 'row' }, h('h3', null, 'Stopped by Panic'), h('span', { class: 'grow' }), one ? null : kit.btn('Dismiss all', { kind: 'ghost sm', onClick: () => dismissStopped({ all: true }) })),
     h('p', { class: 'sub' }, one ? 'This was waiting for you when you pressed Panic. It was cancelled. Ask again if you still want it.' : 'These were waiting for you when you pressed Panic. They were cancelled. Ask again if you still want them.'),
-    ...list.map(a => kit.line(a.title, `${jobWho(state.agents, a)} · ${ACTION_WORDS[a.action] || 'Action'} · stopped ${kit.fmt.when(a.decided)}`,
+    ...list.map(a => kit.line(a.title, `${jobWho(state.agents, a)} · ${(a.action === 'install' && typeof a.payload?.doing === 'string' ? a.payload.doing : (ACTION_WORDS[a.action] || 'Action'))} · stopped ${kit.fmt.when(a.decided)}`,
       kit.btn('Dismiss', { kind: 'ghost sm', onClick: () => dismissStopped({ id: a.id }) }))));
 }
 // The rows of an approval card in plain words: a key becomes words ("toAddress" reads "To address"), a size in bytes
@@ -233,12 +234,13 @@ function approvalCard(a) {
   const download = a.payload?.kind === 'download';
   // the address stays off an install or a download whose own line already names the host ("From example.org, ...")
   const hostNamed = (a.action === 'install' || download) && /^From \S/.test(a.detail || '');
-  const shown = rows.filter(([k]) => !(download && DOWNLOAD_BOOKKEEPING.has(k)) && !(hostNamed && k === 'url')).map(([k, v]) => [k, /(^|\.)(size|bytes)$/i.test(k) && /^\d+$/.test(v) ? kit.fmt.bytes(Number(v)) : v]);
+  const shown = rows.filter(([k]) => !(download && DOWNLOAD_BOOKKEEPING.has(k)) && !(hostNamed && k === 'url') && !(a.action === 'install' && k === 'doing')).map(([k, v]) => [k, /(^|\.)(size|bytes)$/i.test(k) && /^\d+$/.test(v) ? kit.fmt.bytes(Number(v)) : v]);
+  const word = a.action === 'install' && typeof a.payload?.doing === 'string' ? a.payload.doing : (ACTION_WORDS[a.action] || 'Action');
   const total = shown.reduce((n, r) => n + r[1].length, 0);
   const body = shown.length ? h('div', { class: 'draft', style: { marginTop: '8px', maxHeight: '260px', overflow: 'auto' } },
     shown.map(([k, v]) => h('div', { style: { marginBottom: '6px' } }, k ? h('span', { class: 'sub', style: { display: 'block' } }, rowWords(k) + (v.length > 400 ? ` (${v.length} characters)` : '')) : null, h('div', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: /code|command|script|body|text|content/i.test(k) && v.length > 120 ? 'var(--mono)' : null, fontSize: v.length > 600 ? '12.5px' : null } }, v)))) : null;
   return h('div', { class: 'card', style: { marginBottom: '8px' } },
-    h('div', { class: 'row' }, h('b', null, a.title), kit.pill(ACTION_WORDS[a.action] || 'Action', 'wait')),
+    h('div', { class: 'row' }, h('b', null, a.title), kit.pill(word, 'wait')),
     h('div', { class: 'sub' }, `${whoAsks(state.agents, a)}${a.detail ? ' · ' + a.detail : ''}${a.amount ? ' · ' + kit.fmt.money(a.amount, a.currency) : ''}`),
     body, total > 1500 ? h('div', { class: 'sub', style: { marginTop: '4px' } }, `Scroll to read all of it: ${total} characters. What you approve is exactly this.`) : null,
     h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'grow' }),
@@ -611,7 +613,16 @@ function placeRow() {
   const nameOf = (k, v) => (placeOptions(k, v).find(([x]) => x === v) || [v, v])[1];
   const words = h('span', { class: 'd', id: 'onb-place-words' });
   const sayIt = () => { words.textContent = `${nameOf('country', place.country)} · ${nameOf('currency', place.currency)} · ${String(place.timeZone || '').replace(/_/g, ' ')}`; };
-  const pick = (k) => h('label', { class: 'f' }, { country: 'Country', currency: 'Currency', timeZone: 'Time zone' }[k], placeChoice(ui, k, place[k], (v) => { place[k] = v; sayIt(); }));
+  // picking a country offers its usual currency and time zone at once; each can still be changed before anything is saved
+  const labels = {};
+  const pick = (k) => labels[k] = h('label', { class: 'f' }, { country: 'Country', currency: 'Currency', timeZone: 'Time zone' }[k], placeChoice(ui, k, place[k], (v) => {
+    place[k] = v;
+    if (k === 'country') {
+      const u = usualFor(v, modernZone(Intl.DateTimeFormat().resolvedOptions().timeZone));
+      for (const j of ['currency', 'timeZone']) if (u[j]) { place[j] = u[j]; const old = labels[j]; pick(j); old.replaceWith(labels[j]); }
+    }
+    sayIt();
+  }));
   const edit = h('div', { class: 'placeedit', hidden: true }, pick('country'), pick('currency'), pick('timeZone'));
   const change = h('button', { type: 'button', class: 'link', 'aria-expanded': 'false', onclick: () => { edit.hidden = !edit.hidden; change.setAttribute('aria-expanded', String(!edit.hidden)); change.textContent = edit.hidden ? 'Change' : 'Done'; } }, 'Change');
   sayIt();
@@ -662,8 +673,6 @@ function localModelBox({ openModels } = {}) {
     h('label', { class: 'tick' }, cb, h('span', null, h('b', null, 'Download a local model in the background'), what,
       h('span', { class: 'd' }, 'It runs on this PC and works without the internet.'), note, free, warn)), h('div', { class: 'row', style: { paddingLeft: '22px' } }, choose, again, models), list);
   const pick = { id: null, ok: false };
-  // the owner's untick holds: a fresh read (Check again) is not a pick, so only a model he picks ticks the box again
-  let unticked = false; cb.onchange = () => { unticked = !cb.checked; };
   const off = (why, retry = false) => { again.hidden = !retry; models.hidden = true; note.hidden = free.hidden = warn.hidden = true; cb.checked = false; cb.disabled = true; pick.ok = false; what.textContent = why; choose.hidden = true; list.hidden = true; box.classList.add('off'); };
   const line = (c) => c.fits ? `${c.sizeText} download, needs about ${c.needsGb} GB of memory.${c.why ? ' ' + c.why[0].toUpperCase() + c.why.slice(1) + '.' : ''}` : `${c.sizeText} download. ${c.notFit || `Needs about ${c.needsGb} GB, more than this PC has.`}`;
   const show = (plan, picked = false) => {
@@ -682,8 +691,8 @@ function localModelBox({ openModels } = {}) {
       return;
     }
     pick.id = plan.model.id; pick.ok = true; models.hidden = plan.recommended != null;
-    if (picked) unticked = false;
-    if (cb.disabled || picked) { cb.disabled = false; cb.checked = picked || !unticked; }
+    // nothing that downloads gigabytes is ticked for the owner: it is offered with its size, and only his own tick (or his pick from the list) starts it
+    if (picked) { cb.disabled = false; cb.checked = true; } else if (cb.disabled) { cb.disabled = false; cb.checked = false; }
     what.textContent = `${plan.model.name}${plan.engineBytes ? ' and its engine' : ''}, ${plan.totalText}`;
     note.textContent = plan.note || ''; note.hidden = !plan.note;
     free.textContent = plan.freeNote || ''; free.hidden = !plan.freeNote; again.hidden = !plan.lowMemory;

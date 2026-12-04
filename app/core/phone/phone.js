@@ -103,7 +103,9 @@ export function createPhone({ settings, kv, people, spacesOf, isLocked = () => f
     const who = a.agentId ? `${CORE_ROLES.agentLine(core.agents.get(a.agentId))} asks` : 'The desk asks';
     const atDesk = AT_DESK.has(a.action) && !(adminDecides() && keeper);
     const st = core.settings;
-    return { id: a.id, title: a.title, who, what: ACTION_WORDS[a.action] || 'Action', detail: a.detail || null,
+    // the Module Store's cards name their own step ("Add a module", "Remove a module") in place of the general "Install"
+    const what = a.action === 'install' && typeof a.payload?.doing === 'string' ? a.payload.doing : ACTION_WORDS[a.action] || 'Action';
+    return { id: a.id, title: a.title, who, what, detail: a.detail || null,
       amount: a.amount ? money(a.amount, a.currency || st.get('currency'), st.get('locale')) : null,
       asked: ownerTime(a.created, st), more: a.payload != null && (typeof a.payload !== 'object' || Object.keys(a.payload).length > 0), atDesk };
   };
@@ -170,6 +172,7 @@ export function createPhone({ settings, kv, people, spacesOf, isLocked = () => f
         const src = f.row.payload && typeof f.row.payload === 'object' ? f.row.payload : null;
         const drop = new Set(src?.kind === 'download' ? ['kind', 'what', 'sha256'] : []);
         if (f.row.action === 'install' && /^From \S/.test(String(f.row.detail || ''))) drop.add('url');
+        if (f.row.action === 'install' && typeof src?.doing === 'string') drop.add('doing');   // already the card's own word
         const pl = redact(src ? Object.fromEntries(Object.entries(src).filter(([k]) => !drop.has(k))) : f.row.payload);
         if (pl && typeof pl === 'object') walk(pl, ''); else if (pl != null) rows.push(['', String(pl)]);
         return json(res, 200, { rows });

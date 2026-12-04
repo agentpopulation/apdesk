@@ -12,6 +12,7 @@ import { checkSkill, deskSkill, SKILL_LIMIT, SKILL_HONEST } from '../../app/core
 import { HIDDEN_CHARS } from '../../app/core/module-check/files.mjs';
 import { OFFICIAL_PLACES } from '../../app/core/module-check/desk-facts.mjs';
 import { install, takeOut, changedSince } from './house.js';
+import { freeNumber } from '../../app/core/modules.js';
 import { readForm, makeStarter, taskSheet } from './starter.js';
 import { buildPrompt, readAnswer, changes, costWords } from './writer.js';
 
@@ -186,8 +187,13 @@ export async function activate(ctx) {
     const diff = changedSince(filesOf(rec), rec.hashes);
     if (diff) { writeReq({ ...rec, state: 'failed', why: `${diff} changed after it was checked.` }); return no(res, 409, `Not asked: ${diff} changed after it was checked. Check it again.`); }
     const p = present().find((x) => x.id === rec.id);
-    const sha = crypto.createHash('sha256').update(JSON.stringify(rec.hashes)).digest('hex');
-    const payload = { kind: 'custom-module', id: rec.id, name: rec.name, from: rec.from, files: rec.hashes.length, sha256: sha, red: rec.report.red, yellow: rec.report.yellow, signed: rec.report.label?.signed || 'Not signed.', replaces: !!p };
+    // the Admin's card in plain words; the exact files stay bound by the hashes kept here, checked again before the copy
+    const asked = rec.hashes;
+    const lab = rec.report.label || {};
+    const canDo = (lab.can || []).join('; ');
+    const payload = { doing: 'Add a module', module: rec.name,
+      madeBy: lab.signedBy ? `${lab.signedBy} (signed)` : rec.from === 'built here' ? 'You, with the Module Store form' : rec.from === 'file' ? 'Not known: it is not signed' : 'A model, from the Module Store form',
+      canDo: (canDo.charAt(0).toUpperCase() + canDo.slice(1)).slice(0, 300) + '.', files: `${asked.length} file${asked.length === 1 ? '' : 's'}, checked in the Module Store` };
     const detail = [`${rec.report.yellow} yellow line${rec.report.yellow === 1 ? '' : 's'} in its check.`, rec.report.label?.signed || 'Not signed.', p ? 'It replaces the module of that name; the old one is kept beside it, asleep.' : null, 'It starts off.'].filter(Boolean).join(' ');
     writeReq({ ...rec, state: 'waiting' });
     const fromWords = rec.from === 'file' ? 'a zip file chosen in the Module Store' : rec.from === 'built here' ? 'the Module Store form' : 'a model chosen in the Module Store';
@@ -201,7 +207,10 @@ export async function activate(ctx) {
       try {
         door.assertKeeperGranted(d.id, payload);
         const wasOn = !!present().find((x) => x.id === rec.id)?.on;
-        const r = install(filesOf(now), now.id, door.dir, { hashes: now.hashes, record: { from: now.from, at: new Date().toISOString(), signedBy: now.report.label?.signedBy || null, label: { ...now.report.label, red: now.report.red, yellow: now.report.yellow } } });
+        // the number it shows: its own while no other module has it, else a free one (a number is never a reason to refuse)
+        let want = null; try { want = JSON.parse(fs.readFileSync(path.join(filesOf(now), 'module.json'), 'utf8'))?.number; } catch {}
+        const number = freeNumber(want, present().filter((x) => x.id !== now.id).map((x) => x.number));
+        const r = install(filesOf(now), now.id, door.dir, { hashes: asked, record: { from: now.from, at: new Date().toISOString(), number, signedBy: now.report.label?.signedBy || null, label: { ...now.report.label, red: now.report.red, yellow: now.report.yellow } } });
         door.rediscover();
         writeReq({ ...now, state: 'added', restart: !!r.kept && wasOn, files: undefined });
         fs.rmSync(path.join(reqDir, now.rid, 'files'), { recursive: true, force: true });
@@ -231,7 +240,7 @@ export async function activate(ctx) {
     if (!m) return no(res, 404, 'There is no such module.');
     if (!m.custom || builtIn().has(m.id)) return no(res, 409, 'Modules that come with the desk stay. You can switch them off.');
     const data = body?.data === true;
-    const payload = { kind: 'remove-custom-module', id: m.id, name: m.name, removeData: data };
+    const payload = { doing: 'Remove a module', module: m.name, itsData: data ? 'Removed too' : 'Stays' };
     door.askKeeper({ title: `Remove the module ${m.name}`, detail: data ? 'Its data is removed too: its tables and settings in every space open now.' : 'Its data stays, in case it is added again.', from: 'the Module Store', payload }).then(async (d) => {
       if (!d.ok) return tell(m, d.reason === 'denied' ? 'denied' : 'ended', d.reason === 'denied' ? `The Admin said no: ${m.name} stays.` : `The request to remove ${m.name} ended. ${ENDED[d.reason] || 'Ask again.'}`);
       try {

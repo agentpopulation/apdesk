@@ -2,7 +2,7 @@
 // Dream (a job), lessons the owner teaches (always in forPrompt for that agent).
 import crypto from 'node:crypto';
 import { Store, KINDS, SHARED, scopeOf, clip, terms } from './store.js';
-import { learnMessages, KEYS_SYSTEM, parseJson, cleanKeys, looksSecret, looksJunk, worthAsking } from './learn.js';
+import { learnMessages, KEYS_SYSTEM, parseJson, cleanKeys, looksSecret, looksJunk, worthAsking, looksOneOff } from './learn.js';
 import { dream, nightlyDue } from './dream.js';
 
 const cos = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length && i < b.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return x && y ? d / Math.sqrt(x * y) : 0; };
@@ -105,7 +105,9 @@ export async function activate(ctx) {
     } catch {}
     return true;
   };
-  async function learnFromTurn({ chatId = null, agentId = null, user, assistant = '', signal } = {}) {
+  /** asked: the turn already showed the owner an always-ask card (a standing instruction, a repeating schedule, a change to his
+   *  records): nothing from it is asked again as a standing instruction, whatever he answered (one card per thing per turn). */
+  async function learnFromTurn({ chatId = null, agentId = null, user, assistant = '', signal, asked = false } = {}) {
     const res = { added: [], updated: [], ignored: [], label: null, skipped: null };
     if (!cfg().learnChat) return { ...res, skipped: 'Learning from chat is off' };
     if (!chatOn(chatId)) return { ...res, skipped: 'Remember this chat is off' };
@@ -123,7 +125,9 @@ export async function activate(ctx) {
       const ev = String(m?.event || '').toUpperCase(); const text = clip(m?.text, 400); const kind = KINDS.includes(m?.kind) ? m.kind : 'fact';
       if (ev === 'NONE' || !text) { if (text) res.ignored.push('Already known: ' + text); continue; }
       if (looksSecret(text) || looksJunk(text)) { res.ignored.push('Not kept: ' + clip(text, 60)); continue; }
+      if (looksOneOff(text)) { res.ignored.push('Not kept, one-off: ' + clip(text, 60)); continue; }   // lasting things only
       const scope = kind === 'lesson' ? agentId : null;           // lessons belong to the agent taught; facts are shared
+      if (STANDING.has(kind) && asked) { res.ignored.push('Not asked again in the same turn: ' + clip(text, 60)); continue; }
       if (STANDING.has(kind)) {
         // a lesson is kept only after the owner's yes on its card; the learning queue does not wait for him
         const old = ev === 'UPDATE' && known.has(String(m.id)) ? known.get(String(m.id)) : null;
@@ -151,7 +155,7 @@ export async function activate(ctx) {
   const textOf = (m) => typeof m === 'string' ? m : (m?.text ?? m?.content ?? '');
   const offEvents = ctx.events.on((type, data) => {
     if (type !== 'chat' || !data || typeof data !== 'object') return;
-    if (data.delta != null || data.partial || data.streaming || data.remember === false) return;
+    if (data.delta != null || data.type === 'delta' || data.type === 'reset' || data.partial || data.streaming || data.remember === false) return;   // a streamed piece of a reply is not the reply
     const chatId = data.chatId || data.chat?.id || data.message?.chatId || null;
     if (typeof data.user === 'string' && typeof data.assistant === 'string') return void enqueue({ chatId, agentId: data.agentId || null, user: data.user, assistant: data.assistant });
     const msgs = Array.isArray(data.messages) ? data.messages : [data.message || data];
@@ -161,7 +165,7 @@ export async function activate(ctx) {
       if (!text || !role) continue;
       const cid = m.chatId || chatId;
       if (role === 'user' || role === 'owner') lastUser.set(cid, text);
-      else if (role === 'assistant' && lastUser.has(cid)) { const u = lastUser.get(cid); lastUser.delete(cid); enqueue({ chatId: cid, agentId: m.agentId || data.agentId || null, user: u, assistant: text }); }
+      else if (role === 'assistant' && lastUser.has(cid)) { const u = lastUser.get(cid); lastUser.delete(cid); enqueue({ chatId: cid, agentId: m.agentId || data.agentId || null, user: u, assistant: text, asked: (m.meta?.steps || []).some(st => st?.card) }); }
     }
   });
 

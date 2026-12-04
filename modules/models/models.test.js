@@ -105,3 +105,15 @@ test('the router line says whether a router of your own answers, never its raw a
     assert.doesNotMatch(r.line, /127\.0\.0\.1|http/);
   } finally { await t.close(); }
 });
+
+test('the newer local picks: offered where they fit, said to be too large where they do not, and never called tried', () => {
+  const big = recommend({ ramGb: 64, gpu: { name: 'NVIDIA GeForce RTX 5090', vramGb: 31.8 } });
+  const small = recommend({ ramGb: 16, gpu: null });
+  for (const tag of ['inkling-2-mini', 'qwen3.8']) {
+    const b = big.picks.find(p => p.tag === tag), s = small.picks.find(p => p.tag === tag);
+    assert.ok(b && b.fits, tag + ' fits a 32 GB card'); assert.ok(s && !s.fits, tag + ' is too large for 16 GB of RAM');
+    assert.match(b.why, /not yet tried on this desk/, 'a pick nobody ran here says so');
+    assert.doesNotMatch(b.why, /\b(best|fastest|leading|verified)\b/i);
+  }
+  assert.ok(small.picks.findIndex(p => p.fits) < small.picks.findIndex(p => p.tag === 'inkling-2-mini'), 'what fits comes before what does not');
+});

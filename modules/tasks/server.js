@@ -49,10 +49,11 @@ export async function activate(ctx) {
     ctx.events.emit('todo', { id, change: 'add' });
     return todoOut(ctx.db.get('SELECT * FROM m_tasks_todos WHERE id = ?', id));
   }
-  const agentName = (id) => ctx.agents.get(id)?.name || 'Coordinator';
+  const lineOf = (a) => { try { return ctx.modules.api('agents')?.agentLine?.(a) || a.name; } catch { return a.name; } };   // the Agents module's one rule for naming an agent
+  const agentName = (id) => { const a = ctx.agents.get(id); return a ? lineOf(a) : 'Manager'; };
   /** Who did a job: its agent when it has one, otherwise the module that started it (from the job's kind), else the desk. */
   function byOf(job) {
-    const a = job.agentId ? ctx.agents.get(job.agentId) : null; if (a?.name) return a.name;
+    const a = job.agentId ? ctx.agents.get(job.agentId) : null; if (a?.name) return lineOf(a);
     const m = ctx.modules.list().find(x => x.id === String(job.kind || '').split('.')[0]);
     return m ? (m.menu?.[0]?.label || m.name || 'The desk') : 'The desk';
   }

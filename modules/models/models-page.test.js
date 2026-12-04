@@ -192,8 +192,8 @@ test('the first-start box: Check again keeps the owner\'s untick; only a model h
   const box = shell.slice(shell.indexOf('function localModelBox('), shell.indexOf('async function firstStep('));
   assert.match(box, /again\.onclick = [^\n]*read\(pick\.id, true\)/, 'Check again reads afresh for the same model');
   assert.match(box, /show\(plan, !!id && !fresh\)/, 'a fresh read is not a pick');
-  assert.match(box, /cb\.onchange = \(\) => \{ unticked = !cb\.checked; \}/, 'the owner\'s untick is remembered');
-  assert.match(box, /cb\.checked = picked \|\| !unticked;/, 'the box is ticked again only by a pick, or when he never unticked it');
+  assert.match(box, /if \(picked\) \{ cb\.disabled = false; cb\.checked = true; \}/, 'only a pick ticks the box');
+  assert.doesNotMatch(box, /\bunticked\s*=|!unticked/, 'nothing is ticked by default');
 });
 
 test('an Ollama model card says where it comes from: the Ollama registry, or the host named in the model', async () => {

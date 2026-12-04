@@ -595,7 +595,7 @@ async function firstStartChecks() {
     await until(async () => (await box(f.p)).disabled === false, 8000);
     let bx = await box(f.p);
     const plan = (await f.d.call('/api/local-engine/plan')).json;
-    check('first start: a ticked box with the model, its engine and the total size, and the plain line', bx.checked && !bx.disabled && bx.text.includes(`${plan.model.name} and its engine, ${plan.totalText}`) && /It runs on this PC and works without the internet/.test(bx.text) && /Choose another/.test(bx.text), bx.text.slice(0, 200));
+    check('first start: an unticked box (nothing is ticked for him) with the model, its engine and the total size, and the plain line', !bx.checked && !bx.disabled && bx.text.includes(`${plan.model.name} and its engine, ${plan.totalText}`) && /It runs on this PC and works without the internet/.test(bx.text) && /Choose another/.test(bx.text), bx.text.slice(0, 200));
     await f.p.click('[data-apd="local-model"] button:has-text("Choose another")'); await f.p.waitForTimeout(200);
     const choices = await f.p.evaluate(() => [...document.querySelectorAll('[name="onb-model"]')].map(r => r.closest('label').textContent));
     check('Choose another lists the plan\'s choices with sizes', choices.length === plan.choices.length && plan.choices.every((c, i) => choices[i].includes(c.name) && choices[i].includes(c.sizeText)), choices.join(' | ').slice(0, 200));
@@ -641,14 +641,14 @@ async function firstStartChecks() {
     f = await fresh({ hw: { ramGb: 16, ramFreeGb: 1.5, gpu: null, line: 'Test PC with 16 GB of memory.' } });
     const nPins = f.d.core.localEngine.pins.models.list.length;
     await until(async () => (await box(f.p)).disabled === false, 8000); bx = await box(f.p); let x = await extra(f.p); let rs = await radios(f.p);
-    check('16 GB PC with 1.5 GB free: a model is ticked, with the "close some programs" note, and every model listed', bx.checked && /Granite 4\.2 3B and its engine/.test(bx.text) && /^Close some programs before you use it: it needs about 3\.2 GB and about 1\.5 GB is free right now\.$/.test(x.free) && rs.length === nPins && rs.every(r => !r.disabled && /needs about [\d.]+ GB/i.test(r.text)), JSON.stringify({ text: bx.text.slice(0, 200), x, n: rs.length }));
+    check('16 GB PC with 1.5 GB free: a model is offered (unticked until he ticks it), with the "close some programs" note, and every model listed', !bx.checked && !bx.disabled && /Granite 4\.2 3B and its engine/.test(bx.text) && /^Close some programs before you use it: it needs about 3\.2 GB and about 1\.5 GB is free right now\.$/.test(x.free) && rs.length === nPins && rs.every(r => !r.disabled && /needs about [\d.]+ GB/i.test(r.text)), JSON.stringify({ text: bx.text.slice(0, 200), x, n: rs.length }));
     await f.p.screenshot({ path: `${SHOTS}/first_start_little_free_1366x768_light.png` });
     await pickAndSave(f, 'granite-4.0-1b', '16 GB PC with 1.5 GB free');
     check('16 GB PC: no page errors', f.errs.length === 0, f.errs.join(' | ').slice(0, 200)); await f.close();
     // the owner unticks the box, then presses Check again: his untick stays, and Save asks for no model
     f = await fresh({ hw: { ramGb: 16, ramFreeGb: 1.5, gpu: null, line: 'Test PC with 16 GB of memory.' } });
     await until(async () => (await box(f.p)).disabled === false, 8000);
-    await f.p.uncheck('#onb-local');
+    await f.p.check('#onb-local'); await f.p.uncheck('#onb-local');   // he ticks it, then changes his mind
     const againShown = await f.p.isVisible('[data-apd="local-model"] button:has-text("Check again")');
     await f.p.click('[data-apd="local-model"] button:has-text("Check again")');
     await until(async () => !(await box(f.p)).text.includes('Checking…'), 4000); await f.p.waitForTimeout(300); bx = await box(f.p);
@@ -658,7 +658,7 @@ async function firstStartChecks() {
     f = await fresh({ hw: { ramGb: 8, ramFreeGb: 6, gpu: null, line: 'Test PC with 8 GB of memory.' } });
     await until(async () => (await box(f.p)).disabled === false, 8000); bx = await box(f.p); rs = await radios(f.p);
     const big = rs.find(r => r.id === 'granite-4.2-8b');
-    check('8 GB PC with no graphics card: the 3B is the most offered; the 8B is listed with the reason and can be picked', bx.checked && /Granite 4\.2 3B and its engine/.test(bx.text) && big && !big.fits && !big.disabled && /more than this PC has/.test(big.text), JSON.stringify({ text: bx.text.slice(0, 160), big }));
+    check('8 GB PC with no graphics card: the 3B is the most offered; the 8B is listed with the reason and can be picked', !bx.checked && !bx.disabled && /Granite 4\.2 3B and its engine/.test(bx.text) && big && !big.fits && !big.disabled && /more than this PC has/.test(big.text), JSON.stringify({ text: bx.text.slice(0, 160), big }));
     x = await pickAndSave(f, 'granite-4.2-8b', '8 GB PC, the 8B by hand');
     check('8 GB PC: choosing the 8B shows the one plain warning', x.warn === 'This model needs more memory than this PC has. It may be very slow or not start.', JSON.stringify(x));
     await f.close();

@@ -46,7 +46,7 @@ export async function gatherBrief(ctx, { topics = [], signal, since = null, sinc
   const unfinished = jobs.filter(j => ['failed', 'interrupted', 'stopped'].includes(j.status) && (j.finished || j.updated) >= since && (own(j) || ranForOwner(j)));
   let pending = [];
   try { pending = ctx.approval.listPending() || []; } catch {}
-  const name = (id) => ctx.agents.get(id)?.name || 'An agent';
+  const name = (id) => { const a = ctx.agents.get(id); if (!a) return 'An agent'; try { return ctx.modules.api('agents')?.agentLine?.(a) || a.name; } catch { return a.name; } };
   const at = (iso) => iso ? zonedTime(iso, tz, loc) : 'time not recorded';
   const word = { failed: 'failed', stopped: 'stopped', interrupted: 'interrupted by a restart' };
   const waiting = [...pending.map(a => `${one(a.title)}: waiting for your approval (asked by ${name(a.agentId)}), since ${at(a.created)}`), ...waitingJobs.map(j => `${one(j.title)}: waiting for you, since ${at(j.updated)}`)];

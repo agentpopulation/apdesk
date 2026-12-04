@@ -34,7 +34,8 @@ export async function activate(ctx) {
   let armedZone = zone();
 
   // ---------- rows
-  const agentName = (id) => ctx.agents.get(id)?.name || 'Coordinator';
+  const lineOf = (a) => { try { return ctx.modules.api('agents')?.agentLine?.(a) || a.name; } catch { return a.name; } };   // the Agents module's one rule for naming an agent
+  const agentName = (id) => { const a = ctx.agents.get(id); return a ? lineOf(a) : 'Manager'; };
   const chainRow = (id) => { const r = ctx.db.get('SELECT * FROM m_flows_chains WHERE id = ?', id); return r ? chainView(r) : null; };
   function lastOf(jobId, fallback) {
     const jb = jobId ? ctx.jobs.get(jobId) : null;

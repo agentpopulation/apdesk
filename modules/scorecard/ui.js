@@ -97,7 +97,7 @@ export function cellsFor(ui, cell, av, currency) {
   };
   return {
     replies: av.replies ? h('span', null, String(cell.replies), cell.failedReplies ? h('span', { class: 'sc-sub' }, `${plural(cell.failedReplies, 'answer')} failed`) : null) : na(),
-    done: String(cell.jobs.done), failed: String(cell.jobs.failed), stopped: String(cell.jobs.stopped),
+    done: String(cell.jobs.done), failed: String(cell.jobs.failed), stopped: String(cell.jobs.stopped + (cell.stoppedReplies || 0)),
     asked: ap ? String(ap.asked) : na(), refused: ap ? String(ap.refused) : na(),
     good: r ? String(r.good) : na(), poor: r ? String(r.poor) : na(), share: r ? (r.share == null ? nk('none rated') : fmt.pct(r.share)) : na(),
     time: cell.timeMs == null ? nk() : secs(cell.timeMs), cost: cost(),
@@ -161,7 +161,7 @@ const COLS = [
   { k: 'replies', label: 'Replies', group: null, gl: 'Replies', val: (r, c) => c.replies },
   { k: 'done', label: 'Done', group: 'Jobs', gl: 'Jobs done', val: (r, c) => c.jobs.done },
   { k: 'failed', label: 'Failed', group: 'Jobs', gl: 'Jobs failed', val: (r, c) => c.jobs.failed },
-  { k: 'stopped', label: 'Stopped', group: 'Jobs', gl: 'Jobs stopped', val: (r, c) => c.jobs.stopped },
+  { k: 'stopped', label: 'Stopped', group: 'Jobs', gl: 'Stopped (jobs and replies)', val: (r, c) => c.jobs.stopped + (c.stoppedReplies || 0) },
   { k: 'asked', label: 'Asked', group: 'Approvals', gl: 'Approvals asked', val: (r, c) => c.approvals?.asked ?? null },
   { k: 'refused', label: 'Refused', group: 'Approvals', gl: 'Approvals refused', val: (r, c) => c.approvals?.refused ?? null },
   { k: 'good', label: 'Good', group: 'Your ratings', gl: 'Rated good', val: (r, c) => c.ratings?.good ?? null },
@@ -220,7 +220,7 @@ async function renderPage(el, ui, route) {
   };
   const table = (rows, w, av) => {
     const th = (c) => h('th', { scope: 'col', 'aria-sort': sort.k === c.k ? (sort.dir > 0 ? 'ascending' : 'descending') : null },
-      h('button', { type: 'button', title: `Sort by ${String(c.gl || c.label).toLowerCase()}`, onclick: () => { sort = { k: c.k, dir: sort.k === c.k ? -sort.dir : (c.k === 'agent' ? 1 : -1) }; paint(); } },
+      h('button', { type: 'button', title: `Sort by ${String(c.gl || c.label).toLowerCase()}${c.k === 'time' ? '. How long a finished reply took, from its start to its end' : ''}`, onclick: () => { sort = { k: c.k, dir: sort.k === c.k ? -sort.dir : (c.k === 'agent' ? 1 : -1) }; paint(); } },
         c.label, sort.k === c.k ? h('span', { class: 'sc-arrow', html: sort.dir > 0 ? ARROW.up : ARROW.down }) : null));
     const groups = []; for (const c of COLS) { const last = groups.at(-1); if (c.group && last && last.group === c.group) last.n++; else groups.push({ group: c.group, n: 1 }); }
     const head = h('thead', null,
@@ -267,7 +267,7 @@ async function renderAgent(el, ui, agent) {
     const s = c.ratings?.share; return { value: s == null ? 'none' : fmt.pct(s), frac: s ?? 0, empty: s == null, day: short(w.label), title: `${w.label}: ${c.ratings?.good ?? 0} good, ${c.ratings?.poor ?? 0} poor` };
   })));
   const rows = hist.weeks.map((w, i) => ({ w, c: cells[i] }));
-  const cols = [['Week', 'Week'], ['Replies', 'Replies'], ['Done', 'Jobs done'], ['Failed', 'Jobs failed'], ['Stopped', 'Jobs stopped'], ['Good', 'Rated good'], ['Poor', 'Rated poor'], ['Share good', 'Share good'], ['Time to answer', 'Time to answer'], ['Cost', 'Cost'], ['Models', 'Models']];
+  const cols = [['Week', 'Week'], ['Replies', 'Replies'], ['Done', 'Jobs done'], ['Failed', 'Jobs failed'], ['Stopped', 'Stopped (jobs and replies)'], ['Good', 'Rated good'], ['Poor', 'Rated poor'], ['Share good', 'Share good'], ['Time to answer', 'Time to answer'], ['Cost', 'Cost'], ['Models', 'Models']];
   const tbl = h('div', { class: 'sc-wrap' }, h('table', null,
     h('thead', null, h('tr', null, cols.map(c => h('th', { scope: 'col' }, c[0])))),
     rows.map(({ w, c }) => {
@@ -307,7 +307,7 @@ export const settings = {
     sel.addEventListener('change', () => { const old = cur.weekStart; weekMark.run(async () => { cur = await api(API + 'settings', { method: 'POST', body: { weekStart: sel.value } }); }, { field: sel, old }); });
     const sug = sw(cur.suggestions, 'Suggest a better model', async (on) => { sugMark.saving(); try { cur = await api(API + 'settings', { method: 'POST', body: { suggestions: on } }); sugMark.ok(); } catch (e) { sugMark.fail(e.message); return false; } });
     el.append(card(h('div', { class: 'sc-set' },
-      h('p', { class: 'sub' }, 'The Scorecard counts what your desk already recorded. It uses no model and changes nothing by itself. Weeks are in the time zone set in Settings, General.'),
+      h('p', { class: 'sub' }, 'The Scorecard counts what your desk already recorded. It uses no model and changes nothing by itself. Weeks are in the time zone set in Settings, General. Time to answer is the middle of how long each finished reply took, from when the agent began it to when it was done.'),
       ui.line('Week starts on', 'Weeks run from this day to the day before it, a week later.', sel, weekMark),
       ui.line('Suggest a better model', 'When an agent keeps scoring low on one model, the Scorecard says so and offers a switch. You decide every time.', sug, sugMark))));
   } },

@@ -171,7 +171,7 @@ try {
   // the Computer tab: the closed browser said as it is, the last picture with its time in the owner's zone, the chip
   await go('#/agents/scout/computer', 1500);
   const comp = await page.locator('#a-det').innerText();
-  check('Computer tab says the browser starts when it is needed', /Scout's browser starts when it is needed\. Give it a task below, or press Take over to drive it yourself\./.test(comp), comp.split('\n').slice(0, 4).join(' | '));
+  check('Computer tab says the browser starts when it is needed', /Researcher's browser starts when it is needed\. Give it a task below, or press Take over to drive it yourself\./.test(comp), comp.split('\n').slice(0, 4).join(' | '));
   check('Computer tab shows when the last picture was taken, in the owner\'s zone', /Last picture from its browser: (22 Nov, )?12:00\s?pm\./i.test(comp), (comp.match(/Last picture[^\n]*/) || [''])[0]);
   check('the chip says "Starts when needed"', /Starts when needed/.test(comp));
 

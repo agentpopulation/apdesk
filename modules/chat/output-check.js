@@ -108,11 +108,33 @@ export function figuresIn(...texts) {
   }
   return { nums, near };
 }
+/** The numbers the owner's own words and records give as figures: standalone numbers only, never the digits of a name or a
+ *  model ("VR200", "H100", "Q3"), for workedOut(). */
+export function ownFigures(...texts) {
+  const out = new Set();
+  for (const t of texts) for (const m of String(t || '').matchAll(/(?<![\p{L}\p{N}_.,])(?:\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:[,    ]\d{3})+|\d+)(?:\.\d+)?(?![\p{L}\p{N}_]|[.,]\d)/gu)) out.add(digits(m[0]));
+  return [...out];
+}
 const onRecord = (n, unit, given) => {
   if (!given.nums.has(digits(n))) return false;
   const k = unitKey(unit); if (!k || k === '%' || k === 'x') return true;
   return (given.near.get(digits(n)) || '').includes(k.slice(0, 2));
 };
+/** Is this figure worked out from the given ones: the sum, difference, product, ratio or percent of two of them, or one step
+ *  further from such a result when few are given (a margin, then the margin as a percent of the price), to the decimals the
+ *  figure is written with? A figure the desk worked out from the owner's own figures is not an outside claim. */
+const OPS = (a, b) => [a + b, a - b, b - a, a * b, b ? a / b : NaN, a ? b / a : NaN, b ? a / b * 100 : NaN, a ? b / a * 100 : NaN];
+export function workedOut(value, figures = []) {
+  const str = digits(value); const v = Number(str); if (!str || !isFinite(v)) return false;
+  const tol = 0.5 * 10 ** -((str.split('.')[1] || '').length) + 1e-9;
+  const base = [...new Set([...figures].map(x => Number(digits(x))).filter(x => isFinite(x) && x !== 0))].slice(0, 40);
+  if (base.includes(v)) return true;
+  const near = (x) => Math.abs(x - v) <= tol;
+  const first = [];
+  for (let i = 0; i < base.length; i++) for (let j = i + 1; j < base.length; j++) for (const x of OPS(base[i], base[j])) { if (near(x)) return true; if (base.length <= 12 && isFinite(x) && x !== 0) first.push(x); }
+  for (const x of first) for (const b of base) if (OPS(x, b).some(near)) return true;
+  return false;
+}
 /** A figure placeholder a weak model left ("2 × ? PFLOPS", "? GB"): the line that holds one is junk. */
 const PLACEHOLDER = new RegExp(String.raw`[×*]\s*\?|\?\s*[×*]|\d\s?\?\s?\d|\?\s?(?:${UNIT}|${SCALE})`, 'u');
 export const hasPlaceholder = (line) => PLACEHOLDER.test(String(line || ''));
@@ -120,8 +142,9 @@ export const hasPlaceholder = (line) => PLACEHOLDER.test(String(line || ''));
 /** Each figure (an amount, a percent, a scaled number or a measure) that no record gave gets " (not checked)" right after the
  *  whole figure, never inside a word; an amount in another currency than the owner's is marked the same way. A line holding a
  *  placeholder figure is dropped. Code, citation numbers, years and labels are left as they are.
- *  given: figuresIn(pages read, records, the owner's own words). Returns { text, marked, dropped }. */
-export function checkFigures(text, { given = figuresIn(), currency = '' } = {}) {
+ *  given: figuresIn(pages read, records, the owner's own words). own: the numbers of the owner's own words and records only;
+ *  a figure worked out from them (a sum, a margin, a percent) is not marked. Returns { text, marked, dropped }. */
+export function checkFigures(text, { given = figuresIn(), own = [], currency = '' } = {}) {
   let marked = 0; let dropped = 0; let inCode = false;
   const lines = String(text || '').split('\n').filter(line => {
     if (/^\s*```/.test(line)) { inCode = !inCode; return true; }
@@ -141,7 +164,7 @@ export function checkFigures(text, { given = figuresIn(), currency = '' } = {}) 
       if (/`[^`]*$/.test(before)) return m;
       const foreign = !!(cur && currency && cur !== String(currency).toUpperCase());
       const u = unit || scale || cur || '';
-      if (!foreign && [a, b].filter(Boolean).every(x => onRecord(x, cur ? '' : u, given))) return m;
+      if (!foreign && [a, b].filter(Boolean).every(x => onRecord(x, cur ? '' : u, given) || workedOut(x, own))) return m;
       marked++;
       return m.replace(/\s+$/, '') + ' (not checked)' + (/\s$/.test(m) ? ' ' : '');
     });
@@ -155,4 +178,48 @@ export function placeLine({ country = '', currency = '', locale = 'en' } = {}) {
   const place = name('region', country); const money = name('currency', currency);
   const where = place || currency ? `The owner is${place ? ' in ' + place : ''}${currency ? `${place ? ' and' : ''} works in ${money || currency} (${currency})` : ''}. Give money in ${currency || 'his currency'}; never convert another currency by guess. ` : '';
   return where + 'A price, figure or amount needs a page read in this turn or a record of the desk; without one, say it is not checked. Never give a figure from memory as a fact.';
+}
+
+// ---- after the owner said No on an always-ask card in this turn
+/** What the reply says, in code, for each card he refused. */
+export const NO_LINES = {
+  'memory.lesson': 'You said no, so this was not kept as a standing instruction.',
+  'schedule.repeat': 'You said no, so no repeating schedule was set up.',
+  'record.change': 'You said no, so your customer records were not changed.',
+};
+// a sentence of the reply that says the refused thing is kept, done or will be followed, or makes his No a general rule
+const KEPT = /\b(?:going forward|from now on|in (?:the )?future|for future|next time|every time|each time|standing (?:rule|instruction)|(?:I|we)(?:'ll|’ll| will| am going to| shall) (?:\w+ ){0,2}?(?:add|keep|remember|follow|include|use|apply|set|send|brief|remind|run|make|save|update|change|schedule)|(?:is|are|has been|have been|was|were|now) (?:all )?(?:set up|scheduled|saved|kept|added|updated|changed|remembered|in place)|noted|got it|will do)\b/i;
+const RULE = /\b(?:do(?:es)?n['’]?t|do(?:es)? not|never) (?:allow|want|like|permit|accept)s?\b|\bnot allowed\b|\bno (?:more|longer)\b/i;
+/** Does this text make a No into a general rule ("the owner does not allow repeating schedules")? */
+export const noAsRule = (text) => RULE.test(String(text || ''));
+/** The reply after a No on an always-ask card (kinds: the card actions refused): the sentences that claim it was kept or done,
+ *  or that turn the No into a rule, go; one line per refused card says what happened. Table rows and code stay as written. */
+export function afterNo(text, kinds = []) {
+  let inCode = false;
+  const kept = String(text || '').split('\n').map(line => {
+    if (/^\s*```/.test(line)) { inCode = !inCode; return line; }
+    if (inCode || /^\s*\|/.test(line)) return line;
+    return line.split(/(?<=[.!?])\s+/).filter(p => !KEPT.test(p) && !RULE.test(p)).join(' ');
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const lines = kinds.map(k => NO_LINES[k]).filter(Boolean);
+  return [lines.join(' '), kept].filter(Boolean).join('\n\n');
+}
+
+// ---- a file said to be attached
+// "I've attached our catalogue", "please find attached", "attached is the price list"; never "the file you attached" or an offer
+const ATTACHED = /\b(?:(?:I|we)(?:'ve|’ve| have)?|is|are|please find|find)\s+(?:\w+\s+){0,2}?(?:attached|enclosed)\b|\b(?:attached|enclosed)\s+(?:is|are|please find|here|below|you(?:'ll|’ll| will) find)\b/i;
+export const NO_ATTACHMENT_LINE = 'No file is attached: no step in this turn made or attached one.';
+/** made: a step in this turn made or attached a file. Without one, each sentence that says a file is attached goes, and one
+ *  line says so. Returns { text, removed }. */
+export function dropAttachClaims(text, { made = false } = {}) {
+  if (made) return { text: String(text || ''), removed: 0 };
+  let removed = 0; let inCode = false;
+  const out = String(text || '').split('\n').map(line => {
+    if (/^\s*```/.test(line)) { inCode = !inCode; return line; }
+    if (inCode) return line;
+    const parts = line.split(/(?<=[.!?])\s+/);
+    const kept = parts.filter(p => { if (/\?\s*$/.test(p) || !ATTACHED.test(p.replace(/’/g, "'")) || /\byou(?:'ve| have)? (?:\w+ ){0,2}?attached\b|\byour attached\b/i.test(p)) return true; removed++; return false; });
+    return kept.length < parts.length ? kept.join(' ') : line;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { text: removed ? out + '\n\n' + NO_ATTACHMENT_LINE : out, removed };
 }

@@ -33,7 +33,7 @@ export const pages = {
 
       // the server names who did each job (its agent, else the module that started it); a live update may come without it
       const moduleOf = (j) => { const m = (ui.state.modules || []).find(x => x.id === String(j.kind || '').split('.')[0]); return m ? (m.menu?.[0]?.label || m.name) : null; };
-      const who = (j) => j.by || ui.agent(j.agentId)?.name || moduleOf(j) || 'The desk';
+      const who = (j) => j.by || (j.agentId && ui.agent(j.agentId) ? ui.agentLine(j.agentId) : null) || moduleOf(j) || 'The desk';
       const isRepeatable = (j) => j.kind === 'tasks.run' || String(j.kind).startsWith('flows.');
       function results(j) {
         const o = j.output && typeof j.output === 'object' ? j.output : {};

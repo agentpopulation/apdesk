@@ -68,17 +68,27 @@ test('nothing runs without a runner: the report says it was not run, in the word
   const rep = await checkModule(path.join(BAD, 'run-timer-chain'), { notRun: 'Not run here.' });
   assert.equal(rep.red, 0);
   assert.ok(lines(rep).some((l) => l.text === 'Not run here.'));
-  assert.match(HONEST, /cannot prove that code is harmless/); assert.match(HONEST_DESK, /It does not run the module's code\. It cannot prove that code is harmless/);
+  assert.match(HONEST, /cannot prove that code is harmless/); assert.match(HONEST_DESK, /It does not run the module\. It cannot prove that code is harmless/);
+  // the Store's paragraph is for a business owner: no programming words; the kit's own text keeps the technical detail
+  assert.doesNotMatch(HONEST_DESK, /process|Function|globalThis|fetch|node:|x\[name\]|variable|import|Node/);
+  assert.match(HONEST, /x\[name\]/); assert.match(HONEST, /process, Function, globalThis, fetch or node:fs/);
   assert.match(HONEST_DESK, /Add a module only from someone you would run a program from\.$/);
 });
 
-test('shape: a taken id, number or official place, core kind and a folder that does not match are red', async () => {
+test('shape: a taken id or official place, core kind and a folder that does not match are red; a number is never a reason', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apd-mc-shape-'));
   try {
     const d = path.join(tmp, 'mail'); fs.mkdirSync(d);
     fs.writeFileSync(path.join(d, 'module.json'), JSON.stringify({ id: 'mail', number: 17, name: 'M', description: 'A module that takes names the desk already uses.', kind: 'core', status: 'works', menu: [{ id: 'chat', label: 'Chat' }], pages: [] }));
     const r = reds(await checkModule(d, { deskModules: ['mail', 'chat'], deskNumbers: [17] })).join(' | ');
-    assert.match(r, /already a module of the desk/); assert.match(r, /number 17 is already used/); assert.match(r, /cannot be "core"/); assert.match(r, /official places/);
+    assert.match(r, /already a module of the desk/); assert.doesNotMatch(r, /number/i); assert.match(r, /cannot be "core"/); assert.match(r, /official places/);
+    // a module.json with no number, or one the desk already uses, passes the shape: the desk gives it a free number
+    const n = path.join(tmp, 'notes-two'); fs.mkdirSync(n);
+    fs.writeFileSync(path.join(n, 'module.json'), JSON.stringify({ id: 'notes-two', name: 'Notes two', description: 'A module with no number of its own, for the shape check.', kind: 'switch-on', status: 'stub' }));
+    assert.deepEqual(reds(await checkModule(n, { deskNumbers: [17] })), []);
+    fs.writeFileSync(path.join(n, 'module.json'), JSON.stringify({ id: 'notes-two', number: 17, name: 'Notes two', description: 'A module whose number the desk already uses, for the shape check.', kind: 'switch-on', status: 'stub' }));
+    assert.deepEqual(reds(await checkModule(n, { deskNumbers: [17] })), []);
+    assert.ok(!lines(await checkModule(n, { deskNumbers: [17] })).some((l) => l.level !== 'info' && /number/i.test(l.text)), 'not even a yellow line');
     const h = path.join(tmp, 'other'); copyFolder(path.join(BAD, 'bad-eval'), h);
     assert.match(reds(await checkModule(h)).join(' '), /folder is called "other" but the id is "bad-eval"/);
     fs.writeFileSync(path.join(h, '.hidden'), 'x'); fs.symlinkSync('/etc/hostname', path.join(h, 'link.md')); fs.writeFileSync(path.join(h, 'run.exe'), 'MZ');

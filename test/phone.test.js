@@ -228,6 +228,20 @@ test('an install shown on the phone names its host in the detail line, never the
   } finally { await t.close(); }
 });
 
+test('a Module Store card on the phone is headed by its own step ("Remove a module"), not "Install"', async () => {
+  const { t, at, link } = await phoneDesk();
+  try {
+    await t.call('/api/phone/switch', { body: { on: true } });
+    const token = await link();
+    const ask = t.core.approval.request({ action: 'install', title: 'Remove the module Shipments', from: 'the Module Store', payload: { doing: 'Remove a module', module: 'Shipments', itsData: 'Stays' } });
+    const [p] = await waitPending(t.core);
+    const it = (await at('/list', { token })).json.items[0];
+    assert.equal(it.what, 'Remove a module');
+    assert.deepEqual((await at('/show/' + p.id, { token })).json.rows.map(r => r[0]), ['Module', 'Its data']);
+    t.core.approval.decide(p.id, 'deny'); await ask;
+  } finally { await t.close(); }
+});
+
 test('the phone names the agent by its role and shows money in the currency\'s own units', async () => {
   const { t, at, link } = await phoneDesk();
   try {

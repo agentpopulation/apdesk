@@ -463,11 +463,11 @@ export class CrmStore {
     p = this.changedOnly(row, p, { ...CONTACT_COLS });
     const sets = []; const vals = []; let typed = false;
     for (const [k, col, f] of [['name', 'name', 'name'], ['role', 'role', 'role'], ['city', 'city', 'city']]) if (k in p) { const v = this.take(p[k], f, true); sets.push(`${col} = ?`); vals.push(v || null); if (k === 'name') { sets.push('name_key = ?'); vals.push(nameKey(v) || null); } typed = true; }
-    let samePhone = null;
+    let samePhoneAs = null;
     if ('phone' in p) {
       const v = this.take(p.phone, 'phone', true); if (v && !okPhone(v)) throw fieldBad('That phone number does not look right. Use digits, spaces, +, - and brackets.', 'phone');
       const pk = phoneKey(v); const w = pk && phoneWhere(pk);
-      const o = w && this.db.all(`SELECT name, email, phone FROM m_sales_contacts WHERE ${w.sql} AND id != ? LIMIT 20`, ...w.args, id).find(x => samePhone(x.phone, v)); if (o) samePhone = o.name || o.email;
+      const o = w && this.db.all(`SELECT name, email, phone FROM m_sales_contacts WHERE ${w.sql} AND id != ? LIMIT 20`, ...w.args, id).find(x => samePhone(x.phone, v)); if (o) samePhoneAs = o.name || o.email;
       sets.push('phone = ?', 'phone_key = ?'); vals.push(v || null, pk || null); typed = true;
     }
     if ('email' in p) {
@@ -486,7 +486,7 @@ export class CrmStore {
     const t = now(); sets.push('updated = ?', 'edited = ?'); vals.push(t, t);
     this.db.run(`UPDATE m_sales_contacts SET ${sets.join(', ')} WHERE id = ?`, ...vals, id);
     this.emit({ change: 'crm' });
-    return { ...this.getContact(id), ...(samePhone ? { samePhone } : {}) };
+    return { ...this.getContact(id), ...(samePhoneAs ? { samePhone: samePhoneAs } : {}) };
   }
   removeContact(id) {
     this.db.run('UPDATE m_sales_deals SET contact_id = NULL WHERE contact_id = ?', id);
@@ -743,8 +743,9 @@ export class CrmStore {
    */
   removeImport(id) {
     const imp = this.db.get('SELECT * FROM m_sales_imports WHERE id = ?', id); if (!imp) return null;
-    const removed = { companies: 0, contacts: 0 }; const kept = { companies: 0, contacts: 0 }; const shared = { companies: 0, contacts: 0 }; let undone = 0;
-    const sameFile = !!this.db.get('SELECT 1 AS x FROM m_sales_imports WHERE id != ? AND file = ?', id, imp.file);
+    const removed = { companies: 0, contacts: 0 }; const kept = { companies: 0, contacts: 0 }; const shared = { companies: 0, contacts: 0 }; const later = { companies: 0, contacts: 0 }; let undone = 0;
+    const twin = this.db.get('SELECT * FROM m_sales_imports WHERE id != ? AND file = ? ORDER BY at DESC', id, imp.file);
+    const sameFile = !!twin;
     const changed = (r) => r && r.edited && r.edited > imp.at;
     const others = (r) => j(r.sources, []).filter(s => s.from !== imp.file);
     const key = (table) => (table === 'm_sales_companies' ? 'companies' : 'contacts');
@@ -762,11 +763,15 @@ export class CrmStore {
     };
     const made = j(imp.made, []);
     this.db.transaction(() => {
+      // the same file imported again still supports its rows: the import that stays takes over holding them
+      if (twin) this.db.run('UPDATE m_sales_imports SET made = ?, filled = ? WHERE id = ?',
+        JSON.stringify([...j(twin.made, []), ...made.filter(m => !j(twin.made, []).some(t => t.t === m.t && t.id === m.id))]),
+        JSON.stringify([...j(twin.filled, []), ...j(imp.filled, []).filter(m => !j(twin.filled, []).some(t => t.t === m.t && t.id === m.id))]), twin.id);
       const one = (x) => { const table = x.t === 'co' ? 'm_sales_companies' : 'm_sales_contacts'; return { table, r: this.db.get(`SELECT * FROM ${table} WHERE id = ?`, x.id) }; };
       const owners = (table, r) => changed(r) || !!this.db.get(`SELECT 1 AS x FROM m_sales_deals WHERE ${table === 'm_sales_contacts' ? 'contact_id' : 'company_id'} = ?`, r.id);
       for (const x of [...made.filter(m => m.t === 'ct'), ...made.filter(m => m.t === 'co')]) {   // contacts first: a company left empty can go
         const { table, r } = one(x); if (!r) continue;
-        if (sameFile) { shared[key(table)]++; continue; }
+        if (sameFile) { later[key(table)]++; continue; }
         if (owners(table, r)) { kept[key(table)]++; continue; }
         if (others(r).length) {
           shared[key(table)]++; undone += unmark(table, r);
@@ -785,7 +790,7 @@ export class CrmStore {
       this.db.run('DELETE FROM m_sales_imports WHERE id = ?', id);
     });
     this.emit({ change: 'crm' });
-    return { file: imp.file, removed, kept, shared, undone };
+    return { file: imp.file, removed, kept, shared, later, undone };
   }
 
   // ---- CSV out: a byte-order mark first, so spreadsheet programs read every script right; every column

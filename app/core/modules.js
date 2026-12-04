@@ -22,6 +22,14 @@ export function shippedIn(dir) {
 }
 /** The Store's record of an added module folder, or null. */
 export function addedRecord(folder) { try { const r = JSON.parse(fs.readFileSync(path.join(folder, ADDED_FILE), 'utf8')); return r && typeof r === 'object' ? r : null; } catch { return null; } }
+const numberOk = (n) => Number.isInteger(n) && n >= 1 && n <= 999;
+/** The number a module may show: the one it wants while no other module has it, else the first free one from 61. */
+export function freeNumber(want, taken) {
+  const used = new Set(taken);
+  if (numberOk(want) && !used.has(want)) return want;
+  let n = 61; while (used.has(n) && n < 999) n++;
+  return n;
+}
 /** A module's own table names start with this (dashes in the id become underscores). */
 export const tablePrefix = (id) => 'm_' + String(id).replace(/-/g, '_') + '_';
 // Every Modules of one desk (the house: the keeper's space, each person's spaces, Incognito), by the house data folder.
@@ -104,6 +112,13 @@ export class Modules {
         if (this.core.onlyModules && !this.core.onlyModules.includes(m.id)) continue;   // tests load a chosen set
         seen.push(m);
       } catch (e) { this.core.log('modules', 'bad manifest', name, e.message); }
+    }
+    // numbers only order the lists: a built-in module keeps its own; an added one keeps the number the Store gave it,
+    // else its own while that is free, else the first free one, so two modules never show the same number
+    const taken = new Set(seen.filter(x => !x.custom).map(x => x.number).filter(numberOk));
+    const customs = seen.filter(x => x.custom);
+    for (const m of [...customs.filter(x => numberOk(x.added?.number)), ...customs.filter(x => !numberOk(x.added?.number))]) {
+      m.number = freeNumber(numberOk(m.added?.number) ? m.added.number : m.number, taken); taken.add(m.number);
     }
     // built-in modules first, so a custom folder can never shadow one
     for (const m of [...seen.filter(x => !x.custom), ...seen.filter(x => x.custom)]) {

@@ -280,6 +280,27 @@ test('approvals: an ask with no agent is the desk asking (the owner\'s own Get),
   assert.doesNotMatch(shell, /a\.agentId \|\| 'An agent'/, 'no agent id on screen');
 });
 
+test('approvals: a Module Store card is headed with its own step ("Add a module"), and that step is not shown again as a row', () => {
+  const shell = fs.readFileSync(path.join(ROOT, 'app', 'ui', 'shell.js'), 'utf8');
+  const card = shell.slice(shell.indexOf('function approvalCard('), shell.indexOf('const ACTION_WORDS'));
+  const stopped = shell.slice(shell.indexOf('function stoppedSection('), shell.indexOf('function approvalCard('));
+  for (const [name, src] of [['card', card], ['stopped list', stopped]]) {
+    assert.match(src, /a\.action === 'install' && typeof a\.payload\?\.doing === 'string' \? a\.payload\.doing/, name + ': the install step words come from the ask');
+    assert.doesNotMatch(src, /\$\{ACTION_WORDS\[a\.action\]|kit\.pill\(ACTION_WORDS\[a\.action\]/, name + ': not the bare "Install" word');
+  }
+  assert.match(card, /!\(a\.action === 'install' && k === 'doing'\)/, 'the Doing row is not shown twice');
+});
+
+test('money: an amount with paise keeps them (499.50 is not shown as 500); a whole amount stays whole', async () => {
+  globalThis.document ??= { querySelector: () => null };
+  const { fmt, setPrefs } = await import('../app/ui/kit.js');
+  setPrefs({ currency: 'INR', locale: 'en-IN' });
+  assert.equal(fmt.money(49950), '₹499.50');
+  assert.equal(fmt.money(123400), '₹1,234');
+  assert.equal(fmt.money(12345678), '₹1,23,456.78');
+  assert.equal(fmt.money(42), '₹0.42');
+});
+
 test('footer: an agent writing a chat reply is named from the chat\'s own events, and ends when the reply or the run ends', async () => {
   const { trackWriting, writingWords } = await import('../app/ui/tracker-data.js');
   const agents = [{ id: 'scout', name: 'Scout' }, { id: 'closer', name: 'Closer' }];

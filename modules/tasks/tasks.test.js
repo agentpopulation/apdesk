@@ -95,3 +95,16 @@ test('a fault inside a task route reaches the page as one plain line, never a pa
     assert.equal(bad.status, 404); assert.equal(bad.json.error, 'No such task.', 'a refusal keeps its own sentence');
   } finally { await t.close(); }
 });
+
+test('a job is put down to the agent by the desk\'s one display rule, never an old default name', async () => {
+  const t = await testDesk({ modules: ['tasks', 'agents'], script: () => 'Done.' });
+  try {
+    const j = await t.core.jobs.start({ kind: 'playbooks.run', title: 'Playbook: x', agentId: 'scout', run: async () => ({}) });
+    await t.core.jobs.wait(j.id, 5000);
+    const by = (await t.call('/api/m/tasks/jobs')).json.jobs.find(x => x.id === j.id).by;
+    assert.equal(by, 'Researcher');
+    const named = t.core.agents.list().find(a => a.id === 'closer'); t.core.agents.update?.('closer', { name: 'Kavya' });
+    const k = await t.core.jobs.start({ kind: 'tasks.run', title: 'y', agentId: 'closer', run: async () => ({}) }); await t.core.jobs.wait(k.id, 5000);
+    if (named && t.core.agents.get('closer').name === 'Kavya') assert.equal((await t.call('/api/m/tasks/jobs')).json.jobs.find(x => x.id === k.id).by, 'Kavya · Sales expert');
+  } finally { await t.close(); }
+});

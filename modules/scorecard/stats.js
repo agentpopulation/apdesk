@@ -2,7 +2,6 @@
 // ("not known"), never a guess. No model is called anywhere in this module.
 import { weekIndexOf } from './weeks.js';
 
-const ANSWER_PURPOSES = new Set(['chat', 'research', 'draft', 'council', 'code']);   // calls that make an answer (not embeddings, plans, small helpers)
 export const modelKey = (provider, model) => `${provider || ''}|${model || ''}`;
 
 export function median(list) {
@@ -20,7 +19,7 @@ export function servedBy(msg) {
   return a ? { provider: a.provider, model: a.model || null } : null;
 }
 
-const emptyCell = () => ({ replies: 0, failedReplies: 0, jobs: { done: 0, failed: 0, stopped: 0 }, approvals: null, ratings: null, timeMs: null, cost: { minor: 0, unknownCalls: 0, calls: 0 }, models: [], work: 0 });
+const emptyCell = () => ({ replies: 0, failedReplies: 0, stoppedReplies: 0, jobs: { done: 0, failed: 0, stopped: 0 }, approvals: null, ratings: null, timeMs: null, cost: { minor: 0, unknownCalls: 0, calls: 0 }, models: [], work: 0 });
 
 /**
  * -> { cells: { agentId: [cell for each week] }, evidence: [{ agentId, week, model, thumb, failed }] }
@@ -31,7 +30,7 @@ export function buildCells({ weeks, agentIds, calls = [], jobs = [], messages = 
   const ids = new Set(agentIds);
   const cells = {}; for (const id of agentIds) cells[id] = weeks.map(() => emptyCell());
   const evidence = [];
-  const times = {}, perModel = {}, okCalls = {};
+  const times = {}, perModel = {}, okCalls = {};   // times: how long each finished reply took, from its start to its end (not one model call)
   const slot = (id, w) => { (perModel[id] ||= weeks.map(() => new Map()))[w]; return perModel[id][w]; };
 
   for (const c of calls) {
@@ -45,7 +44,6 @@ export function buildCells({ weeks, agentIds, calls = [], jobs = [], messages = 
     const m = slot(c.agent_id, w); const row = m.get(key) || { provider: c.provider, model: c.model || null, calls: 0, ok: 0, failed: 0, skipped: 0 };
     row.calls++; if (c.ok) row.ok++; else row.failed++; m.set(key, row);
     if (c.ok) { okCalls[c.agent_id] ||= weeks.map(() => 0); okCalls[c.agent_id][w]++; }
-    if (c.ok && ANSWER_PURPOSES.has(c.purpose || 'chat') && Number(c.ms) > 0) { (times[c.agent_id] ||= weeks.map(() => []))[w].push(Number(c.ms)); }
   }
 
   for (const j of jobs) {
@@ -58,8 +56,9 @@ export function buildCells({ weeks, agentIds, calls = [], jobs = [], messages = 
 
   for (const msg of messages) {
     if (msg.role !== 'assistant' || !ids.has(msg.agentId) || msg.meta?.posted) continue;
-    if (msg.status !== 'done' && msg.status !== 'error') continue;
+    if (msg.status !== 'done' && msg.status !== 'error' && msg.status !== 'stopped') continue;
     const w = weekIndexOf(weeks, msg.at); if (w < 0) continue;
+    if (msg.status === 'stopped') { cells[msg.agentId][w].stoppedReplies++; continue; }   // stopped by the owner or by Panic: counted as stopped, never as an answer
     const cell = cells[msg.agentId][w]; const failed = msg.status === 'error';
     if (failed) cell.failedReplies++; else cell.replies++;
     const by = servedBy(msg);
@@ -69,6 +68,9 @@ export function buildCells({ weeks, agentIds, calls = [], jobs = [], messages = 
       row.skipped++; m.set(key, row);
     }
     const thumb = ratings ? (ratings.get(String(msg.id)) || null) : null;
+    // a reply is timed from the moment it was begun to the moment it was finished: what the owner waits for, with every step and call in it
+    const took = Date.parse(msg.updated) - Date.parse(msg.at);
+    if (!failed && took > 0 && took < 30 * 60000) (times[msg.agentId] ||= weeks.map(() => []))[w].push(took);
     evidence.push({ agentId: msg.agentId, week: w, model: by, thumb, failed });
     if (ratings) { cell.ratings ||= { good: 0, poor: 0, rated: 0, share: null }; if (thumb === 'up') cell.ratings.good++; if (thumb === 'down') cell.ratings.poor++; }
   }
@@ -82,7 +84,7 @@ export function buildCells({ weeks, agentIds, calls = [], jobs = [], messages = 
     const total = okCalls[id]?.[w] || 0;
     cell.models = rows.map(r => ({ ...r, label: labelOf(r.provider, r.model), share: total && r.ok ? r.ok / total : (total ? 0 : null) })).sort((a, b) => b.ok - a.ok || b.calls - a.calls);
     cell.work = cell.replies + cell.jobs.done;
-    cell.any = !!(cell.replies || cell.failedReplies || cell.jobs.done || cell.jobs.failed || cell.jobs.stopped || cell.cost.calls || cell.approvals?.asked);
+    cell.any = !!(cell.replies || cell.failedReplies || cell.stoppedReplies || cell.jobs.done || cell.jobs.failed || cell.jobs.stopped || cell.cost.calls || cell.approvals?.asked);
   });
   return { cells, evidence };
 }
