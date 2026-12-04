@@ -340,7 +340,10 @@ export async function activate(ctx) {
             const tools = limitsOn() ? runTools(b) : null;
             const text = B.composeAsk(b, { inputs, facts, zone: zone(), origin: b.origin, tools });
             const chatId = chatFor(b, w.agentId);
-            const out = await chat.ask({ agentId: w.agentId, ...(chatId ? { chatId } : {}), text, signal: jb.signal, jobId: jb.id, quiet: true, note: `Playbook: ${b.title}`, ...(tools ? { tools } : {}), ...(webOnly(b) && noOwnerOn() ? { ownerContext: false } : {}) });
+            // the text carries mail, files or records the desk gathered (not typed by the owner): Chat then asks the owner
+            // before any tool that would start or change something (its outside gate), when its ask() takes that flag
+            const outside = facts.length > 0 && Array.isArray(chat.askTakes) && chat.askTakes.includes('outside');
+            const out = await chat.ask({ agentId: w.agentId, ...(chatId ? { chatId } : {}), text, signal: jb.signal, jobId: jb.id, quiet: true, note: `Playbook: ${b.title}`, ...(tools ? { tools } : {}), ...(webOnly(b) && noOwnerOn() ? { ownerContext: false } : {}), ...(outside ? { outside: true } : {}) });
             jb.throwIfStopped();
             const fin = nowIso();
             // Chat gives back what this turn's own model calls cost; only a Chat that does not is read from the call log by time

@@ -1,7 +1,7 @@
 // Settings > Memory (Dream and Learn) and the agent tab "Memory".
 const API = 'm/memory/';
 const KIND = { fact: 'Fact', preference: 'Preference', lesson: 'Lesson', summary: 'Summary' };
-const SOURCE = { owner: 'you added it', chat: 'learned from chat', agent: 'saved by an agent', dream: 'written by Dream' };
+const SOURCE = { owner: 'you added it', chat: 'learned from chat', 'chat-own': 'learned from chat', agent: 'saved by an agent', dream: 'written by Dream' };
 
 function memoryRow(ui, m, onChange) {
   const { h, btn, pill, fmt, toast, confirm } = ui;

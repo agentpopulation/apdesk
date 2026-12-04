@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import { testDesk } from '../../test/helpers/desk.js';
 
 const addTool = (t, name, ran) => t.core.modules.tools.set(name, { module: 'search', name, description: `Test tool ${name}`, parameters: { type: 'object', properties: { x: { type: 'string' } } }, async run(args) { ran.push(name); return { ok: true, text: `${name} ran` }; } });
+/** Answers every card the outside-content gate raises (a stand-in tool's result counts as outside text: it may carry a page
+ *  or a mail), and keeps what each card said. */
+const answerOutsideCards = (t, answer = 'approve') => { const seen = []; t.core.events.on((type, a) => { if (type === 'approval' && a?.status === 'pending' && a.action === 'custom' && /read text you did not write/.test(a.detail || '')) { seen.push(a); setTimeout(() => t.core.approval.decide(a.id, answer), 0); } }); return seen; };
 const offeredIn = (b) => (b.tools || []).map(x => x.function?.name || x.name);
 
 test('chat says it takes a list of tools and gives back the cost: askTakes and supports name them', async () => {
@@ -32,10 +35,12 @@ test('a tool outside the list cannot be called: it is not offered, and when the 
     assert.deepEqual(ran, ['tl_one'], 'the third tool never ran');
     const m = t.core.modules.api('chat').messagesSince('', 50).find(x => x.id === out.messageId);
     assert.ok(!(m.meta.steps || []).some(st => st.tool === 'tl_third' && st.status === 'done'));
-    // the same turn without a list is offered every tool, as before
-    offered.length = 0;
+    // the same turn without a list is offered every tool, as before (the earlier reply read a tool's result, so what the
+    // model then starts waits for the owner's yes: the stand-in cards are answered here)
+    offered.length = 0; const cards = answerOutsideCards(t);
     await t.core.modules.api('chat').ask({ agentId: 'coordinator', text: 'Again, any tool.' });
     assert.ok(offered[0].includes('tl_third'));
+    assert.ok(cards.length >= 1, 'the owner was asked before the stand-in tools ran after outside content');
   } finally { await t.close(); }
 });
 

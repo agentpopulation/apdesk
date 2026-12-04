@@ -40,7 +40,9 @@ export async function activate(ctx) {
 
   /** The Agents module's one rule for naming an agent on screen. */
   const agentLine = (id) => ctx.modules.api('agents')?.displayName?.(id) || ctx.agents.get(id)?.name || 'An agent';
-  async function runTask({ agentId = 'operator', goal, startUrl = null, chatId = null, maxSteps = 25, model = null }) {
+  /** strict: the task was asked for after the chat turn read outside content (a page, a mail, a file): the job then asks
+   *  before every action, whatever the security level (the approval door's strict-job rule). */
+  async function runTask({ agentId = 'operator', goal, startUrl = null, chatId = null, maxSteps = 25, model = null, strict = false }) {
     if (!goal) throw new Error('Say what the agent should do in the browser.');
     refuseOffline(startUrl);   // Offline: only a task that starts on this PC may run, and no browser is started otherwise
     const c = computer(agentId);
@@ -48,7 +50,7 @@ export async function activate(ctx) {
     const name = agentLine(agentId);
     const cardId = 'browser-' + Date.now().toString(36);
     return ctx.jobs.start({
-      kind: 'browser.task', title: `${name} in the browser: ${String(goal).slice(0, 70)}`, agentId, chatId, input: { goal, startUrl },
+      kind: 'browser.task', title: `${name} in the browser: ${String(goal).slice(0, 70)}`, agentId, chatId, input: { goal, startUrl }, ...(strict === true ? { strictApprovals: true } : {}),
       async run(job) {
         const card = (status, detail, progress) => job.card({ kind: 'progress', id: cardId, title: `${name} is using the browser`, detail, progress, status, actions: [{ label: 'Watch', go: `#/agents/${agentId}/computer` }] });
         c.goal = goal; c.jobId = job.id; c.result = null; c.steps = []; c.mode = 'agent'; c.driving = 'agent';
@@ -154,7 +156,7 @@ export async function activate(ctx) {
     parameters: { type: 'object', properties: { goal: { type: 'string', description: 'What to do and what to report back' }, startUrl: { type: 'string', description: 'Optional first page' }, agentId: { type: 'string', description: 'Which agent; default operator' } }, required: ['goal'] },
     async run(args, call) {
       const agentId = args.agentId || 'operator';
-      const job = await runTask({ agentId, goal: args.goal, startUrl: args.startUrl, chatId: call.chatId });
+      const job = await runTask({ agentId, goal: args.goal, startUrl: args.startUrl, chatId: call.chatId, strict: call.outside === true });
       return { started: true, jobId: job.id, note: `${agentLine(agentId)} is working in the browser. Watch it on the agent's Computer tab.`, cards: [{ kind: 'actions', actions: [{ label: 'Watch', go: `#/agents/${agentId}/computer` }] }] };
     },
   });

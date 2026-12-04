@@ -93,8 +93,8 @@ test('10 and a: the business name is one short line of every chat agent\'s instr
   } finally { await t.close(); }
 });
 
-test('c: in a group turn the agent who owns lead search is not offered it unless the ask is for leads; in its own chat it is', async () => {
-  const offered = new Map();
+test('c: in a group turn the agent who owns lead search is offered it whatever the ask says; the model chooses, and a plain answer runs nothing', async () => {
+  const offered = new Map(); let ran = 0;
   const t = await testDesk({ modules: ['chat', 'agents'], script: (b) => {
     if (isPlan(b)) return '{"needsFacts": false, "parts": []}';
     if (isChoice(b)) return whoIs(b) === 'Closer' ? 'GO' : 'PASS';
@@ -102,11 +102,12 @@ test('c: in a group turn the agent who owns lead search is not offered it unless
     return 'A short answer.';
   } });
   try {
-    t.core.modules.tools.set('leads_find', { module: 'sales', name: 'leads_find', description: 'Find leads', parameters: { type: 'object', properties: { query: { type: 'string' } } }, async run() { return { ok: true }; } });
+    t.core.modules.tools.set('leads_find', { module: 'sales', name: 'leads_find', description: 'Find leads', parameters: { type: 'object', properties: { query: { type: 'string' } } }, async run() { ran++; return { ok: true }; } });
     t.core.modules.tools.set('sales_note', { module: 'sales', name: 'sales_note', description: 'A note', parameters: { type: 'object', properties: {} }, async run() { return { ok: true }; } });
     await t.call('/api/m/chat/chats/sales-room/send', { body: { text: 'My bakery wants corporate tea-time orders. What do you think?' } });
     await waitIdle(t, 'sales-room');
-    assert.deepEqual(offered.get('My bakery wants corporate tea-time orders. What do you think?'), ['sales_note'], 'a group turn: no lead search the owner did not ask for');
+    assert.deepEqual([...offered.get('My bakery wants corporate tea-time orders. What do you think?')].sort(), ['leads_find', 'sales_note'], 'a group turn: the tools its own role owns');
+    assert.equal(ran, 0, 'the model answered in words');
     await t.call('/api/m/chat/chats/dm-closer/send', { body: { text: 'Corporate tea-time orders: what do you think?' } });
     await waitIdle(t, 'dm-closer');
     assert.ok(offered.get('Corporate tea-time orders: what do you think?').includes('leads_find'), 'its own chat keeps its own work');

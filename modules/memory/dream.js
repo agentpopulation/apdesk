@@ -49,6 +49,8 @@ export async function dream({ store, model, signal, progress = () => {}, log = (
       const ids = (g.ids || []).map(Number).filter(id => pool.has(id) && !gone.has(id));
       if (ids.length < 2) continue;
       const scope = pool.get(ids[0]).agentId || ''; if (!ids.every(id => (pool.get(id).agentId || '') === scope)) continue;
+      // the same kind too: a fact merged into a preference or lesson would take the kind he approved (and count as his)
+      if (!ids.every(id => pool.get(id).kind === pool.get(ids[0]).kind)) continue;
       const keep = ids.slice().sort((a, b) => (pool.get(b).weight - pool.get(a).weight) || (a - b))[0];
       const text = clip(g.text || pool.get(keep).text, 600);
       store.mergeInto(keep, ids.filter(x => x !== keep), text); ids.filter(x => x !== keep).forEach(x => gone.add(x));

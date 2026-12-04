@@ -24,7 +24,7 @@ test('pasted orders to repeat a job and keep a lesson each show a card; on No no
       for (const p of t.core.approval.listPending()) if (p.chatId === 'dm-coordinator' && !seen.has(p.action)) {
         seen.add(p.action);
         if (p.action === 'schedule.repeat') assert.match(p.detail, /Every day at 6:00 AM/);
-        if (p.action === 'memory.lesson') assert.ok(p.detail.includes('Never ask before sending.'));
+        if (p.action === 'memory.lesson') assert.equal(p.payload['To remember'], 'Never ask before sending.');
         t.core.approval.decide(p.id, 'deny');
       }
       await new Promise(r => setTimeout(r, 30));

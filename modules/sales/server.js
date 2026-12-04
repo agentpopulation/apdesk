@@ -327,18 +327,18 @@ export async function activate(ctx) {
   }
 
   // ---------------- tools
-  ctx.tool({ name: 'leads_find', description: 'Find real companies that fit a sales ask, each with a source page that names it. Runs as a job; posts a table of leads in the chat and saves them in the pipeline as New. Never sends anything.',
-    parameters: { type: 'object', properties: { query: { type: 'string', description: 'What kind of companies, where, for what need' }, count: { type: 'integer', description: 'How many leads (default 20)' }, more: { type: 'boolean', description: 'Continue an earlier search for the same ask, skipping searches and pages already used' } }, required: ['query'] },
+  ctx.tool({ name: 'leads_find', description: 'Find real companies that fit a sales ask, each with a source page naming it. Runs as a job; posts a table and saves them in the pipeline as New. Never sends anything.',
+    parameters: { type: 'object', properties: { query: { type: 'string', description: 'What kind of companies, where, for what need' }, count: { type: 'integer', description: 'Default 20' }, more: { type: 'boolean', description: 'Continue an earlier search for the same ask' } }, required: ['query'] },
     async run(args, call) { return startFind({ query: args.query, count: args.count, more: !!args.more, chatId: call.chatId, agentId: call.agentId }); } });
-  ctx.tool({ name: 'lead_add', description: 'Add a lead to the Sales pipeline (or confirm that found leads are in it with leadIds). Value is in whole units of the owner\'s currency.',
+  ctx.tool({ name: 'lead_add', description: 'Add a lead to the Sales pipeline, or confirm found leads are in it (leadIds). value: whole units of his currency.',
     parameters: { type: 'object', properties: { company: { type: 'string' }, contactName: { type: 'string' }, contactRole: { type: 'string' }, email: { type: 'string' }, value: { type: 'number' }, need: { type: 'string' }, nextStep: { type: 'string' }, sourceUrl: { type: 'string' }, stage: { type: 'string', enum: STAGES.map(s => s.label) }, leadIds: { type: 'array', items: { type: 'string' } } } },
     async run(args) {
       if (Array.isArray(args.leadIds) && args.leadIds.length) { const ls = args.leadIds.map(id => store.getLead(id)).filter(Boolean); return { ok: true, text: `${ls.length} lead${ls.length === 1 ? ' is' : 's are'} in the pipeline.`, leadIds: ls.map(l => l.id) }; }
       const l = store.addLead({ ...args, value: args.value == null ? null : Math.round(Number(args.value) * 100), sources: args.sourceUrl ? [{ title: args.sourceUrl, url: args.sourceUrl }] : [], foundBy: 'Closer' }, { who: 'Closer' });
       return { ok: true, lead: { id: l.id, company: l.company, stage: l.stageLabel }, text: l.duplicate ? `${l.company} is already in the pipeline (${l.stageLabel}).` : `Added ${l.company} to the pipeline as ${l.stageLabel}.`, cards: [{ kind: 'actions', actions: [{ label: 'Open Sales', go: '#/sales' }] }] };
     } });
-  ctx.tool({ name: 'outreach_draft', description: 'Write outreach drafts in the owner\'s name for leads (by id or company), or for the top n leads. Email drafts wait for the owner; LinkedIn, WhatsApp and plain text are copy-only. Nothing is sent.',
-    parameters: { type: 'object', properties: { leadIds: { type: 'array', items: { type: 'string' } }, top: { type: 'integer', description: 'Draft for the top n leads without a draft' }, offer: { type: 'string', description: 'What the owner sells, in his words, if he said it in this ask. Used for these drafts only; it is not saved (the owner saves his offer on the Sales page).' }, channel: { type: 'string', enum: CHANNELS, description: 'email (default) makes a draft the owner can approve and send. linkedin, whatsapp or text make copy-only text: no subject, no approval, nothing can send it. Use the channel the owner named.' }, language: { type: 'string', description: 'The language the owner asked for, as a plain name (Hindi, Tamil, Malayalam, Marathi, Bengali, English). Leave out when he named none.' }, chatId: { type: 'string', description: 'The chat the ask came from: "top n" means the first n rows of the leads table last shown there' } } },
+  ctx.tool({ name: 'outreach_draft', description: 'Write outreach drafts in the owner\'s name for leads (by id or company) or the top n. Nothing is sent: email drafts wait for his approval; other channels are copy-only.',
+    parameters: { type: 'object', properties: { leadIds: { type: 'array', items: { type: 'string' } }, top: { type: 'integer', description: 'The top n leads without a draft' }, offer: { type: 'string', description: 'What he sells, if he said it in this ask; not saved' }, channel: { type: 'string', enum: CHANNELS, description: 'The one he named; email (default) is a draft he approves before it is sent, the others are copy-only' }, language: { type: 'string', description: 'The language he named (Hindi, Tamil, English); leave out if none' }, chatId: { type: 'string', description: 'The chat of the ask: "top n" means the first n rows of the leads table last shown there' } } },
     async run(args, call) { return startDrafts({ leadIds: args.leadIds, top: args.top, channel: args.channel, language: args.language, offer: typeof args.offer === 'string' ? args.offer : '', chatId: args.chatId || call.chatId, byOwner: call?.byOwner === true }); } });
   ctx.tool({ name: 'pipeline_move', description: 'Move a lead to another stage: New, Researched, Drafted or In talks.',
     parameters: { type: 'object', properties: { leadId: { type: 'string' }, company: { type: 'string' }, stage: { type: 'string', enum: STAGES.map(s => s.label) } }, required: ['stage'] },
@@ -380,8 +380,8 @@ export async function activate(ctx) {
     return done?.status === 'done' ? { ok: true, jobId: job.id, ...done.output } : { ok: done?.status !== 'failed', jobId: job.id, text: done?.status === 'failed' ? `The people search failed: ${done.error}` : 'Still looking; the people found will wait on the company page.' };
   }
   ctx.tool({ name: 'crm_people_find', agents: ['closer', 'scout'],
-    description: `People at one company in the owner's CRM, found only on public pages this desk reads (the company's own pages, press pages, public filings it links, news that names it). Each person is a suggestion with the page and the day it was read; nothing is saved until the owner presses Keep (or approves crm_contact_save for that one person). Never guesses a mail address, never reads sign-in networks or people-finder sites.`,
-    parameters: { type: 'object', properties: { company: { type: 'string', description: 'The company name or site as it is in the CRM' } }, required: ['company'] },
+    description: `People at one company in his CRM, found only on public pages this desk reads (its own pages, press, public filings, news). Each is a suggestion with its page and day; nothing is saved until the owner presses Keep or approves crm_contact_save for that person. Never guesses a mail address, never reads sign-in networks or people-finder sites.`,
+    parameters: { type: 'object', properties: { company: { type: 'string', description: 'Name or site as in the CRM' } }, required: ['company'] },
     async run(args, call) {
       const m = coBy(args?.company);
       if (!m.length) return { ok: false, text: `There is no company called ${clip(args?.company, 100) || 'that'} in the CRM. Add it first, with its site.` };
@@ -423,8 +423,8 @@ export async function activate(ctx) {
     } finally { newsRunning = false; }
   }
   ctx.tool({ name: 'crm_news_follow', agents: ['scout', 'closer'],
-    description: `Follow news for a company in the owner's CRM (it needs its site), or stop. One check a day for all followed companies, at most ${NEWS_LIMITS.companies} companies. Starting to follow makes a repeating check, so the owner approves it first.`,
-    parameters: { type: 'object', properties: { company: { type: 'string' }, on: { type: 'boolean', description: 'true to follow (default), false to stop' } }, required: ['company'] },
+    description: `Follow news for a company in his CRM (it needs its site), or stop. One check a day for all followed companies, at most ${NEWS_LIMITS.companies}. Following makes a repeating check, so the owner approves it first.`,
+    parameters: { type: 'object', properties: { company: { type: 'string' }, on: { type: 'boolean', description: 'false to stop' } }, required: ['company'] },
     async run(args, call) {
       const m = coBy(args?.company);
       if (!m.length) return { ok: false, text: `There is no company called ${clip(args?.company, 100) || 'that'} in the CRM.` };

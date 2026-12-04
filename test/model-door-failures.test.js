@@ -51,17 +51,27 @@ test('plainFailure: a file-system fault, a system code, a path or program text n
   assert.equal(plainFailure(Object.assign(new Error('That chat is already running.'), { code: 'busy_chat' })).line, 'That chat is already running.', 'a desk code keeps the sentence');
 });
 
-test('out of credit or payment needed is its own plain line, never busy', async () => {
+test('out of credit or payment needed on the owner\'s own key is its own plain line, never busy', async () => {
   const f = plainFailure(Object.assign(new Error('Payment required: insufficient credits'), { status: 402 }));
   assert.equal(f.code, 'no_credit');
   assert.doesNotMatch(f.line, /busy|minute/i);
   assert.match(f.line, /credit|payment/i);
   const paid = await offlineDesk(() => new Response('{"error":{"message":"Insufficient credits"}}', { status: 402 }));
   try {
+    paid.t.core.settings.set('router.enabled', false);
+    paid.t.core.model.addKey('groq', 'test-key-groq-123456', 'Mine', { tier: 'free' });
+    paid.t.core.settings.set('model.defaultChain', ['keyed']);
     const e = await ask(paid.t).catch(x => x);
     assert.equal(plainFailure(e).code, 'no_credit', e.message);
     assert.doesNotMatch(e.message, /busy/i); assert.doesNotMatch(e.message, RAW);
   } finally { await paid.t.close(); }
+  // the built-in free hosts use no key of the owner's and charge nothing: their 402 is busy, never "out of credit"
+  const free = await offlineDesk(() => new Response('{"error":{"message":"Free limit reached: 1 reply every 45 seconds per IP."}}', { status: 402 }));
+  try {
+    const e = await free.t.core.model.chat({ messages: [{ role: 'user', content: 'Hello there' }], purpose: 'chat', deadlineMs: 5000 }).catch(x => x);
+    assert.equal(plainFailure(e).code, 'busy', e.message);
+    assert.doesNotMatch(e.message, /credit|payment/i); assert.doesNotMatch(e.message, RAW);
+  } finally { await free.t.close(); }
 });
 
 test('no internet: chat says the PC is not online, in plain words, the first time and again while the free hosts cool down', async () => {

@@ -57,8 +57,9 @@ function price(p, rate) {
   return out;
 }
 
-/** What this PC and this desk make of each pick: fits, installed, the use today and whether a Download button is right. */
-export function joinFit(data, { budgetGb = null, ocrDoor = false, installed = [], rate = 1 } = {}) {
+/** What this PC and this desk make of each pick: fits, installed, the use today and whether a Download button is right.
+ *  wait: (gb) => { usable, line }, the expected wait per answer on this PC (hardware.js answerWait). */
+export function joinFit(data, { budgetGb = null, ocrDoor = false, installed = [], rate = 1, wait = null } = {}) {
   const have = new Set([...installed].map(norm));
   const lost = (p) => p.engine && !ENGINE_IDS.has(p.engine);
   const use = (p) => lost(p) && p.kind !== 'ollama' ? 'link-only' : p.needs === 'ocr' && !ocrDoor && p.use === 'works' ? 'after-build' : p.use;
@@ -71,7 +72,9 @@ export function joinFit(data, { budgetGb = null, ocrDoor = false, installed = []
         const u = use(p); const isIn = p.kind === 'ollama' && have.has(norm(p.tag));
         const engineId = p.engine && !lost(p) ? p.engine : null;
         // the licence is shown, never a reason to hide or refuse a download: the owner decides
-        return { ...p, use: u, fits, installed: isIn, canDownload: p.kind === 'ollama' && u !== 'link-only' && fits !== false && !isIn,
+        // fitting in memory is not being usable: the expected wait per answer on this PC (wait(gb), from the hardware scan)
+        const w = fits && typeof wait === 'function' && p.gb != null ? wait(p.gb) : null;
+        return { ...p, use: u, fits, installed: isIn, usable: w ? w.usable : null, waitLine: w?.line || null, canDownload: p.kind === 'ollama' && u !== 'link-only' && fits !== false && !isIn,
           engineId, canEngine: !!engineId && u !== 'link-only' && fits !== false };
       }),
       online: c.online.map(p => ({ ...p, use: use(p), price: price(p, rate) })),

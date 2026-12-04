@@ -659,7 +659,9 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
     async stop() {
       unguard();
       for (const inc of [...incognitoSpaces]) await dropIncognito(inc);   // carry spend, drop RAM, wipe scratch before shutdown
-      await panic.stopAll('Shutting down').catch(() => {});
+      // a normal stop (the stop signal, stop.bat's note, a restart) is recorded as such, never as a Panic the owner pressed
+      for (const s of spaces) { try { s.core.approval.cancelAll('aborted'); s.core.approval.activity({ action: 'desk.stop', title: 'AP Desk stopped', how: 'normal stop' }); } catch {} }   // requests still waiting: cancelled by the stop, not by Panic
+      await panic.shutdown('Shutting down').catch(() => {});
       const all = [...spaces].reverse(); spaces.clear();
       for (const s of all) await s.stop();   // Panic's stop hooks of every space ran just above
       await phone.stop();

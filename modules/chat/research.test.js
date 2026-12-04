@@ -134,13 +134,15 @@ test('Stop stops a research turn while it reads; the time limit ends the reading
   } finally { await d.t.close(); }
 });
 
-test('a table file still wins over the research turn', async () => {
-  const { t, order } = await researchDesk();
+test('a table file ask: the plan prompt says a thing a tool makes is not a research turn; with the plan saying so, the file tool runs', async () => {
+  const { PLAN_SYSTEM } = await import('./research.js');
+  assert.match(PLAN_SYSTEM, /an ask to make something a tool makes \(a file, a table file or document/);
+  const { t, order } = await researchDesk({ plan: { needsFacts: false, parts: [] } });
   try {
-    t.core.modules.tools.set('table_file', { module: 'office', name: 'table_file', description: 'table', parameters: { type: 'object', properties: {} }, async run() { return { ok: true, path: 'tables/x.xlsx', name: 'x.xlsx' }; } });
+    t.core.modules.tools.set('table_file', { module: 'office', name: 'table_file', description: 'table', parameters: { type: 'object', properties: {} }, async run() { order.push('table_file'); return { ok: true, path: 'tables/x.xlsx', name: 'x.xlsx' }; } });
     await t.call('/api/m/chat/chats/dm-coder/send', { body: { text: 'Compare VR200, GB200 and H100 into a table file.' } });
-    await waitReply(t, 'dm-coder');
-    assert.ok(!order.includes('plan'));
+    const { last } = await waitReply(t, 'dm-coder');
+    assert.ok(order.includes('plan')); assert.equal(last.meta.research, undefined, 'the plan said no research turn');
   } finally { await t.close(); }
 });
 

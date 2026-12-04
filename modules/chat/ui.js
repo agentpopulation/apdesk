@@ -388,20 +388,21 @@ async function render(el, ui, route) {
     const waitEl = live && m.meta?.wait ? h('span', { class: 'wait', 'data-wait': JSON.stringify(m.meta.wait) }, waitLine(m.meta.wait)) : null;
     const note = m.meta?.planNote ? h('div', { class: 'rec', 'data-plan-note': '' }, m.meta.planNote) : null;   // one quiet line: no plan, answered directly
     const notice = !live && m.meta?.notice ? h('div', { class: 'rec', 'data-model-notice': '' }, m.meta.notice) : null;   // one plain line: the door handed the ask to another model
+    const missed = !live && m.meta?.missedNote ? h('div', { class: 'rec', 'data-missed-note': '' }, m.meta.missedNote) : null;   // the desk's own line: what was asked for and not made, and why
     const body = text ? mdc(text) : live ? h('div', { class: 'waiting' }, h('span', { class: 'typing' }, h('span'), h('span'), h('span')), waitEl) : null;
     const tagText = footTag(m);
     const foot = tagText ? pill(tagText, tagText === 'Offline' ? 'wait' : 'stop') : null;
     const speak = !live && text && window.apdVoice?.speak ? btn('Read aloud', { kind: 'ghost sm', onClick: () => window.apdVoice.speak(text) }) : null;
     const rate = !live && m.status === 'done' && !m.meta?.posted ? answerRating(m) : null;   // a welcome note or a module's own line is not rated
-    return h('div', { class: 'msg it' + (wide ? ' wide' : '') + (hasTable(text) ? ' tbl' : ''), 'data-role': 'assistant', 'data-agent-id': m.agentId || '', 'data-status': m.status, dataset: { id: m.id } }, who, note, body, notice, stepsEl, ...(m.cards || []).map(c => cardEl(c, m)), foot || speak || rate ? h('div', { class: 'foot' }, foot, h('span', { class: 'sub time', style: { fontSize: '11px' } }, fmt.time(m.at)), rate, speak) : null);
+    return h('div', { class: 'msg it' + (wide ? ' wide' : '') + (hasTable(text) ? ' tbl' : ''), 'data-role': 'assistant', 'data-agent-id': m.agentId || '', 'data-status': m.status, dataset: { id: m.id } }, who, note, body, notice, missed, stepsEl, ...(m.cards || []).map(c => cardEl(c, m)), foot || speak || rate ? h('div', { class: 'foot' }, foot, h('span', { class: 'sub time', style: { fontSize: '11px' } }, fmt.time(m.at)), rate, speak) : null);
   }
 
   // ---------- cards
-  const runAction = async (a, extra = null) => {
+  const runAction = async (a, extra = null, replyId = null) => {
     if (a.go) { if (String(a.go).startsWith('#')) location.hash = a.go; else ui.go(...String(a.go).split('/')); return; }
     if (a.stopAsk) { try { await api(API + `chats/${chat.id}/stop`, { method: 'POST' }); toast('Fine. Ask again when you want it.'); } catch (e) { toast(e.message, 'err'); } return; }
     if (a.nameAgent) { await nameAgent(a.nameAgent); return; }
-    if (a.retry || a.direct) { try { await api(API + `chats/${chat.id}/retry`, { method: 'POST', body: a.direct ? { direct: true } : {} }); setRunning(true); } catch (e) { toast(e.message, 'err'); } return; }
+    if (a.retry || a.direct) { try { await api(API + `chats/${chat.id}/retry`, { method: 'POST', body: { ...(a.direct ? { direct: true } : {}), ...(replyId != null ? { replyId } : {}) } }); setRunning(true); } catch (e) { toast(e.message, 'err'); } return; }
     if (!a.tool) return;
     // row actions: '$row' in the args stands for that row's id (rowIds beside rows); without it the row itself rides along
     let args = a.args && typeof a.args === 'object' ? a.args : {};
@@ -419,7 +420,7 @@ async function render(el, ui, route) {
     repaintSoon();
   }
   // a "Give me a name" button shows only while that agent has no own name
-  const actionBtns = (actions, extra) => (actions || []).filter(a => a && a.label && (a.tool || a.go || a.retry || a.stopAsk || a.direct || (a.nameAgent && !ownNameOf(a.nameAgent)))).map(a => btn(a.label, { kind: 'ghost sm', onClick: (ev) => { ev.currentTarget.disabled = true; runAction(a, extra); } }));
+  const actionBtns = (actions, extra, replyId = null) => (actions || []).filter(a => a && a.label && (a.tool || a.go || a.retry || a.stopAsk || a.direct || (a.nameAgent && !ownNameOf(a.nameAgent)))).map(a => btn(a.label, { kind: 'ghost sm', onClick: (ev) => { ev.currentTarget.disabled = true; runAction(a, extra, replyId); } }));
   function cardEl(c, m) {
     const el = cardInner(c, m);
     if (el instanceof Element) el.setAttribute('data-card', String(c.kind || 'text'));
@@ -482,7 +483,7 @@ async function render(el, ui, route) {
           h('div', { class: 'row' }, h('b', null, c.title || 'Report'), (c.sources || []).length ? pill(`${c.sources.length} ${c.sources.length === 1 ? 'source' : 'sources'}`) : null, h('span', { class: 'grow' }),
             c.go || c.path ? btn('Open', { kind: 'sm', onClick: () => { if (c.go) location.hash = c.go; else openFile(c.path); } }) : null),
           c.summary ? h('div', { style: { marginTop: '6px' } }, mdc(c.summary)) : null);
-        case 'actions': return h('div', { class: 'act' }, actionBtns(c.actions));
+        case 'actions': return h('div', { class: 'act' }, actionBtns(c.actions, null, m?.id ?? null));
         case 'answer-length': return lengthCard(c);
         default: return h('div', { class: 'card' }, mdc(c.text || c.summary || c.title || ''));
       }

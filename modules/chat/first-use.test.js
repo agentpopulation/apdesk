@@ -137,6 +137,8 @@ test('a different ask, the same ask in another chat, or the same ask after an ho
   try {
     await coordinatorAnswers(t);
     leadsFake(t, runs);
+    // the finished search posts its result in the chat (text the owner did not type): the next start there asks once first
+    const cards = []; t.core.events.on((type, a) => { if (type === 'approval' && a?.status === 'pending' && a.action === 'custom') { cards.push(a); setTimeout(() => t.core.approval.decide(a.id, 'approve'), 0); } });
     await t.call('/api/m/chat/chats/sales-room/send', { body: { text: ASK } }); await waitReply(t, 'sales-room');
     await t.call('/api/m/chat/chats/sales-room/send', { body: { text: 'Find 20 leads: bakeries in Mumbai' } }); await waitReply(t, 'sales-room');
     assert.equal(runs.length, 2, 'a different ask');
@@ -146,6 +148,7 @@ test('a different ask, the same ask in another chat, or the same ask after an ho
     for (const j of t.core.jobs.list({ limit: 10 })) if (j.chatId === 'sales-room') t.core.storage.run('UPDATE jobs SET finished = ? WHERE id = ?', new Date(Date.now() - 61 * 60000).toISOString(), j.id);
     await t.call('/api/m/chat/chats/sales-room/send', { body: { text: ASK } }); await waitReply(t, 'sales-room');
     assert.equal(runs.length, 4, 'after an hour');
+    assert.ok(cards.every(c => /read text you did not write/.test(c.detail || '')), 'only the outside-content card');
   } finally { await t.close(); }
 });
 
@@ -172,10 +175,10 @@ test('a finished task for the same ask is not started again; a failed one is', a
 });
 
 // ---------- 4. the hand-off follows the kind of work
-test('a background task for a leads ask goes to the agent whose role is leads, not to research; with that agent retired, the Coordinator does it and says so', async () => {
+test('a background task for a leads ask goes to the agent the model named; with that agent retired, the Coordinator does it and says so', async () => {
   const runs = [];
   const LEADS = 'Make this a background task: Find 20 leads with sources for my product';
-  const script = (b) => (b.tools || []).some(x => x.function.name === 'task_create') && !b.messages.some(m => m.role === 'tool') ? { toolCalls: [{ name: 'task_create', args: { prompt: 'Find 20 leads with sources for my product', agentId: 'scout' } }] } : 'Started.';
+  const script = (b) => (b.tools || []).some(x => x.function.name === 'task_create') && !b.messages.some(m => m.role === 'tool') ? { toolCalls: [{ name: 'task_create', args: { prompt: 'Find 20 leads with sources for my product', agentId: 'closer' } }] } : 'Started.';
   const t = await testDesk({ modules: ['chat', 'agents'], script });
   try {
     await coordinatorAnswers(t);
@@ -191,17 +194,14 @@ test('a background task for a leads ask goes to the agent whose role is leads, n
   } finally { await t.close(); }
 });
 
-test('"Find 20 leads with sources" opens lead search and not deep research; a research ask with sources still opens research', async () => {
-  const { heavyAsked } = await import('./coordinator.js');
-  for (const s of ['Find 20 leads with sources', 'Find 20 leads with sources for my product', 'Make this a background task: Find 20 leads with sources for my product', 'Find 5 leads with sources: bakeries in Pune']) assert.deepEqual([...heavyAsked(s)], ['leads'], s);
-  for (const s of ['Research this topic and cite sources', 'Give me a cited report', 'Write about solar cells with sources']) assert.deepEqual([...heavyAsked(s)], ['research'], s);
+test('"Find 20 leads with sources": lead search and deep research are both offered; which one runs is the model\'s choice', async () => {
   const offered = [];
   const t = await testDesk({ modules: ['chat', 'agents'], script: (b) => { offered.push((b.tools || []).map(x => x.function.name)); return 'ok'; } });
   try {
     await coordinatorAnswers(t);
     for (const [name, module] of [['leads_find', 'sales'], ['research_deep', 'research']]) t.core.modules.tools.set(name, { module, name, description: name, parameters: { type: 'object', properties: {} }, async run() { return { ok: false }; } });
     await t.call('/api/m/chat/chats/sales-room/send', { body: { text: 'Find 20 leads with sources' } }); await waitReply(t, 'sales-room');
-    assert.ok(offered[0].includes('leads_find')); assert.ok(!offered[0].includes('research_deep'));
+    assert.ok(offered[0].includes('leads_find')); assert.ok(offered[0].includes('research_deep'));
   } finally { await t.close(); }
 });
 
@@ -212,13 +212,13 @@ test('a desk set to the US shows a chat reply\'s time and a lead\'s value in its
     [{ timeZone: 'America/New_York', locale: 'en-US', currency: 'USD' }, /10:30\s?AM/, '$1,234', /\(America\/New_York\)\. Currency: USD\./],
     [{ timeZone: 'Asia/Kolkata', locale: 'en-IN', currency: 'INR' }, /9:00\s?pm/i, '₹1,234', /\(Asia\/Kolkata\)\. Currency: INR\./]]) {
     const runs = []; const prompts = [];
-    const t = await testDesk({ modules: ['chat', 'agents', 'sales'], script: (b) => { prompts.push(b.messages.map(m => m.content).join('\n')); return callsLeads(b); } });
+    const t = await testDesk({ modules: ['chat', 'agents', 'sales'], script: (b) => { prompts.push(b.messages.map(m => m.content).join('\n')); return /You plan how the desk answers/.test(String(b.messages[0].content)) ? '{"groups": ["deals"], "needsFacts": false, "parts": []}' : callsLeads(b); } });
     try {
       await coordinatorAnswers(t);
       for (const [k, v] of Object.entries(place)) t.core.settings.set(k, v);
       leadsFake(t, runs);
       await t.call('/api/m/chat/chats/sales-room/send', { body: { text: ASK } }); await waitReply(t, 'sales-room');
-      assert.match(prompts[0], wantPrompt, place.timeZone);
+      assert.match(prompts.find(p => !/You plan how the desk answers/.test(p)), wantPrompt, place.timeZone);
       for (const j of t.core.jobs.list({ limit: 10 })) t.core.storage.run('UPDATE jobs SET finished = ? WHERE id = ?', new Date(Math.max(Date.parse(at), Date.now() - 50 * 60000)).toISOString(), j.id);
       const fin = t.core.jobs.list({ limit: 10 })[0].finished;
       await t.call('/api/m/chat/chats/sales-room/send', { body: { text: ASK } });

@@ -66,18 +66,18 @@ test('work meant for a retired agent: the Coordinator does it and says so in one
   } finally { await t.close(); }
 });
 
-test('C1, A3 and C4: agents are told the real team; a file ask in Everyone with no Coder hired is made by the Manager, not handed to the Coder', async () => {
-  const made = []; const sys = {};
+test('C1, A3 and C4: agents are told the real team; a file ask in Everyone with no Coder hired is made by the Manager when the members pass, never handed to the Coder', async () => {
+  const made = []; const sys = {}; let salesGoes = true;
   const ASK = 'Make me an Excel table of my price list: Masala chai ₹40, Filter coffee ₹60, Samosa ₹25 and Veg sandwich ₹90.';
   const t = await testDesk({ modules: ['chat', 'agents'], script: (b) => {
     const s = String(b.messages[0].content);
     if (/You plan how the desk answers/.test(s)) return '{"needsFacts": false, "parts": []}';
-    if (/GO or PASS/.test(s)) return /^You are the Sales expert/.test(s) && /price list/.test(String(b.messages.at(-1).content)) ? 'GO' : 'PASS';
+    if (/GO or PASS/.test(s)) return salesGoes && /^You are the Sales expert/.test(s) && /price list/.test(String(b.messages.at(-1).content)) ? 'GO' : 'PASS';
     if (/You sum up a group chat turn/.test(s)) return 'Sales expert: a note. Manager: the file.';
     const who = (s.match(/^You are the (.+?) on the owner's team/) || [])[1] || '?';
     sys[who] = s;
     if (b.messages.some(m => m.role === 'tool')) return 'The table file is ready.';
-    if ((b.tools || []).some(x => x.function.name === 'table_file')) return { toolCalls: [{ name: 'table_file', args: { title: 'Price list', columns: ['Item', 'Price (₹)'], rows: [['Masala chai', '40'], ['Filter coffee', '60'], ['Samosa', '25'], ['Veg sandwich', '90']] } }] };
+    if ((b.tools || []).some(x => x.function.name === 'table_file') && /price list/.test(String(b.messages.at(-1).content))) return { toolCalls: [{ name: 'table_file', args: { title: 'Price list', columns: ['Item', 'Price (₹)'], rows: [['Masala chai', '40'], ['Filter coffee', '60'], ['Samosa', '25'], ['Veg sandwich', '90']] } }] };
     return 'Prices look fine for a tea stall.';
   } });
   try {
@@ -89,10 +89,16 @@ test('C1, A3 and C4: agents are told the real team; a file ask in Everyone with 
     assert.ok(sys.Manager, 'the Manager answered');
     assert.doesNotMatch(sys.Manager, /\bCoder\b|Operations expert/, 'no role that is not hired is named to the Manager');
     assert.match(sys.Manager, /Your team: .*Researcher.*Sales expert/);
-    // the file ask: the Sales expert goes, the file tool's own role is not hired, so the Manager makes the file itself
+    // the file ask, the Sales expert chooses to answer: it is told the real team; the owner's words add no Manager turn (the
+    // file tool is not the Sales expert's, so no file is made here: who makes what is the model's choice, never a word rule)
     await t.call('/api/m/chat/chats/everyone/send', { body: { text: ASK } });
     await settle(t, 'everyone');
-    assert.equal(made.length, 1, 'the file was made');
     assert.match(sys['Sales expert'], /Your team: /); assert.doesNotMatch(sys['Sales expert'], /\bCoder\b/);
+    assert.equal(made.length, 0, 'no Manager turn is added because of the words');
+    // every member passes: the Manager answers alone with its own tools and makes the file itself; nothing goes to the Coder
+    salesGoes = false; delete sys.Manager;
+    await t.call('/api/m/chat/chats/everyone/send', { body: { text: ASK } });
+    await settle(t, 'everyone');
+    assert.equal(made.length, 1, 'the file was made'); assert.ok(sys.Manager, 'by the Manager');
   } finally { await t.close(); }
 });

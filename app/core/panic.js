@@ -23,12 +23,18 @@ export class Panic {
   onStop(fn) { this._hooks.add(fn); return () => this._hooks.delete(fn); }
   onChange(fn) { this._listeners.add(fn); return () => this._listeners.delete(fn); }
   async stopAll(reason = 'Panic') {
+    const results = await this.shutdown(reason);
+    for (const fn of this._listeners) { try { fn(this.state()); } catch {} }
+    return results;
+  }
+  /** The desk's own normal stop: everything stops as with Panic, but the Panic listeners are not told, so nothing records
+   *  or shows a Panic the owner did not press (the desk records its stop itself). */
+  async shutdown(reason = 'Shutting down') {
     this.halted = true; this.reason = reason; this.at = new Date().toISOString();
     const ac = this._ac; this._ac = new AbortController();   // the next run gets a fresh signal after Resume
     ac.abort('halted');
     const results = [];
     for (const fn of this._hooks) { try { results.push(await Promise.race([fn(reason), new Promise(r => setTimeout(r, 3000))])); } catch (e) { results.push({ error: e.message }); } }
-    for (const fn of this._listeners) { try { fn(this.state()); } catch {} }
     return results;
   }
   resume() { this.halted = false; this.reason = null; for (const fn of this._listeners) { try { fn(this.state()); } catch {} } }

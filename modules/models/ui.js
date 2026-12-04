@@ -606,7 +606,7 @@ export const pages = {
         const name = local ? (p.tag || p.file || p.repo) : p.model;
         const [useWord, useKind] = USE_WORDS[p.use] || [p.use, ''];
         const facts = local
-          ? [sizeText(p.gb), p.fits === true ? 'fits this PC' : p.fits === false ? 'Too large for this PC' : 'fit not known', p.kind === 'ollama' ? 'from Ollama' : p.file ? `file from ${p.repo}` : 'from Hugging Face', p.released ? 'released ' + day(p.released) : null]
+          ? [sizeText(p.gb), p.fits === true ? (p.usable === false ? 'fits in memory, too slow on this PC' : 'fits this PC') : p.fits === false ? 'Too large for this PC' : 'fit not known', p.kind === 'ollama' ? 'from Ollama' : p.file ? `file from ${p.repo}` : 'from Hugging Face', p.released ? 'released ' + day(p.released) : null]
           : [p.providerName || p.provider, priceText(p, d.currency)];
         const inEngine = !!(p.engineId && st.eng?.model?.here && st.eng.model.id === p.engineId);
         const job = local && Object.values(st.jobs).find(x => x.input?.model === p.tag && ['running', 'waiting'].includes(x.status));
@@ -623,6 +623,7 @@ export const pages = {
           ui.h('div', null, ui.h('b', null, name), ui.h('span', { class: 'd' }, facts.filter(Boolean).join(' · ')),
             ui.h('span', { class: 'd' }, ui.h('span', { class: 'mdl-use ' + useKind }, useWord), p.note ? ' · ' + p.note : ''),
             ui.h('span', { class: 'd' }, `${p.maker ? p.maker + ': ' : ''}${p.said}`),
+            p.waitLine ? ui.h('span', { class: 'd', 'data-apd': 'dl-wait' }, p.waitLine) : null,
             local || p.licence ? ui.h('span', { class: 'd', 'data-apd': 'dl-licence' }, lic) : null,
             ui.h('span', { class: 'd mdl-src' }, `As listed by its maker on ${day(p.checked)}; not yet tried on this desk. ${p.use === 'link-only' ? 'Where to get it' : 'Source'}: ${p.source}`)),
           right);
@@ -670,9 +671,10 @@ export const pages = {
         const m = e.model || plan.model; const here = e.phase === 'ready' || e.phase === 'running' || e.phase === 'stopped' || e.phase === 'starting';
         // every model in the list, with its size and the memory it needs; one too large for this PC can be chosen after one warning
         const pick = ui.h('select', { 'aria-label': 'Model for this PC', 'data-apd': 'engine-model' }, plan.model ? null : ui.h('option', { value: '', selected: true, disabled: true }, 'Choose a model'),
-          ...(plan.choices || []).map(c => ui.h('option', { value: c.id, 'data-fits': String(!!c.fits), selected: c.id === (plan.model?.id) }, `${c.name} · ${c.sizeText} · needs about ${c.needsGb} GB${c.fits ? (c.id === plan.recommended ? ' · best fit' : '') : ' · more than this PC has'}`)));
+          ...(plan.choices || []).map(c => ui.h('option', { value: c.id, 'data-fits': String(!!c.fits), selected: c.id === (plan.model?.id) }, `${c.name} · ${c.sizeText} · needs about ${c.needsGb} GB${c.fits ? (c.usable === false ? ' · fits in memory, too slow here' : c.id === plan.recommended ? ' · best fit' : '') : ' · more than this PC has'}`)));
         pick.onchange = async () => {
           const c = (plan.choices || []).find(x => x.id === pick.value);
+          if (c && c.fits && c.usable === false && !await ui.confirm(c.wait, { title: `Choose ${c.name}?`, ok: 'Choose it' })) { pick.value = plan.model?.id || ''; return; }
           if (c && !c.fits && !await ui.confirm('This model needs more memory than this PC has. It may be very slow or not start.', { title: `Choose ${c.name}?`, ok: 'Choose it' })) { pick.value = plan.model?.id || ''; return; }
           try { await ui.api('local-engine/choose', { body: { model: pick.value } }); st.plan = null; await drawEngine(); } catch (err) { ui.toast(err.message, 'err'); }
         };
@@ -692,6 +694,7 @@ export const pages = {
           ui.h('div', { class: 'sub' }, facts),
           eng ? ui.h('div', { class: 'sub' }, eng) : null,
           hwLine ? ui.h('div', { class: 'sub' }, hwLine) : null,
+          m?.wait || plan.model?.wait ? ui.h('p', { class: plan.model?.usable === false ? 'mdl-warn' : 'sub', 'data-apd': 'engine-wait' }, plan.model?.wait || m.wait) : null,
           plan.note ? ui.h('p', { class: 'sub', 'data-apd': 'engine-note' }, plan.note) : null,
           plan.freeNote && !here ? ui.h('p', { class: 'sub', 'data-apd': 'engine-free' }, plan.freeNote) : null,
           plan.warning && !here ? ui.h('p', { class: 'mdl-warn', 'data-apd': 'engine-warning' }, plan.warning) : null,

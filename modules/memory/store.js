@@ -70,9 +70,10 @@ export class Store {
     const kind = patch.kind && KINDS.includes(patch.kind) ? patch.kind : cur.kind;
     const keys = patch.keys != null ? String(patch.keys) : cur.keys;
     const weight = patch.weight != null ? Math.max(0.05, Math.min(3, Number(patch.weight))) : cur.weight;
+    const source = patch.source != null ? String(patch.source) : cur.source;   // where the text came from, when a change brings new text
     const vecReset = text !== cur.text;
     this.db.transaction(() => {
-      this.db.run(`UPDATE m_memory_items SET text = ?, kind = ?, keys = ?, weight = ?, updated = ?${vecReset ? ', vec = NULL, vec_model = NULL' : ''} WHERE id = ?`, text, kind, keys, weight, nowIso(), cur.id);
+      this.db.run(`UPDATE m_memory_items SET text = ?, kind = ?, keys = ?, weight = ?, source = ?, updated = ?${vecReset ? ', vec = NULL, vec_model = NULL' : ''} WHERE id = ?`, text, kind, keys, weight, source, nowIso(), cur.id);
       this.db.run('DELETE FROM m_memory_fts WHERE rowid = ?', cur.id);
       this.db.run('INSERT INTO m_memory_fts (rowid, text, keys) VALUES (?, ?, ?)', cur.id, text, keys);
     });
@@ -85,7 +86,10 @@ export class Store {
       for (const o of otherIds) { if (Number(o) === Number(keepId)) continue; this.db.run('UPDATE m_memory_items SET merged_into = ?, updated = ? WHERE id = ?', Number(keepId), nowIso(), Number(o)); this.db.run('DELETE FROM m_memory_fts WHERE rowid = ?', Number(o)); }
     });
     const kept = this.db.get('SELECT * FROM m_memory_items WHERE id = ?', Number(keepId));
-    return this.update(keepId, { text: text || kept.text, weight: Math.min(3, kept.weight + 0.2 * otherIds.length) });
+    // the joined text holds every row's words: it is the owner's own only when every row was ('owner' or 'chat-own')
+    const srcs = [kept, ...otherIds.map(o => this.db.get('SELECT source FROM m_memory_items WHERE id = ?', Number(o)))].filter(Boolean).map(r => r.source);
+    const source = srcs.some(x => x !== kept.source) && !srcs.every(x => x === 'owner' || x === 'chat-own') ? 'chat' : kept.source;
+    return this.update(keepId, { text: text || kept.text, weight: Math.min(3, kept.weight + 0.2 * otherIds.length), source });
   }
   forgetAll(agentId) {
     if (agentId === undefined) { this.db.transaction(() => { this.db.run('DELETE FROM m_memory_fts'); this.db.run('DELETE FROM m_memory_items'); }); return; }

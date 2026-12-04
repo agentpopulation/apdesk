@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeStore, SEED_GROUPS, EVERYONE, EVERYONE_LINE } from './store.js';
-import { makeCoordinator, cardKey, RESEARCH_JOBS, deliverableFor, NOT_NOW, costOfCalls } from './coordinator.js';
+import { makeCoordinator, cardKey, RESEARCH_JOBS, deliverableFor, NOT_NOW, costOfCalls, doneOf } from './coordinator.js';
 import { aboutOf, clipAbout, ABOUT_KEY, ASK_ABOUT, ASK_ABOUT_SITE, savedLine, siteAddressOf, siteProposal } from './business.js';
 import { dropFileClaims, previewText, cutAtWord, bareStart, BARE_LINES, NEXT_LINE } from './ui-text.js';
 import { commandsOf, commandIn, commandReply } from './ui-commands.js';
 import { who as whoOf } from './ui-names.js';
+import { ownResult } from './outside.js';
 
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|js|mjs|ts|py|html?|css|xml|ya?ml|ini|log|sql|sh|bat|ps1|rtf)$/i;
 
@@ -71,7 +72,8 @@ export async function activate(ctx) {
       const chat = resolveChat(job.chatId); if (!chat) return;
       let status = job.status === 'interrupted' ? 'stopped' : job.status;
       // a task whose own turn did not do what it was asked did not finish, whatever its job's runner recorded
-      const unfinished = status === 'done' && job.kind === 'tasks.run' ? store.messages(chat.id, { limit: 60 }).find(m => m.meta?.jobOf === job.id && m.meta?.unfinished)?.meta.unfinished : null;
+      // (a turn whose tools did the work and whose model then stopped did finish: workDone)
+      const unfinished = status === 'done' && job.kind === 'tasks.run' ? store.messages(chat.id, { limit: 60 }).find(m => m.meta?.jobOf === job.id && m.meta?.unfinished && !m.meta?.workDone)?.meta.unfinished : null;
       if (unfinished) { status = 'failed'; job = { ...job, status: 'failed', error: unfinished }; }
       const hit = store.findProgress(chat.id, { jobId: job.id });
       if (!hit && !['running', 'waiting'].includes(status)) return finish(chat, job, null);
@@ -99,7 +101,8 @@ export async function activate(ctx) {
     const text = typeof out?.text === 'string' && modelWrote(job) ? dropFileClaims(raw, written).text : raw;
     if (!cards.length && !text) return;
     if (store.messages(chat.id, { limit: 60 }).some(m => m.meta?.jobResult === job.id)) return;   // already posted (restart)
-    const m = store.add(chat.id, { role: 'assistant', agentId: job.agentId || 'coordinator', text, cards, label: out.label || null, meta: { jobResult: job.id } });
+    // a job's result may carry text from pages, mail or files: a later turn that reads it in the history is outside (outside.js)
+    const m = store.add(chat.id, { role: 'assistant', agentId: job.agentId || 'coordinator', text, cards, label: out.label || null, meta: { jobResult: job.id, outside: true } });
     store.touch(chat.id, text || job.title); bus.emitMessage(m); emit({ type: 'chats' });
   }
 
@@ -235,7 +238,7 @@ export async function activate(ctx) {
   function runCommand(c, cmd, typed, agentId) {
     const um = store.add(c.id, { role: 'user', text: typed, meta: { command: cmd.name } }); bus.emitMessage(um);
     if (c.title === 'New chat') store.rename(c.id, cutAtWord(typed, 48));
-    let reply = store.add(c.id, { role: 'assistant', agentId, text: '', status: 'streaming', meta: { command: cmd.name, moduleName: cmd.moduleName || null, posted: true } }); bus.emitMessage(reply);
+    let reply = store.add(c.id, { role: 'assistant', agentId, text: '', status: 'streaming', meta: { command: cmd.name, moduleName: cmd.moduleName || null, posted: true, outside: true } }); bus.emitMessage(reply);   // a module's answer may carry a page's or a mail's text: later turns read it as outside
     const ac = new AbortController(); const signal = ctx.panic.child(ac.signal);
     co.running.set(c.id, { ac, replyId: reply.id }); emit({ type: 'running', chatId: c.id, on: true });
     (async () => {
@@ -315,8 +318,15 @@ export async function activate(ctx) {
     const c = resolveChat(params.id); if (!c) return ctx.json(res, { error: 'That chat is gone.' }, 404);
     if (co.running.has(c.id)) return ctx.json(res, { error: 'A reply is still coming in this chat. Stop it first.' }, 409);
     if (ctx.panic.halted) return ctx.json(res, { error: 'Everything is stopped. Press Resume first.', code: 'halted' }, 503);
-    const last = store.messages(c.id, { limit: 60 }).filter(m => m.role === 'user' && m.text && !m.meta?.action).at(-1);
+    const recent = store.messages(c.id, { limit: 60 });
+    const last = recent.filter(m => m.role === 'user' && m.text && !m.meta?.action).at(-1);
     if (!last) return ctx.json(res, { error: 'There is nothing to try again.' }, 400);
+    // Try again re-runs the newest ask, so it stands only under the newest reply, and only when that reply made nothing:
+    // a button left under an older reply, or under a reply whose steps already made something, does not run work again
+    const since = recent.filter(m => m.role === 'assistant' && m.id > last.id);   // the replies to the newest ask (one per member in a group)
+    const pressed = body?.replyId != null ? since.find(m => String(m.id) === String(body.replyId)) : since.at(-1);
+    if (!pressed) return ctx.json(res, { error: 'This Try again belongs to an older reply, so nothing was run again. Ask again in your own words, or use the newest reply.', code: 'not_newest' }, 409);
+    if (since.some(m => doneOf(m.meta?.steps || []).length)) return ctx.json(res, { error: 'This reply already made something, so it was not run again. Ask again in your own words if you want more.', code: 'already_done' }, 409);
     // direct: "Answer without the pages" under a research turn the pages did not answer: the ordinary turn, no research
     const direct = body?.direct === true;
     co.turn(c.id, last.text, { again: true, preferTools: !direct, noResearch: direct }).catch(e => ctx.log('retry failed', e.message));
@@ -329,6 +339,8 @@ export async function activate(ctx) {
     if (waited) { store.setSettings(c.id, { awaitBusiness: null }); emit({ type: 'chats' }); }
     ctx.json(res, { stopped: co.stop(params.id) || waited });
   });
+  /** Which module a tool runs from, and whether the owner added that module (custom). */
+  const homeOf = (n) => { const t = ctx.modules.tools().find(x => x.name === n); const m = t ? ctx.modules.list().find(x => x.id === t.module) : null; return { module: t?.module ?? null, custom: m?.custom === true }; };
   ctx.route('POST', '/chats/:id/action', async (req, res, { params, body }) => {
     const c = resolveChat(params.id); if (!c) return ctx.json(res, { error: 'That chat is gone.' }, 404);
     const tool = String(body?.tool || '');
@@ -345,7 +357,8 @@ export async function activate(ctx) {
       const cards = [out?.card, ...(Array.isArray(out?.cards) ? out.cards : [])].filter(c => c && !emitted.has(cardKey(c)));
       const cur = store.message(reply.id);
       const text = typeof out?.text === 'string' ? out.text : typeof out?.message === 'string' ? out.message : typeof out?.summary === 'string' ? out.summary : (cards.length || cur.cards.length ? '' : `Done: ${label || 'the action'}.`);
-      const m = store.update(reply.id, { text, cards: [...cur.cards, ...cards], status: 'done', meta: { steps: [{ tool, agentId, status: 'done' }] } });
+      // a tool whose result can carry outside text marks the reply, so a later turn that reads it is outside (outside.js)
+      const m = store.update(reply.id, { text, cards: [...cur.cards, ...cards], status: 'done', meta: { steps: [{ tool, agentId, status: 'done' }], ...(ownResult(tool, homeOf(tool)) ? {} : { outside: true }) } });
       bus.emitMessage(m); store.touch(c.id, text || label); ctx.json(res, { ok: true, messageId: m.id });
     } catch (e) {
       // one plain line on screen; the raw message goes to the log only
@@ -436,32 +449,37 @@ export async function activate(ctx) {
     // what Home shows under "Pick up where you left off": plain words (a value stored before the preview was cleaned is cleaned here)
     recent(n = 6) { return store.list().filter(c => c.last).slice(0, n).map(c => ({ id: c.id, title: c.title || (c.members.length === 1 ? nameOf(c.members[0]) : 'Chat'), last: cutAtWord(previewText(c.last), 140), updated: c.updated })); },
     /** What ask() takes beyond its first options: 'tools' (a list of tool names for that one turn). */
-    askTakes: ['tools'],
+    askTakes: ['tools', 'outside'],
     /** What this Chat offers other modules: ask() with a tool list, ask() giving back its cost, commands from manifests. */
     supports: ['ask.tools', 'ask.cost', 'commands', 'chat.plain'],
     /** What these model calls (call log ids, as ask() gives them back) cost: { minor, currency, known }. */
     costOf: (ids) => costOfCalls(ctx, ids),
     /** A full Coordinator turn, for schedules, channels and modules. tools: only these tool names are offered and run in it.
      *  Gives back, besides the reply, cost { minor, currency, known } and callIds (the call log rows of its model calls). */
-    async ask({ chatId, agentId, text, signal, jobId, quiet = false, note = null, tools = null } = {}) {
+    /** outside: true when the text carries content the owner did not type (a playbook's mail, files or records): the turn then
+     *  asks the owner before any tool that would start or change something (outside.js in this module). */
+    async ask({ chatId, agentId, text, signal, jobId, quiet = false, note = null, tools = null, outside = false } = {}) {
       const c = chatId ? resolveChat(chatId) : agentId ? store.direct(agentId) : store.chat('everyone');
       if (!c) throw new Error('That chat is gone.');
       // a job asking in a chat whose own reply is still finishing (it started that job) waits for it, up to two minutes
       if (co.running.has(c.id) && (jobId || signal)) { const t0 = Date.now(); while (co.running.has(c.id) && Date.now() - t0 < 120000 && !signal?.aborted) await new Promise(r => setTimeout(r, 250)); }
       const inJob = !!(jobId || signal);
-      let m = await co.turn(c.id, String(text || ''), { speaker: agentId, signal, jobId, quiet: !!quiet, note: note ? String(note).slice(0, 120) : null, inJob, allowTools: Array.isArray(tools) ? tools : null });
+      let m = await co.turn(c.id, String(text || ''), { speaker: agentId, signal, jobId, quiet: !!quiet, note: note ? String(note).slice(0, 120) : null, inJob, allowTools: Array.isArray(tools) ? tools : null, outside: outside === true });
       // A job's turn that started research is not over until the research is: it waits here (the chat stays free), and the
       // research that did not finish makes the turn unfinished.
       const started = inJob ? (m.meta?.steps || []).filter(st => st.status === 'done' && RESEARCH_JOBS.test(st.tool) && st.result?.jobId).map(st => st.result.jobId) : [];
-      if (started.length && !m.meta?.unfinished) {
+      // (a turn whose model stopped after starting it, workDone, waits too: its work is not done until the research is)
+      if (started.length && (!m.meta?.unfinished || m.meta?.workDone)) {
         if (m.meta?.jobOf) bus.postCard(c.id, { kind: 'progress', jobId: m.meta.jobOf, status: 'running', detail: 'Waiting for the research to finish' });
         const open = (id) => ['running', 'waiting'].includes(ctx.jobs.get(id)?.status);
         while (started.some(open) && !signal?.aborted) await new Promise(r => setTimeout(r, 500));
         const bad = started.map(id => ctx.jobs.get(id)).find(j => j && j.status !== 'done');
-        if (bad && !signal?.aborted) m = store.update(m.id, { meta: { ...m.meta, unfinished: `The research did not finish${bad.status === 'failed' && bad.error ? ': ' + String(bad.error).replace(/\s+/g, ' ').trim().slice(0, 200) : ` (${bad.status === 'failed' ? 'it failed' : 'it was stopped'})`}` } });
+        if (bad && !signal?.aborted) m = store.update(m.id, { meta: { ...m.meta, unfinished: `The research did not finish${bad.status === 'failed' && bad.error ? ': ' + String(bad.error).replace(/\s+/g, ' ').trim().slice(0, 200) : ` (${bad.status === 'failed' ? 'it failed' : 'it was stopped'})`}`, workDone: false } });
       }
       const callIds = Array.isArray(m.meta?.calls) ? m.meta.calls : [];
-      return { chatId: c.id, messageId: m.id, text: m.text, label: m.label, cards: m.cards, status: m.status, posted: true, unfinished: m.meta?.unfinished || null, cost: costOfCalls(ctx, callIds), callIds };
+      // a turn whose tools did the work and whose model then stopped is not unfinished for the task, schedule or playbook that
+      // asked: its text is the desk's own note of what was done, and the chat's reply keeps the mark
+      return { chatId: c.id, messageId: m.id, text: m.text, label: m.label, cards: m.cards, status: m.status, posted: true, unfinished: m.meta?.workDone ? null : m.meta?.unfinished || null, cost: costOfCalls(ctx, callIds), callIds };
     },
     /** One chat's own options ({ remember, ... }), for Memory; null when there is no such chat. */
     settings: (chatId) => store.chat(chatId)?.settings ?? null,

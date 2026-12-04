@@ -101,9 +101,9 @@ test('Known weak points: dated, and no line the Windows runs or the change of 22
   assert.match(known, /20 Nov 2026/);
   assert.match(known, /22 Nov 2026/);
   // each result named in a line carries its date
-  for (const line of known.split('\n').filter(l => /\b(passed|failed|answered|got no answer)\b/.test(l))) assert.match(line, /\b\d{1,2} Nov 2026\b/, line.slice(0, 60));
+  for (const line of known.split('\n').filter(l => /\b(passed|failed|answered|got no answer)\b/.test(l))) assert.match(line, /\b\d{1,2} (Nov|Dec) 2026\b/, line.slice(0, 60));
 });
 
 test('Known weak points name the limits a user should know', () => {
-  for (const k of [/proxy/i, /patterns over the owner's words/, /Offline/, /visual installer/, /macOS/]) assert.match(known, k, String(k));
+  for (const k of [/proxy/i, /leaves the choice of tools/, /Offline/, /visual installer/, /macOS/]) assert.match(known, k, String(k));
 });

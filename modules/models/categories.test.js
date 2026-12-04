@@ -138,3 +138,28 @@ test('the Downloads tab: chips, two columns, the use in plain words, no button o
   assert.deepEqual(posted.find(p => p[0] === 'settings'), ['settings', { 'ocr.model': 'glm-ocr:latest' }]);
   assert.ok(posted.some(p => p[0] === 'toast' && /Saved/.test(p[1])));
 });
+
+test('a pick that fits in memory but is too slow on this processor says so, with the wait per answer in plain words', async () => {
+  const { answerWait } = await import('./hardware.js');
+  const cpu4 = { cpu: { cores: 4 } };
+  const data = { checked: '2026-12-04', categories: [{ id: 'chat', name: 'Everyday chat', say: 'x', local: [pick({ tag: 'small:3b', gb: 2.2 }), pick({ tag: 'big:27b', gb: 7.7 })], online: [] }] };
+  const j = joinFit(data, { budgetGb: 9.2, wait: (gb) => answerWait(gb, cpu4) });
+  const [small, big] = j.categories[0].local;
+  assert.equal(small.fits, true); assert.equal(small.usable, true); assert.match(small.waitLine, /takes about 3 minutes per answer/);
+  assert.equal(big.fits, true, 'it fits in memory'); assert.equal(big.usable, false, 'but it is not usable here');
+  assert.match(big.waitLine, /^Fits in memory, but too slow to use on this PC's processor \(4 cores\): an ask with the desk's tools would take about 11 minutes per answer\.$/);
+  // the page shows it in plain words, no emoji and no bold beyond the pick's name
+  const lp = (o) => ({ kind: 'ollama', maker: 'Test', said: 'a model', source: 'https://ollama.com/library/x/tags', checked: '2026-12-04', use: 'works', fits: true, canDownload: true, installed: false, ...o });
+  const cats = { checked: '2026-12-04', currency: 'INR', online: true, hardware: { line: 'No graphics card. This is a rule of thumb, not a test on this PC.' }, ollama: { ok: true, models: [] }, ocr: { door: false, model: '' },
+    categories: [{ id: 'chat', name: 'Everyday chat', say: 'Answers questions.', local: [lp({ tag: 'small:3b', gb: 2.2, usable: true, waitLine: small.waitLine }), lp({ tag: 'big:27b', gb: 7.7, usable: false, waitLine: big.waitLine })], online: [] }] };
+  const answers = { 'm/models/overview': { online: true, active: [], router: { enabled: true, mode: 'builtin', shortName: 'Free API', name: 'Free API', models: [], upstreams: [], line: '' }, providers: [], testAll: null }, 'm/models/services': { services: [], many: false }, 'm/models/categories': cats };
+  const { el, click } = await page(answers);
+  await click([...el.querySelectorAll('[role=tab]')].find(b => b.textContent === 'Downloads'));
+  const rows = [...el.querySelectorAll('[data-apd=dl-row]')];
+  const bigRow = rows.find(r => /big:27b/.test(r.textContent)); const smallRow = rows.find(r => /small:3b/.test(r.textContent));
+  assert.match(bigRow.textContent, /fits in memory, too slow on this PC/); assert.doesNotMatch(bigRow.textContent, /fits this PC/);
+  assert.match(bigRow.querySelector('[data-apd=dl-wait]').textContent, /about 11 minutes per answer/);
+  assert.match(smallRow.textContent, /fits this PC/); assert.match(smallRow.querySelector('[data-apd=dl-wait]').textContent, /about 3 minutes per answer/);
+  assert.equal(bigRow.querySelectorAll('b, strong').length, 1, 'only the name is bold');
+  assert.doesNotMatch(el.textContent, /\p{Extended_Pictographic}/u);
+});

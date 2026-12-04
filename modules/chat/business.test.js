@@ -27,7 +27,7 @@ const leadsDesk = async (prompts) => {
     const offered = (b.tools || []).map(x => x.function.name);
     if (b.messages.at(-1).role === 'tool') return 'The lead search has started.';
     const ask = String(b.messages.filter(m => m.role === 'user').at(-1)?.content || '');
-    if (!offered.includes('leads_find')) return 'no tools';
+    if (!offered.includes('leads_find') || !/\bleads?\b/i.test(ask)) return 'no tools';   // the model's own choice: every tool is offered
     const named = ask.match(/leads?:\s*(.+)$/i);
     return { toolCalls: [{ name: 'leads_find', args: { query: named ? named[1] : 'companies that need my product', count: 20 } }] };
   } });

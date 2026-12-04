@@ -19,7 +19,7 @@ test('a repeating schedule from a tool asks with what repeats and how often; No 
     assert.ok(p, 'a card waits');
     assert.equal(p.action, 'schedule.repeat');
     assert.match(p.title, /repeat/i);
-    assert.match(p.detail, /Every day at 8:00 AM/); assert.match(p.detail, /brief me on the news/);
+    assert.match(p.detail, /Every day at 8:00 AM/); assert.match(p.payload.Work, /brief me on the news/, 'the whole work is on the card');
     t.core.approval.decide(p.id, 'deny');
     let out = await run;
     assert.equal(out.ok, false); assert.equal(out.decision, 'no'); assert.match(out.error, /Nothing was saved/);

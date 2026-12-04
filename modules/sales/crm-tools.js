@@ -13,7 +13,7 @@ const low = (v) => flat(v).toLowerCase();
 export const FROM_CRM = "The owner's own records in this desk's CRM (Sales). Not from the web and not from a file.";
 /** The door's action for an agent's change to a customer record: it asks at every level, inside an auto-approve window too. */
 export const RECORD_CHANGE = 'record.change';
-const WHERE = "The owner's customer records (contacts, companies, deals) live in this desk's own CRM, in Sales: not on the web and not in files.";
+const WHERE = "His customer records live in this desk's own CRM, in Sales: not on the web and not in files.";
 
 /** Digits after the point the currency has (yen 0, rupee 2); 2 when it is not known. */
 export function fractionDigits(cur) { try { return cur ? new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits : 2; } catch { return 2; } }
@@ -89,13 +89,13 @@ export function crmTools(ctx, crm, { currency }) {
   // ---------------- reading
   ctx.tool({
     name: 'crm_find',
-    description: `${WHERE} Read them with this tool: contacts, companies and deals, by words to search for, a deal stage, or deals closing in a month ("this month", "next month" or YYYY-MM, in the owner's time zone). Answers from the CRM only; nothing is read from the web. Amounts are the owner's own records.`,
+    description: `${WHERE} Read them with this tool: contacts, companies or deals, by words, a deal stage, or the month deals close. Reads only the CRM, never the web; amounts are his own records.`,
     parameters: { type: 'object', properties: {
       what: { type: 'string', enum: ['contacts', 'companies', 'deals'] },
-      query: { type: 'string', description: 'Words to find in names, mail addresses, phones, companies or deal names. Leave out to list all.' },
-      stage: { type: 'string', description: 'Deals only: a stage name, or "open" for every deal not won or lost' },
-      closing: { type: 'string', description: 'Deals only: the month they close, "this month", "next month" or YYYY-MM' },
-      limit: { type: 'integer', description: 'At most this many rows (default 50)' } }, required: ['what'] },
+      query: { type: 'string', description: 'Words in names, mail addresses, phones, companies or deal names. Leave out to list all.' },
+      stage: { type: 'string', description: 'Deals: a stage, or "open" for every deal not won or lost' },
+      closing: { type: 'string', description: 'Deals: "this month", "next month" or YYYY-MM, in his time zone' },
+      limit: { type: 'integer', description: 'Default 50' } }, required: ['what'] },
     async run(args) {
       const what = ['contacts', 'companies', 'deals'].includes(args?.what) ? args.what : 'deals';
       const limit = Math.max(1, Math.min(200, Number(args?.limit) || 50)); const q = low(args?.query);
@@ -126,12 +126,12 @@ export function crmTools(ctx, crm, { currency }) {
   // ---------------- contacts
   ctx.tool({
     name: 'crm_contact_save',
-    description: `${WHERE} Add a contact (a person) to that CRM, or change one that is there: this is how "add to my CRM" is done, not with a file. The owner approves the exact record first; the result says what was saved. Give the company by name: a company not in the CRM is added with the contact.`,
+    description: `${WHERE} Add a contact (a person) to that CRM, or change one: this is how "add to my CRM" is done, not with a file. The owner approves the exact record first. A company not in the CRM is added with the contact.`,
     parameters: { type: 'object', properties: {
-      contact: { type: 'string', description: 'To change a contact that is already there: its name or mail address (or its id from an earlier answer). Leave out to add one.' },
+      contact: { type: 'string', description: 'To change one: its name, mail address or id. Leave out to add.' },
       name: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' }, role: { type: 'string' }, city: { type: 'string' },
-      company: { type: 'string', description: 'The company name' }, notes: { type: 'string' },
-      separate: { type: 'boolean', description: 'Only when the owner said a contact with the same name is a different person: add a second one' } } },
+      company: { type: 'string', description: 'Company name' }, notes: { type: 'string' },
+      separate: { type: 'boolean', description: 'Only when the owner said a contact with the same name is a different person' } } },
     async run(args, call) {
       const fields = {}; for (const k of ['name', 'email', 'phone', 'role', 'city', 'notes']) if (typeof args?.[k] === 'string' && args[k].trim()) fields[k] = args[k].trim();
       let target = null;
@@ -166,13 +166,13 @@ export function crmTools(ctx, crm, { currency }) {
   // ---------------- companies
   ctx.tool({
     name: 'crm_company_save',
-    description: `${WHERE} Add a company to that CRM, or change one that is there. The owner approves the exact record first; the result says what was saved.`,
+    description: 'Add a company to his CRM, or change one. The owner approves the exact record first.',
     parameters: { type: 'object', properties: {
-      company: { type: 'string', description: 'To change a company that is already there: its name (or its id from an earlier answer). Leave out to add one.' },
+      company: { type: 'string', description: 'To change one: its name or id. Leave out to add.' },
       name: { type: 'string' }, site: { type: 'string' }, phone: { type: 'string' }, city: { type: 'string' }, country: { type: 'string' }, notes: { type: 'string' },
-      customer: { type: 'boolean', description: 'Mark it as a customer (a buyer). Leave out when kinds is given.' },
-      kinds: { type: 'array', items: { type: 'string' }, description: 'What the company is to the owner, all that apply: buyer (customer), seller (supplier), partner, investor, competitor, other. Replaces the kinds it had.' },
-      ourPerson: { type: 'string', description: "Who on the owner's own team looks after this company: a name from his team list, or \"me\" for the owner. Never a new name." } } },
+      customer: { type: 'boolean', description: 'A customer (buyer). Leave out when kinds is given.' },
+      kinds: { type: 'array', items: { type: 'string' }, description: 'All that apply: buyer (customer), seller (supplier), partner, investor, competitor, other. Replaces the old kinds.' },
+      ourPerson: { type: 'string', description: 'Who on his team looks after it: a name from his team list, or "me". Never a new name.' } } },
     async run(args, call) {
       const fields = {}; for (const k of ['name', 'site', 'phone', 'city', 'notes']) if (typeof args?.[k] === 'string' && args[k].trim()) fields[k] = args[k].trim();
       if (typeof args?.customer === 'boolean') fields.customer = args.customer;
@@ -207,14 +207,14 @@ export function crmTools(ctx, crm, { currency }) {
   // ---------------- deals
   ctx.tool({
     name: 'crm_deal_save',
-    description: `${WHERE} Add a deal to that CRM, or change one that is there (stage, value, close date, next step). The owner approves the exact deal first; the result says what was saved. value is in whole units of the owner's currency. Dates are YYYY-MM-DD. Link it to a contact (name or mail address) and a company that are in the CRM.`,
+    description: `${WHERE} Add or change a deal (stage, value, close date, next step). The owner approves the exact deal first. value: whole units of his currency.`,
     parameters: { type: 'object', properties: {
-      deal: { type: 'string', description: 'To change a deal that is already there: its name (or its id from an earlier answer). Leave out to add one.' },
-      title: { type: 'string', description: 'The deal name' }, value: { type: 'number' }, closeDate: { type: 'string', description: 'When it is expected to close, YYYY-MM-DD' },
-      stage: { type: 'string' }, contact: { type: 'string', description: 'Name or mail address of a contact in the CRM' }, company: { type: 'string', description: 'Company name' },
+      deal: { type: 'string', description: 'To change one: its name or id. Leave out to add.' },
+      title: { type: 'string', description: 'Deal name' }, value: { type: 'number' }, closeDate: { type: 'string', description: 'YYYY-MM-DD' },
+      stage: { type: 'string' }, contact: { type: 'string', description: 'A contact in the CRM: name or mail address' }, company: { type: 'string' },
       nextStep: { type: 'string' }, nextDate: { type: 'string', description: 'YYYY-MM-DD' }, notes: { type: 'string' },
-      track: { type: 'string', enum: ['sales', 'engagement'], description: 'New deals only: "sales" (a sale: New to Won or Lost; the default) or "engagement" (a relation with papers: First talk, NDA, MoU, Proposal, Negotiation, Contract signed, Live, Closed). It cannot change later.' },
-      separate: { type: 'boolean', description: 'Only when the owner said a deal with the same name is a different deal: add a second one' } } },
+      track: { type: 'string', enum: ['sales', 'engagement'], description: 'New deals only; fixed later. sales (default): New to Won or Lost. engagement: First talk, NDA, MoU, Proposal, Negotiation, Contract signed, Live, Closed.' },
+      separate: { type: 'boolean', description: 'Only when he said a deal with the same name is a different one' } } },
     async run(args, call) {
       let target = null;
       if (args?.deal) { const m = dealsBy(args.deal); if (!m.length) return fail(`There is no deal called ${args.deal} in the CRM. Leave out "deal" to add a new one.`); if (m.length > 1) return which('deal', flat(args.deal), m, 'deal'); target = m[0]; }
@@ -263,14 +263,14 @@ export function crmTools(ctx, crm, { currency }) {
   // ---------------- a stage move with its history row (the Sales expert only)
   ctx.tool({
     name: 'crm_stage_move', agents: ['closer'],
-    description: `${WHERE} Move a deal or an engagement to another stage (an engagement: First talk, NDA, MoU, Proposal, Negotiation, Contract signed, Live, Closed: lost, Closed: ended). It is written in the deal's history with the day, who did it, the paper's file and what is next. The owner approves the move first; the result says what was saved.`,
+    description: 'Move a deal or an engagement in his CRM to another stage; its history keeps the day, who did it, the paper and what is next. The owner approves the move first.',
     parameters: { type: 'object', properties: {
-      deal: { type: 'string', description: 'The deal or engagement name (or its id from an earlier answer)' },
-      to: { type: 'string', description: 'The stage to move to, by its name' },
-      day: { type: 'string', description: 'The day it happened, YYYY-MM-DD. Leave out for today.' },
-      by: { type: 'string', description: "Who on the owner's team did it: a name from his team list, or \"me\". Leave out for the owner." },
-      file: { type: 'string', description: 'The paper for this step (NDA, MoU, proposal, contract) as its path in Files. Leave out when there is none.' },
-      nextStep: { type: 'string', description: 'What is next' }, nextDate: { type: 'string', description: 'When the next step is due, YYYY-MM-DD' },
+      deal: { type: 'string', description: 'Name or id' },
+      to: { type: 'string', description: 'Stage name' },
+      day: { type: 'string', description: 'YYYY-MM-DD; leave out for today' },
+      by: { type: 'string', description: 'A name from his team list, or "me" (default)' },
+      file: { type: 'string', description: 'Path in Files of the paper (NDA, MoU, proposal, contract)' },
+      nextStep: { type: 'string' }, nextDate: { type: 'string', description: 'YYYY-MM-DD' },
       note: { type: 'string' } }, required: ['deal', 'to'] },
     async run(args, call) {
       const m = dealsBy(args?.deal); if (!m.length) return fail(`There is no deal or engagement called ${flat(args?.deal) || 'that'} in the CRM.`); if (m.length > 1) return which('deal', flat(args.deal), m, 'deal');
@@ -302,8 +302,8 @@ export function crmTools(ctx, crm, { currency }) {
   // ---------------- notes
   ctx.tool({
     name: 'crm_note_add',
-    description: `${WHERE} Add a dated note to a contact or a company in that CRM. The owner approves the note first.`,
-    parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['contact', 'company'] }, to: { type: 'string', description: 'The contact\'s name or mail address, or the company name (or its id from an earlier answer)' }, text: { type: 'string' } }, required: ['kind', 'to', 'text'] },
+    description: 'Add a dated note to a contact or a company in his CRM. The owner approves the note first.',
+    parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['contact', 'company'] }, to: { type: 'string', description: 'Contact name or mail address, or company name (or id)' }, text: { type: 'string' } }, required: ['kind', 'to', 'text'] },
     async run(args, call) {
       const kind = args?.kind === 'company' ? 'company' : 'contact';
       const m = kind === 'company' ? companiesBy(args?.to) : contactsBy(args?.to);

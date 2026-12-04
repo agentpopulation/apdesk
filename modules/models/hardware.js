@@ -4,6 +4,8 @@ import si from 'systeminformation';
 import { OLLAMA_PICKS, UNSAFE_NAME } from './catalog.js';
 const GiB = 1024 ** 3;
 
+/** The version of the fit and speed wording: a scan saved with older wording is taken again (models/server.js). */
+export const RULES = 2;
 export async function scan() {
   // each part may fail on its own (a processor or graphics query on Windows on ARM, say) without losing the memory figures
   const [cpu, mem, gfx, osi] = await Promise.all([si.cpu().catch(() => ({})), si.mem().catch(() => null), si.graphics().catch(() => ({ controllers: [] })), si.osInfo().catch(() => ({}))]);
@@ -15,7 +17,7 @@ export async function scan() {
   const best = gpus.filter(g => g.dedicated && g.vramGb >= 2).sort((a, b) => b.vramGb - a.vramGb)[0] || null;
   const m = readMemory(mem);
   const unified = isAppleSilicon(cpu);
-  return { at: new Date().toISOString(), cpu: { name: [cpu.manufacturer, cpu.brand].filter(Boolean).join(' '), cores: cpu.physicalCores || cpu.cores, threads: cpu.cores }, ...m, gpus, gpu: unified ? null : best, unified, os: [osi.distro, osi.release].filter(Boolean).join(' '), ...recommend({ ramGb: m.ramGb, gpu: unified ? null : best, unified }) };
+  return { at: new Date().toISOString(), rules: RULES, cpu: { name: [cpu.manufacturer, cpu.brand].filter(Boolean).join(' '), cores: cpu.physicalCores || cpu.cores, threads: cpu.cores }, ...m, gpus, gpu: unified ? null : best, unified, os: [osi.distro, osi.release].filter(Boolean).join(' '), ...recommend({ ramGb: m.ramGb, gpu: unified ? null : best, unified, cpu: { cores: cpu.physicalCores, threads: cpu.cores } }) };
 }
 
 /** The scan's memory figures (bytes) when they make sense; else the system's own count (os.totalmem, os.freemem), and which was used. */
@@ -34,11 +36,38 @@ export function readMemory(mem, sys = os) {
 export function isAppleSilicon(cpu = {}, sys = process) {
   return sys.platform === 'darwin' && (sys.arch === 'arm64' || /^apple/i.test(String(cpu.manufacturer || '')));
 }
+/** One desk answer on the processor alone, from a measurement on this desk (4 Dec 2026): Granite 4.2 3B, a 2.2 GB file, on
+ *  4 processor threads read the prompt at 41 to 69 tokens a second and wrote 3.6 to 6.9 tokens a second. The slower ends,
+ *  per GB of model file and per thread, scale it to another model and PC. An ask with the desk's tools sends about 6,000
+ *  tokens (its instructions and tools) before the model writes a word; an answer is about 150 tokens. A model that takes
+ *  longer than usableS for one such answer fits in memory but is too slow to use here. A rule of thumb, not a test. */
+export const CPU_SPEED = Object.freeze({ readPerGbThread: 23, writePerGbThread: 2, askTokens: 6000, answerTokens: 150, usableS: 300 });
+/** "under a minute", "about 3 minutes", "about 11 minutes". */
+export const minutesWords = (s) => s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`;
+/** The expected wait for one answer with the desk's tools, for a model file of `gb` GB on this PC: { seconds, usable, line }.
+ *  Only for a model that runs on the processor; with a graphics card or Apple silicon the desk has measured nothing, so
+ *  seconds and usable are null and the line says so. */
+export function answerWait(gb, hw = {}, { onGpu = !!hw?.gpu || !!hw?.unified } = {}) {
+  if (onGpu) return { seconds: null, usable: null, line: 'Runs on the graphics card, which is much faster than the processor; the desk has not measured its speed here.' };
+  const threads = Math.max(1, Number(hw?.cpu?.cores) || Number(hw?.cpu?.threads) || os.availableParallelism?.() || os.cpus().length || 1);
+  const file = Math.max(0.1, Number(gb) || 0); const C = CPU_SPEED;
+  const seconds = Math.round(C.askTokens / (C.readPerGbThread * threads / file) + C.answerTokens / (C.writePerGbThread * threads / file));
+  const usable = seconds <= C.usableS;
+  const line = usable
+    ? `On this PC's processor (${threads} cores) an ask with the desk's tools takes ${minutesWords(seconds)} per answer: the model first reads the desk's instructions and tools. A short chat is faster.`
+    : `Fits in memory, but too slow to use on this PC's processor (${threads} cores): an ask with the desk's tools would take ${minutesWords(seconds)} per answer.`;
+  return { seconds, usable, line };
+}
+/** The no-graphics line's waits: a 3B model (about 2.2 GB) and an 8B model (about 5.3 GB) on this processor. */
+function cpuWaits(cpu) {
+  const three = answerWait(2.2, { cpu }, { onGpu: false }); const eight = answerWait(5.3, { cpu }, { onGpu: false });
+  return `with the desk's tools, a 3B model takes ${minutesWords(three.seconds)} per answer here and an 8B model ${minutesWords(eight.seconds)}, because the model reads the desk's instructions and tools before its first word`;
+}
 /** Whether a model of this download size fits the budget: leave room for the context. */
 export const fitsGb = (gb, budgetGb) => Number(gb) * 1.15 <= Number(budgetGb);
 /** Which local model sizes fit. Budget: 90% of graphics memory with a GPU; on a Mac with Apple silicon 75% of the shared
  *  memory (macOS lets the graphics use about that much by default); else 60% of RAM (slow on CPU). A rule of thumb, not a test. */
-export function recommend({ ramGb, gpu, unified = false }) {
+export function recommend({ ramGb, gpu, unified = false, cpu = null }) {
   const onGpu = !!gpu && !unified;
   const budget = onGpu ? gpu.vramGb * 0.9 : ramGb * (unified ? 0.75 : 0.6);
   const fits = (gb) => fitsGb(gb, budget);
@@ -49,6 +78,6 @@ export function recommend({ ramGb, gpu, unified = false }) {
     ? `A Mac with Apple silicon and ${ramGb} GB of memory, shared between the processor and graphics: models up to about ${maxB}B parameters (4-bit) run.`
     : onGpu
     ? `${gpu.name} with ${gpu.vramGb} GB of graphics memory: models up to about ${maxB}B parameters (4-bit) run inside the graphics card. For a long task, choose one that leaves room in the card: a download of about ${Math.round(budget * 0.7)} GB or less keeps space for a long conversation; a larger one may spill into the PC's memory and slow down.`
-    : `No graphics card the desk can use, so models run on the processor with ${ramGb} GB of RAM. ${maxB >= 8 ? `Small models (3B to 4B) answer at about reading speed, 7B to 8B is usable${maxB > 8 ? `, and up to about ${maxB}B runs slowly` : ''}` : `Small models (up to about ${maxB}B) answer at about reading speed`}. Mixture-of-experts models with few active parameters (about 3B) answer faster than their file size suggests. Long tasks are slow here: the model reads the whole conversation again before each answer.`) + ' This is a rule of thumb, not a test on this PC.';
+    : `No graphics card the desk can use, so models run on the processor with ${ramGb} GB of RAM. Fitting in memory is not the same as being quick: ${cpuWaits(cpu)}. Mixture-of-experts models with few active parameters (about 3B) answer faster than their file size suggests. Long tasks are slow here: the model reads the whole conversation again before each answer.`) + ' This is a rule of thumb, not a test on this PC.';
   return { budgetGb: Math.round(budget * 10) / 10, maxParamsB: maxB, line, picks: [...picks.filter(p => p.fits && !p.embed), ...picks.filter(p => p.embed), ...picks.filter(p => !p.fits && !p.embed)] };
 }

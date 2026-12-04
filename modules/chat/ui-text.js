@@ -17,8 +17,30 @@ const HARMONY = /<\|(?:start|channel|message|constrain|call|end|return)\|>[^\n]*
 const TEMPLATE = (s) => s.replace(/<\|start_header_id\|>[^<\n]*<\|end_header_id\|>/g, '').replace(/<\|[a-z][a-z0-9_]*\|>/g, '').replace(/\[TOOL_CALLS\][^\n]*/g, '');
 // a line that is a function call addressed to one of our tools ({"name": "web_search", "arguments": ...}, {"tool": "file_write", ...})
 const TOOL_JSON_LINE = /^\s*\{\s*"(?:tool|function|name)"\s*:\s*"[a-z]+_[a-z_]+"\s*,\s*"(?:args|arguments|parameters|input)"\s*:.*\}\s*$/gm;
+// gpt-oss "harmony" calls as a free host passes them through as text: "(assistant to=file_read) {"path": ...} (commentary code)".
+// The role word counts only where the form puts it: at the start of a line, right after "(" or right after a <|...|> token,
+// never after a backtick, a quote or a word; only a reply that holds one loses the call's leftovers too.
+const HARMONY_MARK = /(?:^|[(\n]|\|>)[ \t]*(?:assistant|commentary|analysis)\s+to=[A-Za-z_]/m;
+const stripHarmony = (s) => !HARMONY_MARK.test(s) ? s : s
+  .replace(/(?:^|(?<=\n|\|>)|\()[ \t]*(?:assistant|commentary|analysis)\s+to=[\w.-]*\)?[^{(\n]*?(?:\{(?:[^{}]|\{[^{}]*\})*\}|(?=\(|\n|$))/g, '')
+  .replace(/\((?:protocol|commentary[^)\n]{0,20}|analysis|final)\)/g, '')
+  .replace(/^\s*\{[^\n]*\}\s*$/gm, '')
+  .replace(/^[^\p{L}\p{N}\n]+$/gmu, '');
 const FENCE_IDS = /\b(?:job|ap|lead|call|key|sec|draft|task|run)_(?=[a-z0-9]{0,11}\d)[a-z0-9]{12}\b/g;   // the desk's own ids (prefix + 12 base-36 characters)
+/** The desk's own answer envelope ({"answer": "..."}, unfenced, as its JSON path asks for it): a reply that is exactly that
+ *  one object with that one key gives back its text (raw line breaks inside the string are taken as written). null for
+ *  anything else, so JSON he asked for (in a fence, with a "text" or "reply" key, or with other keys) stays as it is. */
+export function envelopeText(t) {
+  const s = String(t ?? '').trim();
+  if (!/^\{\s*"answer"\s*:/.test(s) || !s.endsWith('}')) return null;
+  let j = null;
+  try { j = JSON.parse(s); } catch { try { j = JSON.parse(s.replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t')); } catch { return null; } }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const keys = Object.keys(j);
+  return keys.length === 1 && typeof j[keys[0]] === 'string' ? j[keys[0]] : null;
+}
 export function cleanReply(t) {
+  const own = envelopeText(t); if (own != null) t = own;   // the desk's own envelope: its text, never the raw object
   // fenced code blocks keep the code as the model wrote it; tool-call markup and the desk's ids are stripped even inside a fence
   const parts = String(t || '').split(/(```[\s\S]*?```)/);
   const out = parts.map((seg, i) => {
@@ -30,7 +52,7 @@ export function cleanReply(t) {
       return b.trim() ? open + b.replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '') + (b.endsWith('\n') ? '' : '\n') + '```' : '';
     }
     let s = seg;
-    s = TEMPLATE(stripMarkup(s.replace(HARMONY, '')));
+    s = stripHarmony(TEMPLATE(stripMarkup(s.replace(HARMONY, ''))));
     s = s.replace(/^\s*\{\s*"(?:tool|function)"\s*:\s*"[^"]+"[\s\S]*?\}\s*$/gm, '').replace(/^\s*\{\s*"type"\s*:\s*"function"\s*,[\s\S]*?\}\s*$/gm, '').replace(/^\s*\{\s*"name"\s*:\s*"[\w.-]+"\s*,\s*"(?:arguments|parameters|args)"\s*:[\s\S]*?\}\s*$/gm, '');
     s = s.replace(/\(?\s*I (?:called|used|ran|will call|am calling|'ll call) `?\w+`? with \{[\s\S]*?\}\s*\.?\s*\)?/gi, '');
     s = s.replace(/\(?\s*(?:Calling|Using) (?:the )?`?\w+_\w+`? (?:tool )?with \{[\s\S]*?\}\s*\.?\s*\)?/g, '');
@@ -262,12 +284,15 @@ export function waitLine(wait, nowMs = Date.now()) {
   if (!wait || !wait.text) return '';
   const secs = Math.max(0, Math.round((nowMs - Date.parse(wait.since)) / 1000)) || 0;
   const limit = Number(wait.limitS) || 0;
+  // a model on this PC reads the whole question before its first word: the line says so, and how long the desk waits
+  if (wait.local) return `${wait.text} · ${secs} s` + (limit && secs >= Math.min(20, limit / 2) ? `. The model on this PC reads the whole question before it writes; the desk waits up to ${limit >= 120 ? Math.round(limit / 60) + ' minutes' : limit + ' s'}.` : '');
   // only free models answer here: one clause points at Models, where a free key or a local model makes it faster
   return `${wait.text} · ${secs} s` + (limit && secs >= Math.min(20, limit / 2) ? `. Some models are slow${wait.freeOnly ? ' (a free key or a local model in Models is faster)' : ''}; the desk stops waiting at ${limit} s.` : '');
 }
 
 /** Plain one-line preview of a reply for the chat list and Home: no markdown marks, no table rules or pipes. */
 export function previewText(t) {
+  const own = envelopeText(t); if (own != null) t = own;   // a reply kept as the desk's own envelope shows as its text in the list too
   return tablesAsWords(String(t || '').replace(/```[\s\S]*?```/g, ' ')).replace(/^\s{0,3}#{1,6}\s*/gm, '').replace(/^\s*(?:[-*+•]|\d+[.)])\s+/gm, '').replace(/^\s*>\s?/gm, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     // emphasis marks: the shortest span on one line, so "**1** · *Amber Fort*" pairs each mark with its own

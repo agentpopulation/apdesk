@@ -111,7 +111,8 @@ test('too long: a plain sentence, kept as its own kind, and a later model that a
   const tooLong = (url) => url === OLLAMA + '/api/chat' ? json({ error: 'the input length exceeds the context length' }, 400) : null;
   const { t } = await ctxDesk({ chat: (b, url) => tooLong(url) });
   try {
-    await assert.rejects(t.core.model.chat(ask()), (e) => {
+    // the ask is the larger part here (the door's line names the part that was too big: see model-door-wait.test.js)
+    await assert.rejects(t.core.model.chat(ask({ messages: [{ role: 'system', content: 'Be short.' }, { role: 'user', content: 'Read this. '.repeat(40) }] })), (e) => {
       assert.equal(e.why, 'too_long'); assert.equal(e.attempts[0].kind, 'too_long');
       assert.match(e.message, /more text than/); assert.doesNotMatch(e.message, /HTTP|context length|undefined/);
       return true;

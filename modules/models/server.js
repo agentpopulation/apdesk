@@ -340,8 +340,8 @@ export async function activate(ctx) {
     return { currency: S('currency'), today: (u.today || []).map(r => ({ label: ctx.model.label(r.provider, r.model), provider: r.provider, model: r.model, calls: r.calls, failed: r.calls - (r.ok || 0), cost: r.cost || 0, unknown: r.unknown || 0, atList: r.atList || 0, tokens: (r.input || 0) + (r.output || 0) })) };
   }
   async function hardware(force = false) {
-    // a scan saved before the rule of thumb was written down (or before Apple silicon was told apart) is taken again
-    if (!lastHardware || force || !/rule of thumb/.test(lastHardware.line || '')) { lastHardware = await hw.scan(); ctx.kv.set('hardware', lastHardware); }
+    // a scan saved with older fit and speed wording (before the expected wait per answer was said) is taken again
+    if (!lastHardware || force || lastHardware.rules !== hw.RULES) { lastHardware = await hw.scan(); ctx.kv.set('hardware', lastHardware); }
     return lastHardware;
   }
   // ---------- Downloads by category: the shipped list, with this PC's fit, what is installed, and prices in the owner's currency
@@ -352,7 +352,7 @@ export async function activate(ctx) {
     const currency = rates[want] ? want : 'USD';   // a currency without a known rate: the list price as it was written
     const files = ctx.modules.api('files');
     const names = (o.models || []).map(m => m.name);
-    const joined = joinFit(loadCategories(), { budgetGb: h.budgetGb, ocrDoor: typeof files?.ocr === 'function', installed: names, rate: rates[currency] || 1 });
+    const joined = joinFit(loadCategories(), { budgetGb: h.budgetGb, ocrDoor: typeof files?.ocr === 'function', installed: names, rate: rates[currency] || 1, wait: (gb) => hw.answerWait(gb, h) });
     return { ...joined, currency, online: S('online') !== false, hardware: { line: h.line, budgetGb: h.budgetGb }, ollama: { ok: !!o.ok, models: names }, ocr: { door: typeof files?.ocr === 'function', model: S('ocr.model') || '' } };
   }
 

@@ -52,7 +52,7 @@ test('every free model cooling down: the call ends at once with a plain line and
     const e = await ask(t).catch(x => x);
     assert.ok(Date.now() - t0 < 100, 'no waiting');
     assert.equal(e.code, 'all_failed');
-    assert.match(e.message, /^The free models are busy\. The next one may answer in about \d+ seconds\. A free key or a local model in Models avoids this\.$/);
+    assert.match(e.message, /^The free models are busy\. The next one may answer in about \d+ seconds\. To go on now, add a free key or a local model in Models\.$/);
     assert.ok(e.retryAt && Date.parse(e.retryAt) > Date.now());
     assert.equal(t.fake.calls.length, 2, 'only the first call reached the host');
   } finally { await t.close(); }
@@ -99,5 +99,54 @@ test('a Test of one free host calls only that host, even while its model cools d
     const before = t.fake.calls.length;
     const e = await ask(t, { model: { provider: 'router', model: 'a1', via: 'hostA' } }).catch(x => x);
     assert.equal(e.code, 'all_failed'); assert.equal(t.fake.calls.length, before + 1); assert.equal(t.fake.calls.at(-1).model, 'a1', 'not handed to Host B');
+  } finally { await t.close(); }
+});
+
+// A host's 429 with a Retry-After header, as the free hosts send it (the stand-in host sends none of its own)
+const withRetryAfter = (t, seconds) => { const real = t.core.model.fetch; t.core.model.fetch = async (url, init) => { const r = await real(url, init); return r.status === 429 ? new Response(await r.text(), { status: 429, headers: { 'content-type': 'application/json', 'retry-after': String(seconds) } }) : r; }; };
+const toolList = [{ name: 'x', description: 'x', parameters: { type: 'object', properties: {} } }];
+
+test('a host that names a long wait: the hold is the host\'s, the line says so from the first round, and it ends with what to do now', async () => {
+  const t = await freeDesk(() => ({ status: 429, text: 'API rate limit exceeded' }));
+  try {
+    withRetryAfter(t, 7200);
+    const e1 = await ask(t).catch(x => x);
+    assert.ok(until(t, 'a1') > 7000000 && until(t, 'a2') > 7000000, 'the host\'s own wait is kept');
+    assert.match(e1.message, /^The free models are busy\. Their hosts asked the desk to wait, so the next one may answer in about 2 hours\. To go on now, add a free key or a local model in Models\.$/, 'not "try again in a minute" while every free model is held: ' + e1.message);
+    const before = t.fake.calls.length;
+    const e2 = await ask(t).catch(x => x);
+    assert.equal(t.fake.calls.length, before, 'no call while held');
+    assert.equal(e2.message, e1.message);
+    assert.ok(e2.attempts.some(a => a.provider === 'router' && a.skipped && a.kind === 'busy' && /asked/.test(a.error)), 'the record names the held free models: ' + JSON.stringify(e2.attempts));
+  } finally { await t.close(); }
+});
+
+test('no wait named: the desk\'s own hold stays short round after round and never reads as hours', async () => {
+  const { BACKOFF } = await import('../../app/core/model-door.js');
+  assert.ok(BACKOFF.busyMs <= 60000, 'the anonymous limits are per minute');
+  const t = await freeDesk(() => ({ status: 429, text: 'API rate limit exceeded' }));
+  try {
+    for (let i = 0; i < 3; i++) {
+      const e = await ask(t).catch(x => x);
+      assert.ok(until(t, 'a1') <= 400 && until(t, 'a2') <= 400, 'the short default, not grown: round ' + i);
+      assert.doesNotMatch(e.message, /hours|asked/);
+      const held = await ask(t).catch(x => x);
+      assert.match(held.message, /^The free models are busy\. The next one may answer in about \d+ seconds\. To go on now, add a free key or a local model in Models\.$/);
+      await new Promise(r => setTimeout(r, 450));
+    }
+  } finally { await t.close(); }
+});
+
+test('tools offered and only a free model without tools is free: the line says which part could not run', async () => {
+  const t = await freeDesk((m) => m === 'a1' ? { status: 429, text: 'API rate limit exceeded' } : 'plain words from ' + m);
+  try {
+    ups(t, [{ id: 'hostA', name: 'Host A', baseUrl: t.fake.baseUrl, models: ['a1', 'a2'], noTools: ['a2'] }]);
+    withRetryAfter(t, 7200);
+    const e1 = await ask(t, { tools: toolList }).catch(x => x);
+    assert.match(e1.message, /^The free models that can use the desk's tools are busy\. Their hosts asked the desk to wait, so the next one may answer in about 2 hours\. A free model that cannot use tools is free now, but this step needs tools, so it did not run\. To go on now, add a free key or a local model in Models\.$/, e1.message);
+    const e2 = await ask(t, { tools: toolList }).catch(x => x);
+    assert.equal(e2.message, e1.message);
+    assert.ok(e2.attempts.some(a => a.provider === 'router' && a.skipped && a.kind === 'busy'));
+    const r = await ask(t); assert.equal(r.model, 'a2', 'without tools the free model answers');
   } finally { await t.close(); }
 });

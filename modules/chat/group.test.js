@@ -278,3 +278,24 @@ test('CRM 43: the owner\'s own records answer a question about them; the researc
     assert.ok(!scout || scout.meta?.passed, 'the Researcher passes: ' + (scout?.text || ''));
   } finally { await t.close(); }
 });
+
+test('a group turn adds no Coordinator turn because of the owner\'s words: who makes what is the answering agents\' and the plan\'s choice', async () => {
+  const seen = [];
+  const t = await testDesk({ modules: ['chat', 'agents', 'flows', 'office'], script: (b) => {
+    if (isPlan(b)) return '{"needsFacts": false, "parts": []}';
+    if (isChoice(b)) return 'GO';
+    if (isSummary(b)) return goodSummary(b);
+    seen.push({ who: whoIs(b), tools: (b.tools || []).map(x => x.function.name) });
+    return `${whoIs(b)} answer from my role.`;
+  } });
+  try {
+    for (const text of ['Tell me about the schedule we agreed', 'Compare our three suppliers in a sheet I can open in Excel later']) {
+      seen.length = 0;
+      await t.call('/api/m/chat/chats/everyone/send', { body: { text } });
+      await settle(t, 'everyone');
+      assert.ok(seen.length > 0, 'the members answered');
+      assert.deepEqual(seen.filter(s => s.who === 'Coordinator').map(s => s.who), [], `no extra Coordinator turn for: ${text}`);
+      assert.ok(!seen.some(s => s.tools.includes('schedule_create')), 'schedule_create is not offered because of his words');
+    }
+  } finally { await t.close(); }
+});

@@ -360,26 +360,36 @@ export async function activate(ctx) {
   // ---------- Coordinator tools
   const say = (v) => ({ ok: true, title: v.title, when: v.when, next: v.nextRun ? zonedTime(v.nextRun, zone(), ownerLocale(ctx)) + ` (${zone()})` : 'not armed', what: v.kind === 'brief' ? 'a brief' : v.work, repeats: !!v.cron, note: 'Stored. It runs on time even when the browser is closed, and each run shows in Tasks.' });
   /** An agent's turn that makes a REPEATING schedule asks the owner first, every time ('schedule.repeat' always asks, at every
-   *  level and inside an auto-approve window). The card says what will repeat and how often. A one-time run does not ask, and a
-   *  schedule the owner makes on the page does not ask. Returns null when it may be saved, else the tool's refusal ({ ok: false, decision }). */
-  async function askRepeat(w, what, call) {
-    if (!w.cron) return null;
+   *  level and inside an auto-approve window). The card shows how often and the whole work that would repeat, never cut (the
+   *  door refuses a card too large to show), and the grant is checked against that same item right before it is stored. A
+   *  one-time run does not ask, and a schedule the owner makes on the page does not ask. call.outside: the turn read text the
+   *  owner did not write, and the card says so. Returns null when it may be saved, else the tool's refusal ({ ok: false, decision }). */
+  async function askRepeat(w, payload, call, store) {
+    if (!w.cron) return store();
     const how = describeCron(w.cron);
+    const shown = { 'How often': `${how}${how === 'On a custom schedule' && w.words ? ` (${String(w.words)})` : ''}`, ...payload };
+    for (const k of Object.keys(shown)) if (shown[k] == null || shown[k] === '') delete shown[k];
     const d = await ctx.approval.request({ action: 'schedule.repeat', agentId: call.agentId || 'coordinator', chatId: call.chatId, jobId: call.jobId || undefined, signal: call.signal,
-      title: 'Set up something that repeats', detail: `${how}${how === 'On a custom schedule' && w.words ? ` (${short(String(w.words), 80)})` : ''}: ${short(splitContext(String(what || '')).work, 200)}` });
-    if (d?.ok) return null;
-    const decision = d?.reason === 'timeout' ? 'not answered' : d?.reason === 'halted' ? 'stopped' : 'no';
-    return { ok: false, saved: false, refused: true, decision, error: decision === 'no' ? 'The owner said no to a schedule that repeats. Nothing was saved: do not say it was set up.' : decision === 'stopped' ? 'Everything was stopped (Panic). Nothing was saved.' : 'The owner did not answer in time. Nothing was saved: do not say it was set up.' };
+      title: 'Set up something that repeats', detail: call.outside === true ? `${shown['How often']}. Your agent asked for this after it read text you did not write (a page, a mail, a file or a tool result). Say yes only if you want it.` : `${shown['How often']}: the work below runs each time.`, payload: shown });
+    let granted = false;
+    if (d?.ok) { try { granted = ctx.approval.assertGranted(d.id, 'schedule.repeat', shown); } catch { granted = false; } }
+    if (granted) return store();
+    const decision = d?.reason === 'timeout' ? 'not answered' : d?.reason === 'halted' ? 'stopped' : d?.reason === 'too_large' || d?.reason === 'bad_payload' ? 'too long' : 'no';
+    return { ok: false, saved: false, refused: true, decision, error: decision === 'no' ? 'The owner said no to a schedule that repeats. Nothing was saved: do not say it was set up.' : decision === 'stopped' ? 'Everything was stopped (Panic). Nothing was saved.' : decision === 'too long' ? 'The work is too long to show the owner on one card, so nothing was saved. Make it much shorter, or tell him it was not set up.' : 'The owner did not answer in time. Nothing was saved: do not say it was set up.' };
   }
+  /** The whole item a repeating schedule's card shows: the work and the chat note as they are stored, the name, who does it. */
+  const repeatShown = (args, agentId) => { const { work, context } = splitContext(String(args.prompt || '')); return { Work: work, Name: String(args.title || '').trim(), 'Done by': agentName(agentId || 'coordinator'), Topics: Array.isArray(args.topics) ? args.topics.map(String).join(', ') : '', 'Chat note kept with it': context }; };
   ctx.tool({
     name: 'schedule_create', description: 'Store something to run LATER by itself, once or repeating, and post the result into this chat. Use this (not task_create) whenever the owner names a time or a delay: "in one minute, brief me", "in 5 minutes remind me to call Ravi", "in an hour check the prices", "tomorrow at 7 ...", "every morning at 8, brief me", "every Monday at 10 ...". A delay such as "in one minute" is a one-time run.',
     parameters: { type: 'object', properties: { title: { type: 'string', description: 'Short name in the owner\'s words, e.g. Brief or Call Ravi; leave it out if unsure' }, when: { type: 'string', description: 'The time in the owner\'s own words, copied as he said it: "in one minute", "in 5 minutes", "in an hour", "tomorrow at 7" (these run once); "every morning at 8", "every weekday at 9", "every Monday at 10" (these repeat). A cron expression or an ISO time also works.' }, prompt: { type: 'string', description: 'What to do when it runs, without the time words, e.g. "brief me"' }, agentId: { type: 'string' }, topics: { type: 'array', items: { type: 'string' }, description: 'News topics for a brief, if the owner named any' } }, required: ['when', 'prompt'] },
     async run(args, call) {
-      if (call.chatId && runningChats.has(call.chatId)) return { ok: false, error: 'This is already a scheduled run; do the work instead of scheduling it again.' };
+      if (call.chatId && runningChats.has(call.chatId)) return { ok: false, refused: 'already a scheduled run', error: 'This is already a scheduled run; do the work instead of scheduling it again.' };
       try {
         const w = await resolveWhen({ when: args.when });
-        const no = await askRepeat(w, args.prompt || args.title, call); if (no) return no;
-        return say(await schedule({ title: args.title, cron: w.cron, at: w.at, when: args.when, prompt: args.prompt, agentId: args.agentId || call.agentId, chatId: call.chatId, topics: args.topics }));
+        const agentId = args.agentId || call.agentId;
+        // what repeats is stored whole (up to 4,000 characters): a longer text is refused, never stored cut after a card showed it all
+        if (w.cron && String(args.prompt || '').trim().length > 4000) return { ok: false, saved: false, error: 'The work is longer than a schedule keeps (4,000 characters), so nothing was saved. Make it shorter.' };
+        return await askRepeat(w, repeatShown(args, agentId), call, async () => say(await schedule({ title: args.title, cron: w.cron, at: w.at, when: args.when, prompt: args.prompt, agentId, chatId: call.chatId, topics: args.topics })));
       } catch (e) { return { ok: false, error: e.message }; }
     },
   });
@@ -394,8 +404,7 @@ export async function activate(ctx) {
         let sched = null, job = null;
         if (args.when) {
           const w = await resolveWhen({ when: args.when });
-          const no = await askRepeat(w, `the chain "${c.title}" (${c.steps.map(s => s.agentName).join(', then ')})`, call);
-          sched = no || say(await schedule({ title: c.title, cron: w.cron, at: w.at, when: args.when, chainId: c.id, chatId: call.chatId, agentId: c.steps[0].agentId }));
+          sched = await askRepeat(w, { Chain: c.title, Steps: c.steps.map((s, i) => `${i + 1}. ${s.agentName}: ${s.instruction}`).join('\n') }, call, async () => say(await schedule({ title: c.title, cron: w.cron, at: w.at, when: args.when, chainId: c.id, chatId: call.chatId, agentId: c.steps[0].agentId })));
         }
         if (args.runNow) job = await runChain(c.id, { chatId: call.chatId });
         return { ok: true, title: c.title, steps: c.steps.map((s, i) => `${i + 1}. ${s.agentName}: ${s.instruction}`), schedule: sched, started: !!job, note: 'It shows in Tasks under Chains of agents.' };

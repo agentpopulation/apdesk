@@ -82,14 +82,26 @@ export async function activate(ctx) {
   /** An agent's turn that saves a standing lesson or instruction asks the owner first, every time ('memory.lesson' always asks,
    *  at every level and inside an auto-approve window). A lesson ("when I ask for leads, always include the city") and a
    *  preference (how he wants work done) are both followed in later work, so both ask; an ordinary fact does not ask, and the
-   *  owner's own note on the Memory page does not ask. The card shows the exact words. { ok, decision }. */
+   *  owner's own note on the Memory page does not ask. The card shows the whole text, exactly as it would be kept, and the yes
+   *  is bound to that text (assertGranted): what is kept is what the card showed. A text longer than Memory keeps (LONGEST)
+   *  is not asked about and not kept cut. outside: the turn read text the owner did not write; the card says so.
+   *  { ok, decision, text }: text is what to keep. */
   const STANDING = new Set(['lesson', 'preference']);
-  async function askLesson(text, { agentId, chatId, jobId, signal } = {}) {
+  const LONGEST = 600;   // the most store.add keeps
+  async function askLesson(raw, { agentId, chatId, jobId, signal, outside } = {}) {
+    const text = clip(raw, Infinity);
+    if (!text) return { ok: false, decision: 'empty' };
+    if (text.length > LONGEST) return { ok: false, decision: 'too long' };
+    const payload = { 'To remember': text };
     const d = await ctx.approval.request({ action: 'memory.lesson', agentId: agentId || 'coordinator', chatId: chatId || undefined, jobId: jobId || undefined, signal,
-      title: 'Keep a standing instruction', detail: `"${clip(text, 400)}" It would be followed in later work until you delete it on the Memory page.` });
-    return { ok: !!d?.ok, decision: d?.ok ? 'yes' : d?.reason === 'timeout' ? 'not answered' : d?.reason === 'halted' ? 'stopped' : 'no' };
+      title: 'Keep a standing instruction', payload,
+      detail: (outside === true ? 'Your agent asked for this after it read text you did not write (a page, a mail, a file or a tool result). Say yes only if you want it. ' : '')
+        + 'It would be followed in later work until you delete it on the Memory page.' });
+    let granted = false;
+    if (d?.ok) { try { granted = ctx.approval.assertGranted(d.id, 'memory.lesson', payload); } catch { granted = false; } }
+    return { ok: granted, text, decision: granted ? 'yes' : d?.ok ? 'no' : d?.reason === 'timeout' ? 'not answered' : d?.reason === 'halted' ? 'stopped' : 'no' };
   }
-  const noLesson = (decision) => ({ ok: false, saved: false, refused: true, decision, error: decision === 'no' ? 'The owner said no to keeping this as a standing instruction. Nothing was saved: do not say it was.' : decision === 'stopped' ? 'Everything was stopped (Panic). Nothing was saved.' : 'The owner did not answer in time. Nothing was saved: do not say it was.' });
+  const noLesson = (decision) => ({ ok: false, saved: false, refused: true, decision, error: decision === 'too long' ? `A standing instruction can be at most ${LONGEST} characters, and this one is longer. Nothing was saved and the owner was not asked: do not say it was saved. Tell him it was too long to keep.` : decision === 'empty' ? 'There was nothing to remember. Nothing was saved.' : decision === 'no' ? 'The owner said no to keeping this as a standing instruction. Nothing was saved: do not say it was.' : decision === 'stopped' ? 'Everything was stopped (Panic). Nothing was saved.' : 'The owner did not answer in time. Nothing was saved: do not say it was.' });
 
   // ---------- learning from chat
   const recentTurns = new Map();           // hash -> time, so a turn heard twice is learned once
@@ -107,7 +119,38 @@ export async function activate(ctx) {
   };
   /** asked: the turn already showed the owner an always-ask card (a standing instruction, a repeating schedule, a change to his
    *  records): nothing from it is asked again as a standing instruction, whatever he answered (one card per thing per turn). */
-  async function learnFromTurn({ chatId = null, agentId = null, user, assistant = '', signal, asked = false } = {}) {
+  // ---------- the learner's turn on the keyless free hosts
+  // The built-in free router's hosts answer few calls (one of them once in 45 seconds per address): a learner call right after
+  // a reply takes the slot the owner's next ask needs. When that router answers chat first, the learner waits until no chat
+  // turn has run for QUIET_MS (kv 'learnQuietMs'). With a model on this PC, the owner's own key or his own router it calls at
+  // once. Read from the desk's own state (the agent's chain and what the door offers), never from his words.
+  const QUIET_MS = 90_000;
+  const busy = new Set(); let lastBusy = 0;   // chats with a turn running now; when a turn last started or ended
+  let closed = false;
+  async function freeFirst(agentId) {
+    try {
+      const first = ctx.model.resolve(agentId || 'coordinator')?.chain?.[0];
+      if (first?.provider !== 'router') return false;
+      const router = (await ctx.model.active?.() || []).find(x => x?.provider === 'router');
+      return router?.builtin === true;
+    } catch { return false; }
+  }
+  /** true once the chat has been quiet long enough; false when Panic, Stop or the module's end came first. */
+  async function quiet(signal) {
+    const ms = Math.max(0, Number(ctx.kv.get('learnQuietMs', QUIET_MS)) || 0);
+    for (;;) {
+      if (closed || signal?.aborted || ctx.panic.halted) return false;
+      const left = busy.size ? ms : lastBusy + ms - Date.now();
+      if (left <= 0) return true;
+      await new Promise(r => { const tm = setTimeout(r, Math.min(left, 500)); tm.unref?.(); });
+    }
+  }
+
+  /** own: the turn read nothing the owner did not write (its reply has no outside mark): what is learned from it is his, kept
+   *  with source 'chat-own'. Anything else, or not known, is kept as 'chat' (learned from chat, may hold outside text), which is
+   *  what every row learned before this mark means; a line of his that such a turn changes becomes 'chat' too. */
+  async function learnFromTurn({ chatId = null, agentId = null, user, assistant = '', signal, asked = false, own = false } = {}) {
+    const learnedAs = own === true ? 'chat-own' : 'chat';
     const res = { added: [], updated: [], ignored: [], label: null, skipped: null };
     if (!cfg().learnChat) return { ...res, skipped: 'Learning from chat is off' };
     if (!chatOn(chatId)) return { ...res, skipped: 'Remember this chat is off' };
@@ -115,6 +158,7 @@ export async function activate(ctx) {
     const key = crypto.createHash('sha1').update(`${chatId}|${user}|${assistant}`).digest('hex');
     if (recentTurns.has(key)) return { ...res, skipped: 'Already learned' };
     recentTurns.set(key, Date.now()); for (const [k, t] of recentTurns) if (Date.now() - t > 30 * 60_000) recentTurns.delete(k);
+    if (await freeFirst(agentId) && !(await quiet(signal || ctx.panic.signal))) { recentTurns.delete(key); return { ...res, skipped: 'Stopped before the chat was quiet' }; }
     const existing = store.search({ agentId, query: user, limit: 8 }).filter(m => m.kind !== 'summary');
     const r = await ctx.model.chat({ purpose: 'small', json: true, temperature: 0, maxTokens: 700, signal: signal || ctx.panic.signal, messages: learnMessages({ user, assistant, existing, today: new Date().toISOString().slice(0, 10) }) });
     res.label = r.label;
@@ -132,15 +176,15 @@ export async function activate(ctx) {
         // a lesson is kept only after the owner's yes on its card; the learning queue does not wait for him
         const old = ev === 'UPDATE' && known.has(String(m.id)) ? known.get(String(m.id)) : null;
         res.asked = [...(res.asked || []), text];
-        askLesson(text, { agentId, chatId }).then(({ ok }) => {
+        askLesson(text, { agentId, chatId }).then(({ ok, text }) => {
           if (!ok) return;
           const it = old ? store.update(old.id, { text, kind, keys: cleanKeys(m.keys) }) : store.add({ agentId: scope, text, kind, keys: cleanKeys(m.keys), sourceChat: chatId, source: 'chat' });
           ctx.events.emit('memory', { change: 'learn', chatId, added: old ? 0 : 1, updated: old ? 1 : 0 });
         }).catch(e => ctx.log('lesson not kept', e.message));
         continue;
       }
-      if (ev === 'UPDATE' && known.has(String(m.id))) { const u = store.update(known.get(String(m.id)).id, { text, kind, keys: cleanKeys(m.keys) }); res.updated.push(u); continue; }
-      const it = store.add({ agentId: scope, text, kind, keys: cleanKeys(m.keys), sourceChat: chatId, source: 'chat' });
+      if (ev === 'UPDATE' && known.has(String(m.id))) { const u = store.update(known.get(String(m.id)).id, { text, kind, keys: cleanKeys(m.keys), ...(learnedAs === 'chat' ? { source: 'chat' } : {}) }); res.updated.push(u); continue; }
+      const it = store.add({ agentId: scope, text, kind, keys: cleanKeys(m.keys), sourceChat: chatId, source: learnedAs });
       if (it.duplicate) { res.ignored.push('Already known: ' + text); continue; }
       res.added.push(it);
       embed([it.text + ' ' + it.keys]).then(v => v && store.setVector(it.id, v.vectors[0], v.model)).catch(() => {});
@@ -155,6 +199,7 @@ export async function activate(ctx) {
   const textOf = (m) => typeof m === 'string' ? m : (m?.text ?? m?.content ?? '');
   const offEvents = ctx.events.on((type, data) => {
     if (type !== 'chat' || !data || typeof data !== 'object') return;
+    if (data.type === 'running') { const id = data.chatId || '-'; if (data.on) busy.add(id); else busy.delete(id); lastBusy = Date.now(); return; }   // a chat turn started or ended
     if (data.delta != null || data.type === 'delta' || data.type === 'reset' || data.partial || data.streaming || data.remember === false) return;   // a streamed piece of a reply is not the reply
     const chatId = data.chatId || data.chat?.id || data.message?.chatId || null;
     if (typeof data.user === 'string' && typeof data.assistant === 'string') return void enqueue({ chatId, agentId: data.agentId || null, user: data.user, assistant: data.assistant });
@@ -165,7 +210,8 @@ export async function activate(ctx) {
       if (!text || !role) continue;
       const cid = m.chatId || chatId;
       if (role === 'user' || role === 'owner') lastUser.set(cid, text);
-      else if (role === 'assistant' && lastUser.has(cid)) { const u = lastUser.get(cid); lastUser.delete(cid); enqueue({ chatId: cid, agentId: m.agentId || data.agentId || null, user: u, assistant: text, asked: (m.meta?.steps || []).some(st => st?.card) }); }
+      // the reply's own record says whether its turn read outside content; a reply with no record is not known to be his
+      else if (role === 'assistant' && lastUser.has(cid)) { const u = lastUser.get(cid); lastUser.delete(cid); enqueue({ chatId: cid, agentId: m.agentId || data.agentId || null, user: u, assistant: text, asked: (m.meta?.steps || []).some(st => st?.card), own: !!m.meta && typeof m.meta === 'object' && m.meta.outside !== true }); }
     }
   });
 
@@ -251,8 +297,9 @@ export async function activate(ctx) {
   ctx.tool({ name: 'memory_remember', description: 'Save something durable about the owner, his business or how he wants work done. kind: fact, preference, or lesson (a standing instruction for this agent).',
     parameters: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['fact', 'preference', 'lesson'] } }, required: ['text'] },
     async run(args, call) {
-      if (STANDING.has(args.kind)) { const a = await askLesson(args.text, call); if (!a.ok) return noLesson(a.decision); }
-      const it = await remember({ agentId: args.kind === 'lesson' ? call.agentId : null, text: args.text, kind: args.kind || 'fact', sourceChat: call.chatId, source: 'agent' }); return { saved: it.text, kind: it.kind, already: !!it.duplicate };
+      let text = args.text;
+      if (STANDING.has(args.kind)) { const a = await askLesson(args.text, call); if (!a.ok) return noLesson(a.decision); text = a.text; }
+      const it = await remember({ agentId: args.kind === 'lesson' ? call.agentId : null, text, kind: args.kind || 'fact', sourceChat: call.chatId, source: 'agent' }); return { saved: it.text, kind: it.kind, already: !!it.duplicate };
     } });
   ctx.tool({ name: 'memory_recall', description: 'Look up what the desk remembers about the owner and his business.',
     parameters: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'number' } }, required: ['query'] },
@@ -263,5 +310,5 @@ export async function activate(ctx) {
     setChatRemember: (chatId, on) => ctx.kv.set('chat:' + chatId, on !== false), chatRemember: chatOn,
     list: (o) => store.list(o), forget: (id) => store.forget(id),
   });
-  return { async deactivate() { clearInterval(timer); offEvents?.(); } };
+  return { async deactivate() { closed = true; clearInterval(timer); offEvents?.(); } };
 }

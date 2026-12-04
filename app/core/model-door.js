@@ -39,6 +39,22 @@ const appOnlyOf = (def) => def?.appOnlyModels ? new RegExp(def.appOnlyModels) : 
 export const BACKOFF = Object.freeze({ busyMs: 35000, unavailableMs: 30 * 60000, timeoutMs: 2 * 60000, otherMs: 20000, maxMs: 2 * 3600000 });
 /** A local model's first call loads it into memory, which on a laptop can take minutes: its first-byte wait. */
 export const LOCAL_FIRST_MS = 150000;
+/** The wait for a local model's first word (firstWait). A model on this PC reads the whole prompt before it writes a word,
+ *  41 to 69 tokens a second on a 4-processor PC without a graphics card (measured with Granite 4.2 3B, 4 Dec 2026), so the
+ *  wait is sized from the request's characters at a careful 3 characters a token and 25 tokens a second, plus 30 seconds
+ *  to load the model; never under minMs (the wait a hosted model gets) and never over maxMs. */
+export const LOCAL_WAIT = Object.freeze({ minMs: 150000, maxMs: 600000, startMs: 30000, charsPerToken: 3, tokensPerS: 25 });
+/** The characters a request sends: every message's text and the tools' descriptions. */
+export function requestChars(o = {}) {
+  const text = (c) => typeof c === 'string' ? c.length : Array.isArray(c) ? c.reduce((n, p) => n + (p?.type === 'text' ? String(p.text ?? '').length : 0), 0) : 0;
+  let n = 0; for (const m of Array.isArray(o.messages) ? o.messages : []) n += text(m?.content) + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0);
+  return n + (Array.isArray(o.tools) && o.tools.length ? JSON.stringify(o.tools).length : 0);
+}
+/** How long a local model may read a request of this many characters before its first word. */
+export function localWaitMs(chars) {
+  const W = LOCAL_WAIT; const ms = W.startMs + (Math.max(0, Number(chars) || 0) / W.charsPerToken / W.tokensPerS) * 1000;
+  return Math.round(Math.min(W.maxMs, Math.max(W.minMs, ms)));
+}
 // A free host that has not started answering by now is skipped, so several can be tried inside one chat turn's wait.
 export const FREE_FIRST_MS = 25000;
 /** A model list is read again after this long (the provider's /models; OpenRouter's is public). */
@@ -50,6 +66,15 @@ const MAX_ATTEMPTS = 6;
 export const STREAM_GAP_MS = 45000;
 /** No new hop starts after this long from the start of a call (per call: opts.deadlineMs). At least the chat's own wait. */
 export const CHAT_DEADLINE_MS = 170000;
+/** A wait a free host names that is this short or shorter is waited out inside the call, once, when nothing else answers. */
+export const SHORT_WAIT_MS = 60000;
+/** Wait `ms`, or less when the signal stops it first. */
+const pause = (ms, signal) => new Promise((done) => {
+  if (signal?.aborted) return done();
+  const stop = () => { clearTimeout(tm); done(); };
+  const tm = setTimeout(() => { signal?.removeEventListener?.('abort', stop); done(); }, Math.max(0, ms));
+  signal?.addEventListener?.('abort', stop, { once: true });
+});
 // Free upstreams sometimes return their own notice as an ordinary reply (seen from Pollinations on 13 Nov 2026).
 const NOTICE = /reached its budget|raise the key budget|enter\.pollinations\.ai|rate limit exceeded|quota exceeded|please sign in|model is (currently )?(unavailable|overloaded)/i;
 /** Learning from the call log (MODEL-DOOR.md, Learning): the last `days` of calls, per kind of ask, provider and model.
@@ -216,6 +241,30 @@ const CALL_LINES = {
   failed: 'No model answered. Try again in a minute, or check your keys in Models.',
   too_long: 'No model answered: this ask holds more text than your models can take at once. Start a new chat, or ask about a shorter part.',
 };
+/** The door's line for a request no model could take, naming the part that was too big: the desk's own instructions and
+ *  tools, what this turn's steps found, the earlier messages of the chat, or the ask itself. */
+/** The shape of a tool's result that the chat sends as a user message (modules/chat/coordinator.js, JSON and text-call paths). */
+const TOOL_RESULT_MSG = /^Result of [a-z0-9_]+:\n/;
+export function tooLongLine(o = {}) {
+  const msgs = Array.isArray(o.messages) ? o.messages : [];
+  const size = (list) => requestChars({ messages: list });
+  // the owner's ask is the last user message that is not a tool's result: on the JSON and text-call paths the chat sends each
+  // result as a user message in its own fixed shape ("Result of <tool>:" and a new line), never typed by the owner
+  const lastUser = msgs.findLastIndex(m => m?.role === 'user' && !(typeof m.content === 'string' && TOOL_RESULT_MSG.test(m.content)));
+  const desk = size(msgs.filter(m => m?.role === 'system')) + (Array.isArray(o.tools) && o.tools.length ? JSON.stringify(o.tools).length : 0);
+  const ask = lastUser >= 0 ? size([msgs[lastUser]]) : 0;
+  const found = lastUser >= 0 ? size(msgs.slice(lastUser + 1).filter(m => m?.role !== 'system')) : 0;
+  const before = size(msgs.slice(0, Math.max(0, lastUser)).filter(m => m?.role !== 'system'));
+  const top = Math.max(desk, ask, found, before);
+  if (desk === top) return o.tools?.length
+    ? 'No model answered: this model takes less text than the desk sends with its tools. Pick another model in Models.'
+    : "No model answered: this model takes less text than the desk's own instructions for this ask. Pick another model in Models.";
+  if (found === top) return 'No model answered: what the steps of this ask found holds more text than your models can take at once. Ask about a smaller part, or pick a model in Models that takes more text.';
+  if (before === top) return 'No model answered: the earlier messages in this chat hold more text than your models can take at once. Start a new chat for this ask.';
+  return CALL_LINES.too_long;
+}
+/** An abort that is a wait running out (the chat's own timer, a job's time limit), not the owner or Panic stopping it. */
+const waitRanOut = (reason) => reason?.name === 'TimeoutError' || /^(no answer in time|late|timeout)$/i.test(String(reason ?? ''));
 
 export class ModelDoor {
   constructor({ storage, settings, panic, agents, events, log = () => {}, fetchImpl = null }) {
@@ -412,6 +461,46 @@ export class ModelDoor {
   }
 
   // ---------- the call
+  /** The wait for the first word of this request (the same object chat takes): { ms, local }. local: the first model the
+   *  door would try is the desk's own engine or a local Ollama; ms is then sized from the request (localWaitMs), else the
+   *  wait a hosted model gets. Read from what the door already knows, so it answers at once. */
+  firstWait(o = {}) {
+    const local = this.firstIsLocal(o);
+    return { ms: local ? localWaitMs(requestChars(o)) : LOCAL_WAIT.minMs, local };
+  }
+  firstIsLocal(o = {}) {
+    let chain = o.model?.provider ? [o.model] : this.learnedChain(this.resolve(o.agentId).chain, o.purpose);
+    if (!this.online) chain = chain.filter(c => this.isLocal(c.provider));
+    if (o.localOnly) return true;
+    const tools = !!o.tools?.length; const vision = wantsVision(o);
+    const smallLast = !o.model?.provider && (SMALL_LAST.has(o.purpose) || tools) && this.settings.get('model.smallLocalLast') !== false;
+    const ol = this.cache.get('ollama')?.v;   // what Ollama last said, when it was asked
+    let laterLocal = false;
+    for (const c of chain) {
+      if (c.provider === 'llama') {
+        const e = this.localEngine; if (!e?.usable?.() || (tools && !e.toolsOk?.()) || (vision && e.visionOk?.() !== true)) continue;
+        if (smallLast && smallModel({ bytes: e.status?.()?.model?.size, name: e.modelId?.() })) { laterLocal = true; continue; }
+        return true;
+      }
+      if (c.provider === 'ollama') {
+        if (ol && !ol.ok) continue;
+        const name = c.model || (ol ? this.ollamaDefault(ol.models) : null); if (ol && !name) continue;
+        const m = (ol?.models || []).find(x => x.name === name);
+        if (smallLast && name && smallModel({ params: m?.parameters, name })) { laterLocal = true; continue; }
+        return true;
+      }
+      if (c.provider === 'router') {
+        if (!this.settings.get('router.enabled') || !this.online) continue;
+        const own = this.cache.get('router')?.v;   // the owner's own router, when it was asked
+        if (own?.ok || (!own && this.settings.get('router.builtin') === false)) return false;
+        if (this.settings.get('router.builtin') !== false && this.builtinRouterTargets(null, tools, null, vision).length) return false;
+        continue;   // every free host is held, or none is set up: the next step answers
+      }
+      if (PROVIDERS[c.provider] && !this.liveKeys(c.provider).length) continue;
+      return false;   // a keyed model or a LAN node
+    }
+    return laterLocal;
+  }
   async chat(opts) {
     if (this.panic.halted) throw new ModelError('halted', 'Everything is stopped. Press Resume first.');
     const signal = this.panic.child(opts.signal);
@@ -435,24 +524,71 @@ export class ModelDoor {
     if (!chain.length) throw new ModelError(online ? 'no_provider' : 'offline', online ? 'No model is set up. Add a key or start Ollama or the router in Models.' : 'The desk is offline and no local model is running. Start Ollama or go online.');
     const attempts = [];
     let busyUntil = 0;   // every free target of the router step was cooling down: the earliest one may answer then
-    const limit = Number(opts.deadlineMs) > 0 ? Number(opts.deadlineMs) : CHAT_DEADLINE_MS;
-    const deadline = Date.now() + limit; let late = false;
+    // a local model reads the whole prompt before its first word: its wait, and the call's deadline, follow the request's size
+    const localWait = localWaitMs(requestChars(opts));
+    const limit = Number(opts.deadlineMs) > 0 ? Number(opts.deadlineMs) : this.firstIsLocal(opts) ? Math.max(CHAT_DEADLINE_MS, localWait + 20000) : CHAT_DEADLINE_MS;
+    let deadline = Date.now() + limit; let late = false;
+    const needTools = !!opts.tools?.length;
     let shown = false;   // a target already streamed text: the caller is told to clear it before the next one streams
     const onDelta = opts.onDelta ? (d) => { shown = true; opts.onDelta(d); } : undefined;
-    const hopOpts = { ...opts, onDelta };
+    const hopOpts = { ...opts, onDelta, localWaitMs: localWait };
     // only real tries count toward the limit: a step that was not available, or was skipped, costs nothing
     const tried = () => attempts.filter(a => !a.skipped).length;
+    /** One try of one target: the result, or null after a failure that was recorded (the next target is tried). */
+    const tryOne = async (t) => {
+      const t0 = Date.now();
+      if (t.via) this.lastPick.set(t.keyId, t0);
+      try {
+        if (shown) { shown = false; try { opts.onReset?.(); } catch {} }
+        const r = await this.callOne(t, hopOpts, signal, deadline - Date.now());
+        const ms = Date.now() - t0;
+        this.last.set(t.provider, { ok: true, at: now(), model: t.model, ms });
+        if (t.provider === 'llama') this.localEngine?.touch?.();
+        const rec = this.record({ ...opts, provider: t.provider, model: t.model, keyId: t.keyId, ok: true, ms, usage: r.usage });
+        attempts.push({ provider: t.provider, model: t.model, ok: true, ms, callId: rec?.id ?? null, cost: rec?.cost ?? null });
+        const label = this.label(t.provider, t.model, t.viaName);
+        // a model that said the ask was too long for it is not passed over silently: the result says so in one sentence
+        const long = attempts.find(a => a.kind === 'too_long');
+        const notice = long ? `${this.label(long.provider, long.model)} could not take this much text at once, so ${label} answered.` : null;
+        return { ...r, provider: t.provider, model: t.model, via: t.via || null, label, local: !!t.local, ms, attempts, fallbackUsed: attempts.length > 1, callId: rec?.id ?? null, cost: rec?.cost ?? null, ...(t.small ? { small: true } : {}), ...(notice ? { notice } : {}) };
+      } catch (e) {
+        const ms = Date.now() - t0;
+        if (signal.aborted || e.name === 'AbortError' || e.code === 'aborted') {
+          // the caller's wait ran out while this model was working: a failed call like any other, so Usage and the
+          // learned order see it. The owner or Panic stopping it is not the model's failure and is not recorded.
+          if (waitRanOut(signal.reason)) {
+            const error = `No answer within ${Math.round(ms / 1000)} seconds: the wait ran out`;
+            const rec = this.record({ ...opts, provider: t.provider, model: t.model, keyId: t.keyId, ok: false, ms, error });
+            attempts.push({ provider: t.provider, model: t.model, ok: false, error, kind: 'timeout', ms, callId: rec?.id ?? null, cost: rec?.cost ?? null });
+            this.last.set(t.provider, { ok: false, at: now(), model: t.model, error: short(error) });
+          }
+          throw new ModelError('aborted', 'Stopped.', { attempts });
+        }
+        const rec = this.record({ ...opts, provider: t.provider, model: t.model, keyId: t.keyId, ok: false, ms, error: e.message });
+        attempts.push({ provider: t.provider, model: t.model, ok: false, error: e.message, kind: t.via && e.status === 402 ? 'busy' : failureKind(e), ms, callId: rec?.id ?? null, cost: rec?.cost ?? null });
+        if (!this.last.get(t.provider)?.ok || this.last.get(t.provider).model === t.model) this.last.set(t.provider, { ok: false, at: now(), model: t.model, error: short(e.message) });
+        if (e.freeTier && t.keyId) this.reported(t.keyId, true);   // the provider said this key is on its free tier
+        if (t.via) { const b = this.backoffFor(e); const u = Date.now() + b.ms; this.cooldown.set('router|' + t.keyId, u); this.coolWhy.set(t.keyId, { why: b.why, until: u, named: !!b.named }); }
+        else if (e.status === 429) this.cool(t.provider, (t.keyId || '-') + (t.via ? '' : '|' + t.model), /quota|per day|daily/i.test(e.message) ? 15 * 60000 : 60000);   // one model out of quota does not silence the key's other models
+        else if (e.status === 401 || e.status === 403) this.cool(t.provider, t.keyId || '-', t.via ? 60000 : 10 * 60000);
+        this.log('model', t.provider, t.model, 'failed:', e.message);
+      }
+      return null;
+    };
     for (const step of chain) {
       if (tried() >= MAX_ATTEMPTS) break;
       if (signal.aborted) throw new ModelError('aborted', 'Stopped.', { attempts });
       if (Date.now() >= deadline) { late = true; break; }
       const call = { signal, leftMs: deadline - Date.now(), why: null };
       const targets = await this.targets(step, opts, call);
+      // the desk's own engine loading its model is not a model failing to answer: that time is not taken from the call's wait
+      if (call.loadMs > 0) deadline += call.loadMs;
       if (signal.aborted) throw new ModelError('aborted', 'Stopped.', { attempts });
       if (!targets.length) {
         // a step skipped because it cannot see the picture is not "busy", even while its text models cool down
-        const until = step.provider === 'router' && !call.why ? this.routerBusyUntil(!!opts.tools?.length) : 0;
-        if (until) busyUntil = busyUntil ? Math.min(busyUntil, until) : until;   // skipped, not tried: no attempt, no waiting
+        const h = step.provider === 'router' && !call.why ? this.soonestHold(needTools) : { until: 0 };
+        // skipped, not tried: no waiting, and not a try; the record still names the held free models and why
+        if (h.until) { busyUntil = busyUntil ? Math.min(busyUntil, h.until) : h.until; attempts.push({ provider: 'router', model: null, ok: false, skipped: true, kind: 'busy', error: `held: the next try is in ${waitWords(h.until)}${h.named ? ', the wait their hosts asked for' : ''}${h.plainOnly ? ', by a free model that cannot use tools' : ''}` }); }
         else { const why = call.why || (step.provider === 'llama' && this.llamaWhy) || (step.provider === 'ollama' && this.ollamaWhy) || 'not available'; attempts.push({ provider: step.provider, model: step.model, ok: false, skipped: true, error: why, kind: why === NO_TOOLS ? 'no_tools' : why === NO_VISION ? 'no_vision' : 'not_available' }); }
         continue;
       }
@@ -461,40 +597,31 @@ export class ModelDoor {
         if (Date.now() >= deadline) { late = true; break; }
         // a paid model is not called once today's or this month's spend has reached the owner's limit
         if (t.key && this.estimate(t.provider, t.model, BIG, t.keyId) !== 0) { const over = this.overLimit(); if (over) { attempts.push({ provider: t.provider, model: t.model, ok: false, skipped: true, kind: 'spend_limit', limit: over, error: over === NO_LIMITS ? 'not called: paid model calls are off until you set spend limits' : `not called: your ${over} is reached` }); continue; } }
-        const t0 = Date.now();
-        if (t.via) this.lastPick.set(t.keyId, t0);
-        try {
-          if (shown) { shown = false; try { opts.onReset?.(); } catch {} }
-          const r = await this.callOne(t, hopOpts, signal, deadline - Date.now());
-          const ms = Date.now() - t0;
-          this.last.set(t.provider, { ok: true, at: now(), model: t.model, ms });
-          if (t.provider === 'llama') this.localEngine?.touch?.();
-          const rec = this.record({ ...opts, provider: t.provider, model: t.model, keyId: t.keyId, ok: true, ms, usage: r.usage });
-          attempts.push({ provider: t.provider, model: t.model, ok: true, ms, callId: rec?.id ?? null, cost: rec?.cost ?? null });
-          const label = this.label(t.provider, t.model, t.viaName);
-          // a model that said the ask was too long for it is not passed over silently: the result says so in one sentence
-          const long = attempts.find(a => a.kind === 'too_long');
-          const notice = long ? `${this.label(long.provider, long.model)} could not take this much text at once, so ${label} answered.` : null;
-          return { ...r, provider: t.provider, model: t.model, via: t.via || null, label, local: !!t.local, ms, attempts, fallbackUsed: attempts.length > 1, callId: rec?.id ?? null, cost: rec?.cost ?? null, ...(t.small ? { small: true } : {}), ...(notice ? { notice } : {}) };
-        } catch (e) {
-          const ms = Date.now() - t0;
-          if (signal.aborted || e.name === 'AbortError' || e.code === 'aborted') throw new ModelError('aborted', 'Stopped.', { attempts });
-          const rec = this.record({ ...opts, provider: t.provider, model: t.model, keyId: t.keyId, ok: false, ms, error: e.message });
-          attempts.push({ provider: t.provider, model: t.model, ok: false, error: e.message, kind: failureKind(e), ms, callId: rec?.id ?? null, cost: rec?.cost ?? null });
-          if (!this.last.get(t.provider)?.ok || this.last.get(t.provider).model === t.model) this.last.set(t.provider, { ok: false, at: now(), model: t.model, error: short(e.message) });
-          if (e.freeTier && t.keyId) this.reported(t.keyId, true);   // the provider said this key is on its free tier
-          if (t.via) { const b = this.backoffFor(e); this.cool('router', t.keyId, b.ms); this.coolWhy.set(t.keyId, { why: b.why, until: Date.now() + b.ms }); }
-          else if (e.status === 429) this.cool(t.provider, (t.keyId || '-') + (t.via ? '' : '|' + t.model), /quota|per day|daily/i.test(e.message) ? 15 * 60000 : 60000);   // one model out of quota does not silence the key's other models
-          else if (e.status === 401 || e.status === 403) this.cool(t.provider, t.keyId || '-', t.via ? 60000 : 10 * 60000);
-          this.log('model', t.provider, t.model, 'failed:', e.message);
-        }
+        const r = await tryOne(t); if (r) return r;
       }
       if (late) break;
+    }
+    // Nothing answered, and a free host named a short wait (60 seconds or less: "1 reply every 45 seconds"): the call
+    // waits that out and tries that host once more, inside the caller's deadline and Stop, so a turn of two calls on
+    // such a host ends with its reply. The caller's own waiting note stays on screen meanwhile.
+    if (!late && !vision && !opts.model?.provider && tried() < MAX_ATTEMPTS && chain.some(c => c.provider === 'router') && this.settings.get('router.builtin') !== false && !this.builtinRouterTargets(null, needTools).length) {
+      const h = this.routerHold(needTools, (w) => w.why === 'busy' && w.named);
+      if (h.until && h.until - Date.now() <= SHORT_WAIT_MS && h.until + 3000 < deadline) {
+        this.log('model', 'waiting', Math.ceil((h.until - Date.now()) / 1000), 'seconds, the wait a free host asked for, then trying it once more');
+        await pause(h.until - Date.now() + 100, signal);
+        if (signal.aborted) throw new ModelError('aborted', 'Stopped.', { attempts });
+        const t = this.builtinRouterTargets(null, needTools)[0];
+        if (t) { const r = await tryOne(t); if (r) return r; }
+      }
     }
     // The person gets one plain line; the raw list of what was tried goes to the desk's log (and stays in attempts).
     const raw = attempts.map(a => `${this.label(a.provider, a.model)}: ${a.error}`).join('; ');
     if (raw) this.log('model', 'no model answered:', raw);
+    // every free target this call could use is held now (this round's own failures included): the line says until when
+    if (!busyUntil && tried() && attempts.some(a => a.provider === 'router' && !a.skipped && a.kind === 'busy') && !this.builtinRouterTargets(null, needTools, null, vision).length) busyUntil = this.soonestHold(needTools).until;
     const retry = busyUntil ? { retryAt: new Date(busyUntil).toISOString() } : {};
+    // a free model without tools that is free now: the line names the wait of the ones with tools and says why it did not run
+    const busyLine = (until) => { const plainFree = needTools && !vision && this.builtinRouterTargets(null, false).length > 0; const h = plainFree ? this.routerHold(true) : this.soonestHold(needTools); return holdLine(plainFree && h.until ? h.until : until, h, plainFree); };
     // free targets that are only cooling down after this PC could not reach them are not "busy": the PC is not online
     if (busyUntil && !tried()) {
       const whys = this.routerCoolingWhys();
@@ -506,7 +633,7 @@ export class ModelDoor {
     // this PC only, and no model here was even tried (none can see, or none is running): the owner's one sentence
     if (opts.localOnly && vision && !tried()) throw new ModelError('no_local_vision', NO_LOCAL_VISION, { why: 'no_vision', attempts });
     if (why === 'no_vision') throw opts.localOnly ? new ModelError('no_local_vision', NO_LOCAL_VISION, { why, attempts }) : new ModelError('no_vision', CALL_LINES.no_vision, { why, attempts });
-    const line = why === 'spend_limit' && limitHit === NO_LIMITS ? `No model answered: ${PAID_OFF}` : why === 'spend_limit' ? `No model answered: your ${limitHit} is reached, so no paid model was called. Use a free or local model, or change the limit in Settings.` : why === 'timeout' && late ? `No model answered within ${limit / 1000} seconds. Try again in a minute.` : why === 'busy' && busyUntil ? busyLine(busyUntil) : CALL_LINES[why];
+    const line = why === 'spend_limit' && limitHit === NO_LIMITS ? `No model answered: ${PAID_OFF}` : why === 'spend_limit' ? `No model answered: your ${limitHit} is reached, so no paid model was called. Use a free or local model, or change the limit in Settings.` : why === 'timeout' && late ? `No model answered within ${limit / 1000} seconds. Try again in a minute.` : why === 'busy' && busyUntil ? busyLine(busyUntil) : why === 'too_long' ? tooLongLine(opts) : CALL_LINES[why];
     throw new ModelError('all_failed', line, { why, attempts, ...retry });
   }
   /** Why each cooling free target is cooling ('busy', 'not_online', ...): the router's step that was skipped. */
@@ -517,8 +644,9 @@ export class ModelDoor {
     if (failureKind(e) === 'not_online') return { ms: B.otherMs, why: 'not_online' };
     if (e?.hostCode === 'model_unavailable' || /model\b[^.]{0,80}\b(unavailable|not found|does not exist|not available|not supported)/i.test(m) || e?.status === 404) return { ms: B.unavailableMs, why: 'unavailable' };
     const named = Number(e?.retryAfter) > 0 ? Number(e.retryAfter) * 1000 : retryAfterMs(m);
-    if (e?.status === 402) return { ms: B.busyMs, why: 'no_credit' };
-    if (e?.status === 429 || named || /rate limit|quota|budget|limit/i.test(m)) return { ms: Math.min(named || B.busyMs, B.maxMs), why: 'busy' };
+    // only the built-in free hosts get here: no key of the owner's is used and nothing is paid, so a 402 ("Free limit
+    // reached: 1 reply every 45 seconds per IP") is the host's busy answer, held for the wait it names
+    if (e?.status === 402 || e?.status === 429 || named || /rate limit|quota|budget|limit/i.test(m)) return { ms: Math.min(named || B.busyMs, B.maxMs), why: 'busy', named: !!named };
     if (/No answer within|stopped coming|stalled/i.test(m)) return { ms: B.timeoutMs, why: 'timeout' };
     return { ms: B.otherMs, why: 'other' };
   }
@@ -542,14 +670,25 @@ export class ModelDoor {
     }, CATALOG_TTL_MS);
   }
   /** The earliest time a cooling free target may be tried again; 0 when none is cooling. */
-  routerBusyUntil(needTools = false) {
-    let min = 0;
+  routerBusyUntil(needTools = false) { return this.routerHold(needTools).until; }
+  /** The earliest held free target: until when, and whether that wait is the one its host named (Retry-After). */
+  routerHold(needTools = false, only = null) {
+    let until = 0; let named = false;
     for (const u of this.upstreams().filter(x => x.enabled !== false)) for (const m of this.upModels(u)) {
       if (needTools && (u.noTools || []).includes(m)) continue;
-      const until = this.cooldown.get('router|builtin:' + u.id + ':' + m) || 0;
-      if (until > Date.now()) min = min ? Math.min(min, until) : until;
+      const keyId = 'builtin:' + u.id + ':' + m; const t = this.cooldown.get('router|' + keyId) || 0;
+      if (only && !only(this.coolWhy.get(keyId) || {})) continue;
+      if (t > Date.now() && (!until || t < until)) { until = t; named = !!this.coolWhy.get(keyId)?.named; }
     }
-    return min;
+    return { until, named };
+  }
+  /** The hold a step is told about: until the SOONEST free host may answer. With tools offered, a free model without tools
+   *  that may answer sooner than any with tools counts too (plainOnly): the chat goes on without tools when told so. */
+  soonestHold(needTools = false) {
+    const h = this.routerHold(needTools);
+    if (!needTools) return { ...h, plainOnly: false };
+    const any = this.routerHold(false);
+    return any.until && (!h.until || any.until < h.until) ? { ...any, plainOnly: true } : { ...h, plainOnly: false };
   }
   /** upstream id -> model -> { why, until } for the free targets cooling down now (the Router tab shows them). */
   routerCooling() {
@@ -570,7 +709,11 @@ export class ModelDoor {
       // a picture goes to the engine only when it says its model can see (a vision projector loaded)
       if (wantsVision(opts) && e.visionOk?.() !== true) { call.why = NO_VISION; return []; }
       try {
-        const t = await e.target({ signal: call.signal, waitMs: Math.max(1000, Math.min(LOCAL_FIRST_MS, call.leftMs ?? LOCAL_FIRST_MS)) });
+        // loading the model is not answering: it gets its own wait, whatever is left of the call's, and the caller's
+        // deadline moves on by the time it took (chatOn); the caller's signal (Stop, Panic, its own wait) still ends it
+        const t0 = Date.now();
+        const t = await e.target({ signal: call.signal, waitMs: LOCAL_FIRST_MS });
+        call.loadMs = Date.now() - t0;
         if (!t) return [];
         return [{ provider: 'llama', api: 'openai', baseUrl: t.baseUrl, model: t.model, headers: { authorization: 'Bearer ' + t.key }, local: true, ...(smallModel({ bytes: e.status?.()?.model?.size, name: t.model }) ? { small: true } : {}) }];
       } catch (err) { if (call.signal?.aborted) return []; this.llamaWhy = String(err?.message || err).slice(0, 200); return []; }
@@ -678,7 +821,7 @@ export class ModelDoor {
     const headers = { 'content-type': 'application/json', ...t.headers };
     if (t.key) headers.authorization = 'Bearer ' + t.key;
     if (t.provider === 'openrouter') { headers['http-referer'] = 'http://127.0.0.1:3445'; headers['x-title'] = 'AP Desk'; }
-    const r = await this.http(t.baseUrl + (t.chatPath ?? '/chat/completions'), { method: 'POST', headers, body: JSON.stringify(body), signal }, Math.max(1, Math.min(opts.timeoutMs || (t.via ? FREE_FIRST_MS : t.local ? LOCAL_FIRST_MS : 180000), leftMs)));
+    const r = await this.http(t.baseUrl + (t.chatPath ?? '/chat/completions'), { method: 'POST', headers, body: JSON.stringify(body), signal }, Math.max(1, Math.min(opts.timeoutMs || (t.via ? FREE_FIRST_MS : t.local ? (opts.localWaitMs || LOCAL_FIRST_MS) : 180000), leftMs)));
     if (!r.ok) throw await httpError(r);
     let text = ''; let toolCalls = []; let usage = null;
     let finish = null;
@@ -742,7 +885,7 @@ export class ModelDoor {
     const body = { model: t.model, messages: msgs, stream: !!opts.onDelta, options, truncate: false };
     if (opts.json) body.format = 'json';
     if (opts.tools?.length) body.tools = opts.tools.map(f => ({ type: 'function', function: { name: f.name, description: f.description, parameters: f.parameters || { type: 'object', properties: {} } } }));
-    const r = await this.http(t.baseUrl + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }, Math.max(1, Math.min(opts.timeoutMs || LOCAL_FIRST_MS, leftMs)));
+    const r = await this.http(t.baseUrl + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }, Math.max(1, Math.min(opts.timeoutMs || opts.localWaitMs || LOCAL_FIRST_MS, leftMs)));
     if (!r.ok) throw await httpError(r);
     let text = ''; const toolCalls = []; let last = {};
     const take = (j) => {
@@ -1030,7 +1173,7 @@ export class ModelDoor {
       ? Object.freeze({ list: () => this.listKeys(), add: (p, v, l, m) => this.addKey(p, v, l, m), toggle: (id, on) => this.toggleKey(id, on), remove: (id) => this.removeKey(id), tier: (id, t) => this.setKeyTier(id, t) })
       : Object.freeze({ list: () => this.listKeys() });
     return Object.freeze({
-      chat: (o) => this.chat(o), embed: (o) => this.embed(o), active: () => this.active(), listModels: (p) => this.listModels(p), modelCatalog: (p) => this.modelCatalog(p), resolve: (id) => this.resolve(id), label: (p, m) => this.label(p, m),
+      chat: (o) => this.chat(o), firstWait: (o) => this.firstWait(o), embed: (o) => this.embed(o), active: () => this.active(), listModels: (p) => this.listModels(p), modelCatalog: (p) => this.modelCatalog(p), resolve: (id) => this.resolve(id), label: (p, m) => this.label(p, m),
       providers: () => Object.fromEntries(Object.entries(PROVIDERS).map(([k, v]) => [k, { name: v.name, baseUrl: v.baseUrl, signup: v.signup, defaultModel: v.defaultModel, tier: v.tier || 'paid', freeNote: v.freeNote || null }])),
       freeRouter: () => ({ note: FREE_ROUTER.note, upstreams: this.upstreams().map(u => ({ ...u, models: this.upModels(u) })) }),
       routerCooling: () => this.routerCooling(),
@@ -1089,15 +1232,27 @@ export function priceTag(p) {
   return vals.every(v => v === 0) ? 'free' : 'paid';
 }
 function mask(v) { if (!v) return ''; return v.length <= 8 ? '••••' : v.slice(0, 4) + '••••' + v.slice(-4); }
-/** "The free models are busy. The next one may answer in about 30 seconds. …" */
-function busyLine(until) {
+/** "about 30 seconds", "about 12 minutes", "about 2 hours": the time left until `until`. */
+function waitWords(until) {
   const s = Math.max(1, Math.round((until - Date.now()) / 1000));
-  const when = s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} seconds` : s < 5400 ? `about ${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `about ${Math.round(s / 3600)} hours`;
-  return `The free models are busy. The next one may answer in ${when}. A free key or a local model in Models avoids this.`;
+  return s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} seconds` : s < 5400 ? `about ${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}` : `about ${Math.round(s / 3600)} hours`;
 }
-/** A time the host named: "Retry after 28s", "retry in 3600 seconds", "try again in 2 minutes". 0 when none. */
+/** "The free models are busy. The next one may answer in about 30 seconds. …": whose wait it is (the host's, when it named
+ *  one), the part that could not run (tools offered while only a free model without tools is free), and what to do now. */
+function holdLine(until, { named, plainOnly } = {}, plainFree = false) {
+  // the soonest free host cannot use tools, and this step needs them: say which part waits, and for how long
+  if (plainOnly && !plainFree) return `The free models that can use the desk's tools are busy. A free model that cannot use tools may answer in ${waitWords(until)}${named ? ', the wait its host asked for' : ''}, but this step needs tools, so it did not run. To go on now, add a free key or a local model in Models.`;
+  const who = plainFree ? "The free models that can use the desk's tools are busy." : 'The free models are busy.';
+  const wait = named ? `Their hosts asked the desk to wait, so the next one may answer in ${waitWords(until)}.` : `The next one may answer in ${waitWords(until)}.`;
+  const part = plainFree ? ' A free model that cannot use tools is free now, but this step needs tools, so it did not run.' : '';
+  return `${who} ${wait}${part} To go on now, add a free key or a local model in Models.`;
+}
+/** A time the host named: "Retry after 28s", "retry in 3600 seconds", "try again in 2 minutes", or the pace of its free
+ *  limit, "1 reply every 45 seconds" (the longest it can take before the next reply is allowed). 0 when none. */
 export function retryAfterMs(text) {
-  const m = String(text || '').match(/(?:retry|try again)\s*(?:after|in)?\s*(\d+(?:\.\d+)?)\s*(ms|s|sec|secs|seconds?|m|min|mins|minutes?)?\b/i);
+  const s = String(text || '');
+  const m = s.match(/(?:retry|try again)\s*(?:after|in)?\s*(\d+(?:\.\d+)?)\s*(ms|s|sec|secs|seconds?|m|min|mins|minutes?)?\b/i)
+    || s.match(/\b(?:1|one)\s+(?:reply|replies|request|requests|call|calls|message|messages)\s+(?:every|per)\s+(\d+(?:\.\d+)?)\s*(s|sec|secs|seconds?|m|min|mins|minutes?)\b/i);
   if (!m) return 0;
   const n = Number(m[1]); const u = (m[2] || 's').toLowerCase();
   return Math.round(u === 'ms' ? n : /^m(in|inutes?)?$|^mins$/.test(u) ? n * 60000 : n * 1000);

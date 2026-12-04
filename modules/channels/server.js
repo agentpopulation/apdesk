@@ -83,6 +83,8 @@ export async function activate(ctx) {
     const chatId = String(m.chat.id);
     const sender = [m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || (m.from?.username ? '@' + m.from.username : m.chat.title || 'Someone');
     const text = String(m.text || m.caption || '');
+    // a message the owner forwards from someone else is that person's text, not the owner's words (Telegram marks it)
+    const forwarded = ['forward_origin', 'forward_from', 'forward_from_chat', 'forward_sender_name'].some(k => m[k] != null);
     const set = tgSet();
     // Only the owner's own private chat on the allow-list is read by a model and answered. Groups never are.
     const allowed = m.chat.type === 'private' && set.allowed.includes(chatId);
@@ -96,7 +98,7 @@ export async function activate(ctx) {
       kind: 'channels.telegram', title: 'Your Telegram message', agentId: set.agentId, input: { chars: text.length },
       run: async (job) => {
         job.progress(0.2, 'Thinking');
-        const a = await answer(text, set.agentId, job.signal);
+        const a = await answer(text, set.agentId, job.signal, { forwarded });
         job.progress(0.8, 'Replying on Telegram');
         await replyToOwnChat(chatId, `${a.text}\n\n— ${a.label}`, job.signal);
         db.run("UPDATE m_channels_inbox SET status = 'answered', label = ? WHERE id = ?", a.label, rowId);
@@ -106,10 +108,12 @@ export async function activate(ctx) {
     }).catch((e) => { db.run('UPDATE m_channels_inbox SET status = ? WHERE id = ?', 'not answered: ' + e.message.slice(0, 80), rowId); });
     turns.add(p); p.finally(() => turns.delete(p));
   }
-  async function answer(text, agentId, signal) {
+  async function answer(text, agentId, signal, { forwarded = false } = {}) {
     const chat = ctx.modules.api('chat');
     if (chat?.ask) {
-      const r = await chat.ask({ text, agentId, chatId: kv.get('telegram.deskChat', undefined) || undefined });
+      // another person's forwarded text: Chat asks the owner before any tool that would start or change something
+      const outside = forwarded && Array.isArray(chat.askTakes) && chat.askTakes.includes('outside');
+      const r = await chat.ask({ text, agentId, chatId: kv.get('telegram.deskChat', undefined) || undefined, ...(outside ? { outside: true } : {}) });
       if (r?.chatId) kv.set('telegram.deskChat', r.chatId);
       return { text: String(r?.text || '').trim() || '(no answer)', label: r?.label || 'unknown model', via: 'chat' };
     }

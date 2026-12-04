@@ -95,6 +95,8 @@ test('in a real turn with the fake model, the last request of a long tool turn s
     return { toolCalls: [{ name, args: { q: 'item ' + n } }] };
   } });
   try {
+    // each stand-in result may carry outside text, so every later call waits for the owner's yes: answered here
+    t.core.events.on((type, a) => { if (type === 'approval' && a?.status === 'pending' && a.action === 'custom') setTimeout(() => t.core.approval.decide(a.id, 'approve'), 0); });
     for (const i of [0, 1, 2]) t.core.modules.tools.set('fx_big' + i, { module: 'files', name: 'fx_big' + i, description: 'Big result for tests', parameters: { type: 'object', properties: { q: { type: 'string' } } }, async run(args) { return { text: args.q + ' ' + 'w'.repeat(9000) }; } });
     await t.call('/api/m/chat/chats/dm-coder/send', { body: { text: 'run the big tools please' } });
     const t0 = performance.now();

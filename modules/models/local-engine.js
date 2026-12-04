@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { unpack } from './unpack.js';
 import { allowLocalEngine } from '../../app/core/offline.js';
 import { sizeText } from '../../app/core/downloads.js';
+import { answerWait } from './hardware.js';
 import PINS from './local-engine.json' with { type: 'json' };
 
 const NS = 'core.localEngine';
@@ -122,7 +123,9 @@ export class LocalEngine {
   modelOut(m, hw, build, here) {
     const fits = !!build && this.fits(m, hw, build);
     const notFit = build && !fits ? `Needs about ${m.needsGb} GB, more than this PC has for a model (about ${round1(this.budget(hw, build))} GB${build.gpu === 'vulkan' ? ' of graphics memory' : ''}).` : null;
-    return { id: m.id, name: m.name, size: m.size, sizeText: sizeText(m.size), licence: m.licence, publisher: m.publisher, tools: !!m.tools, needsGb: m.needsGb, fits, notFit, why: m.why, here };
+    // fitting in memory is not being usable: the expected wait per answer, from the hardware the desk scanned
+    const w = build ? answerWait(m.size / 1e9, hw, { onGpu: build.gpu !== 'cpu' }) : null;
+    return { id: m.id, name: m.name, size: m.size, sizeText: sizeText(m.size), licence: m.licence, publisher: m.publisher, tools: !!m.tools, needsGb: m.needsGb, fits, notFit, usable: fits && w ? w.usable : null, wait: w?.line || null, why: m.why, here };
   }
 
   // ---------- getting (the owner's click only)

@@ -2,6 +2,7 @@
 // reads pages for each part, one answer covers every part with its sources, and each part is checked against the pages read.
 // The plan comes from a model; nothing here reads the owner's words to decide what the ask is. With no plan, nothing changes.
 import { cutAtWord } from './ui-text.js';
+import { catalogueLines } from './tool-groups.js';
 
 /** How long a research turn in the chat may run in all (kv 'researchTurnMs'). */
 export const RESEARCH_TURN_MS = 150000;
@@ -12,27 +13,42 @@ export const MAX_PARTS = 4;
 export const PLAN_SYSTEM = 'You plan how the desk answers the owner\'s newest message. Reply with ONE JSON object and nothing else:\n'
   + '{"needsFacts": true or false, "parts": ["..."], "compare": "..."}\n'
   + '- needsFacts: answer one question: does the owner ASK to find something out that needs facts from outside (the web): products, specifications, prices, companies, people, places, events, news, rules, anything that changes? '
-  + 'A statement, a greeting, an introduction (who he is, what his business does), thanks, an opinion asked of you, an instruction about how to work, a task for you to do (write, plan, draft, edit, sum up, work out), or a question about his own business, his customers, contacts, deals or CRM (kept in this desk), or this desk is not that: false. '
+  + 'A statement, a greeting, an introduction (who he is, what his business does), thanks, an opinion asked of you, an instruction about how to work, a task for you to do (write, plan, draft, edit, sum up, work out), an ask to make something a tool makes (a file, a table file or document, a schedule, a background task, drafts, a lead search, deep research), or a question about his own business, his own files, his customers, contacts, deals or CRM (kept in this desk), or this desk is not that: false. '
   + 'Facts that could help do not make it true: only an ask to find them out does. When unsure, false.\n'
   + `- parts: the separate things the answer must find out (at most ${MAX_PARTS}), each a short web search phrase that names the thing fully, with its maker or kind, so the search finds that thing and not another of the same name (for example "NVIDIA H100 GPU", not "H100"). One part when the message is about one thing. A comparison is not a part. Use the dates in the message and today's date; never put in a year the message did not mean. [] when needsFacts is false.\n`
   + '- compare: what the answer must compare or explain across the parts, in a few words; "" when nothing.';
-/** The one quiet line when no plan could be had for an ask. */
+/** The planning call's instructions with the groups of tools this turn can be offered (tool-groups.js): the model chooses
+ *  them. With no catalogue, PLAN_SYSTEM as it is. */
+export function planSystem(cat = []) {
+  if (!cat.length) return PLAN_SYSTEM;
+  const groups = '- groups: the kinds of tools the answer needs, by name, from this list; [] when it needs none:\n' + catalogueLines(cat) + '\n'
+    + '  His own files, folders and records are kept in this desk: a file name or path he gives, his customers, deals, leads, mail or calendar is read with files, records, deals, mail or calendar, never looked up on the web. '
+    + 'Choose web only to find out something from outside his desk. A greeting, thanks, small talk, an opinion, or writing he asks of you (a note, a plan, an email text) needs no tools: [].';
+  return PLAN_SYSTEM.replace('{"needsFacts"', '{"groups": ["..."], "needsFacts"').replace('\n- needsFacts:', '\n' + groups + '\n- needsFacts:');
+}
+/** The one quiet line when no plan could be had for an ask whose planning call was only about research (a role with few tools). */
 export const NO_PLAN_LINE = 'Could not plan this as research; answering directly.';
+/** The one quiet line when the planning call that picks the tools gave nothing usable and the reply then used no tool. */
+export const NO_TOOLS_LINE = 'This reply was written without any of the desk\'s tools: the model did not answer the short first step that picks them. Ask again to give it another try.';
 /** The one line when no part of a research turn ended up supported by a page read. */
 export const NOTHING_FOUND_LINE = 'The pages read did not answer this.';
 
 /** The plan a model returned, cleaned: { needsFacts, parts, compare }, or null when it is not a plan.
  *  cut: the object was cut off and mended; a mended plan with no parts is no plan (it is not sure). */
 export function parsePlan(json, fallbackText = '', { cut = false } = {}) {
-  if (!json || typeof json !== 'object' || Array.isArray(json) || typeof json.needsFacts !== 'boolean') return null;
-  if (!json.needsFacts) return { needsFacts: false, parts: [], compare: '' };
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+  // the groups of tools the model chose (tool-groups.js); kept as written, checked against the catalogue by the caller
+  const groups = Array.isArray(json.groups) ? json.groups.map(g => String(typeof g === 'string' ? g : '').trim()).filter(g => g && g.length <= 40).slice(0, 12) : null;
+  if (typeof json.needsFacts !== 'boolean' && !groups) return null;
+  const g = groups ? { groups } : {};
+  if (!json.needsFacts) return { needsFacts: false, parts: [], compare: '', ...g };
   const seen = new Set();
   const parts = (Array.isArray(json.parts) ? json.parts : []).map(p => String(typeof p === 'object' && p ? p.part || p.name || p.query || '' : p ?? '').replace(/\s+/g, ' ').trim())
     .filter(p => p && p.length <= 120 && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase())).slice(0, MAX_PARTS);
   if (!parts.length && cut) return null;
   if (!parts.length && String(fallbackText).trim()) parts.push(cutAtWord(fallbackText, 80));
   if (!parts.length) return null;
-  return { needsFacts: true, parts, compare: typeof json.compare === 'string' ? cutAtWord(json.compare, 160) : '' };
+  return { needsFacts: true, parts, compare: typeof json.compare === 'string' ? cutAtWord(json.compare, 160) : '', ...g };
 }
 /** A plan object read from a model's text, whole or cut off: { json, cut }. A cut-off object is mended by closing its open
  *  string, array and object; a part cut in the middle is left out. { json: null } when there is no object at all. */

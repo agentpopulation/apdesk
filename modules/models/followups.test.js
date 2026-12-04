@@ -87,8 +87,10 @@ test('the engine\'s budget on a Mac with Apple silicon, and pictures: no project
 test('fit wording for a PC with a strong graphics card and one with none, said as a rule of thumb', () => {
   const card = recommend({ ramGb: 32, gpu: { name: 'NVIDIA GeForce RTX 5090', vramGb: 31.8 } }).line;
   assert.match(card, /long task/i); assert.match(card, /room/i); assert.match(card, /rule of thumb/i);
-  const none = recommend({ ramGb: 32, gpu: null }).line;
-  assert.match(none, /reading speed/i); assert.match(none, /mixture-of-experts/i); assert.match(none, /long tasks are slow/i); assert.match(none, /rule of thumb/i);
+  const none = recommend({ ramGb: 32, gpu: null, cpu: { cores: 4 } }).line;
+  // fitting in memory is not being quick: the wait per answer is said, never "reading speed" (a 3B model on 4 cores: minutes)
+  assert.doesNotMatch(none, /reading speed/i); assert.match(none, /Fitting in memory is not the same as being quick/);
+  assert.match(none, /a 3B model takes about 3 minutes per answer here and an 8B model about 7 minutes/); assert.match(none, /mixture-of-experts/i); assert.match(none, /long tasks are slow/i); assert.match(none, /rule of thumb/i);
   assert.doesNotMatch(card + none, /\b(best|fastest|verified)\b/i);
 });
 

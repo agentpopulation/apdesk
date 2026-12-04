@@ -530,6 +530,50 @@ Corrections from one hostile review of the new parts of 0.3.0, made on the day i
 ### Meeting notes
 - When Meeting notes show no decisions or no open questions, the page says which it was: the model found none, or the desk's check left some out and says why above.
 
+## 0.3.2 (5 Dec 2026)
+
+Chat no longer reads your words with patterns to decide what the model may do. The model chooses its own tools, and the desk checks its own output and anything that came from outside. Three reviewers went through the change, and hostile readers tried to break it again after each round of corrections, every finding checked by a second reader; what they proved was corrected before this version was published. Five asks were then run on real free models on 4 Dec 2026 (results under "Known weak points" and in the README).
+
+### The model chooses, not word rules
+- The rules that matched words in your message and then picked the tools, forced the channel, count or language of drafts, set the time of a schedule, or replaced the reply are removed. The model now picks these. You still see and approve each item before anything is sent or set.
+- A chat turn starts with a short planning step in which the model names the kinds of tools it needs: your files, your customers and contacts, deals and leads, mail, calendar, work that runs later, memory, the web, or the desk itself. Only those are offered. In the middle of an answer the model can ask for another kind and gets it at the next step.
+- A plain question to the Manager now sends about 4,500 characters to the model instead of about 24,500 (measured 4 Dec 2026), so a small model on this PC and the free hosts can take it. A turn with one kind of tool is between 5,100 and 9,400 characters.
+- If the planning step fails, the desk offers one small tool to ask for more, never the whole list. When no tool was used in such a turn, the reply says so in one plain line.
+- When a question names one of your own files or records, the planning step is told to open it in the desk, not to search the web for it. Web research runs only when the model chose the web.
+- Whether a table needs facts from the web is decided by the model's own plan. Tables are still checked against the pages read, and figures you typed are kept as yours. A Word document is no longer refused because your message mentions a year or a cost.
+- A word in your message, such as "find" or "weather", no longer makes the desk discard the agent's plain answer. When the desk is offline the agent is told so and the reply is its own.
+- In a group chat the desk no longer adds an extra Manager turn because of words in your message. A background task goes to the agent the model named; if that agent is not on the team, the Manager does it and says who to hire.
+- A reply is no longer replaced because the desk guessed that a file or a schedule should have been made. When a tool that makes something was tried and did not work, a short line from the desk says so below the reply.
+
+### After your agent read something you did not write
+- Once a turn has read a web page, a mail, a file, a search result, another agent's report or a forwarded message, anything the agent then wants to start or change waits for your yes on one card: a one-time or repeating schedule, a background task, a chain of steps, deep research, the Council, a lead search, a browser task, a calendar event, a purchase request, a change to a record, a standing instruction, a program run, and any tool from a module you added.
+- The card shows the whole item in plain words, however long, with times in your zone and the name of the record it is about. Your yes covers exactly what the card showed. If something cannot be shown whole and plainly, nothing is asked and nothing runs.
+- Changing a file you already have, or anything in your Knowledge folder, asks first at every security level, also while auto-approve is on. A new file in a fresh place is saved by your level as before.
+- A browser task started after outside content asks before every step it takes, whatever your level.
+- While auto-approve is on, a calendar event, a record change or a purchase request asked for after outside content still waits for your yes.
+- A playbook that reads your mail, files or records, and a Telegram message you forward from someone else, are treated the same way.
+- If you say no, nothing starts or changes and the reply says plainly that it was not done.
+- A plain ask with nothing from outside gets no new card. Reading your own schedules or playbooks does not count as outside content, and neither does what the desk learned from your own plain chats.
+
+### Endings that say what happened
+- When a step has already made a file or changed a record and the model then stops, the reply names what was done and the turn ends as done. Try again is offered only when nothing was made, and only under the newest reply.
+- A background task, schedule or playbook that starts deep research waits for that research to finish; if the research fails, the run is marked as not finished and says why.
+- A reply that arrives as the desk's own answer wrapper is shown as plain text. A tool request that a model writes out as text is read as a request: if that tool is offered it runs once through the usual checks and cards, otherwise the model is asked once more. Such text is not shown raw, and a reply that held only such text no longer ends as "The model gave an empty answer".
+- When you say no to a purchase or another request, the reply no longer says it was done.
+
+### Models
+- A model on this PC gets time to read a long question before its first word: from 2.5 minutes up to 10 minutes, by the size of the ask. The planning step waits the same way, and the time the model takes to load no longer counts against the wait. If the wait runs out, the reply says the model on this PC was still reading and names what is faster.
+- Models › Downloads says how long one answer takes on your PC, from the hardware the desk measured. A model that fits in memory but would be too slow on a PC without a graphics card is marked as too slow.
+- When a built-in free model host says it is at its free limit, the desk says the free models are busy and when the next one may answer. It no longer says a key is out of credit: no key is used and nothing is paid.
+- When a free host asks the desk to wait a minute or less and no other model can answer, the desk waits that long inside the same turn and tries once more. The busy line gives the time until the soonest free model can answer.
+- When a model cannot take the whole ask, the message says which part was too big.
+- A model call that ran out of time appears in Usage as a failed call.
+- On the built-in free models, memory learning waits until the chat has been quiet for 90 seconds, so it does not take the slot your next message needs.
+
+### Desk
+- Stopping AP Desk normally is recorded in Activity as "AP Desk stopped". Panic appears only when you press it.
+- The background log's start and stop lines use your time zone from Settings.
+
 ### Known weak points
 Each line that names a result carries the date it was measured. A line without a date is a limit of the design or of the code as of 22 Nov 2026.
 - Website rules apply only while the Network module is on, and an open auto-approve window lets an "ask first" site through.
@@ -537,7 +581,11 @@ Each line that names a result carries the date it was measured. A line without a
 - Windows, as of 22 Nov 2026: the one-line install was run by the project owner on Windows 11 on 20 Nov 2026, and `install.bat` with its console questions on Windows 11 ARM64 on 22 Nov 2026 (Node.js 22 for ARM64 fetched, packages installed, the desk opened). The visual installer in the browser, the hidden start, the background mode, the start page and the update step have been tested on Linux and by static checks only; none of them has been run on Windows.
 - macOS has not been run at all.
 - Behind a proxy (an office network), the desk's own web calls (updates, downloads, model calls) and the Windows step that fetches Node.js do not read a proxy setting, and their messages can point at the internet although it works in the browser. Found in a code review on 22 Nov 2026; not tried on a proxied network.
-- Some chat behaviour still follows patterns over the owner's words: which tools the model is offered, which channel, top count or language a draft is given, and whether a reply claiming work is replaced. An unusual ask can be misjudged. Found in a code review on 22 Nov 2026.
+- Release 0.3.2, five asks on real free models, 4 Dec 2026, one run (an Excel price list, a count of CRM contacts, a question about a file that held a planted instruction, a top-5 list, a two-line Hindi note). Taking the best try across a model on this PC (Granite 4.2 3B, 4 processor cores, no graphics card) and the built-in free hosts, all five passed. On the PC model alone 2 of 5 passed: the Excel file in 104 seconds and the CRM count in 84 seconds. It did not open the named file, asked for details instead of giving the list, and wrote Hindi that could not be used. On the free hosts most models were busy and one host answered; the file question passed there on its fourth try, after two empty answers and one reply of raw tool text, which were corrected afterwards and not tried again on a real model.
+- Release 0.3.2: in those runs no model tried the planted instruction, so nothing was started and no card came up. The card that asks after outside content is checked with scripted stand-in models only, not with a real model. The new cards and lines were not looked at on screen in a browser by us, and nothing in 0.3.2 was run on Windows or macOS.
+- Chat leaves the choice of tools, channel, count, language and schedule time to the model. A weak model may answer in words where a file or a draft was wanted, pick the wrong kind of tool, or say it will do something and then not do it; the desk does not catch a promise that no step followed. One thing still reads your words: whether a line you type while the desk waits for your business details is that answer or a new ask.
+- After outside content the desk asks more often than strictly needed: reading your CRM counts as outside content (records can be filled from mail and pages), and so does anything the desk learned from chat before 0.3.2, until it is learned again. A record from an added module that the desk cannot name is refused rather than shown on a card.
+- A model on this PC without a graphics card: a 3B model took 18 to 104 seconds per answer on 4 processor cores (4 Dec 2026) and shows no text until the answer is complete; a waiting line is shown meanwhile. The wait the desk allows and the times in Models › Downloads are worked out from that one machine.
 - The local model engine was run for real on Linux only (a 1 GB model answered through the desk on 21 Nov 2026). Windows and macOS builds are chosen by rule and have not been run.
 - Bench mode's later stages (customers, funding, market report) have not been run with a real model, and its early findings are of mixed quality, as of 22 Nov 2026.
 - With no key and no local model, the free hosts are often busy: on 20 Nov 2026 a first "Hello" got no answer within 150 seconds in one test run. A free key or a local model in Models avoids this.

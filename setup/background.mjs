@@ -30,7 +30,27 @@ export function rollingLog(file, max = LOG_MAX) {
   };
 }
 
-const stamp = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} ${d.toLocaleTimeString('en-GB', { timeZoneName: 'short' }).split(' ').pop()}`; };   // the computer's zone, named
+// The owner's zone and number style from his settings (data\apd.sqlite), read fresh for each line; the computer's own
+// zone only when none is set or the file cannot be read (a fresh desk takes its zone from this computer anyway).
+export function ownerPlace(data = DATA) {
+  try {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const db = new DatabaseSync(path.join(data, 'apd.sqlite'), { readOnly: true });
+    try { const v = (k) => { const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(k); return r ? JSON.parse(r.value) : null; }; return { zone: v('timeZone'), locale: v('locale') }; } finally { db.close(); }
+  } catch { return {}; }
+}
+export function stampNow(place = {}, d = new Date()) {
+  for (const z of [place.zone, undefined]) {
+    try {
+      const f = new Intl.DateTimeFormat('en-GB', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
+      // the zone's short name in the owner's own style ("IST" in en-IN), as the desk's own lines name it (app/server.js logStamp)
+      let name = ''; for (const l of [place.locale, 'en-GB']) { try { name = new Intl.DateTimeFormat(l || 'en-GB', { timeZone: z, timeZoneName: 'short' }).formatToParts(d).find(x => x.type === 'timeZoneName')?.value || ''; break; } catch {} }
+      return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} ${name}`.trim();
+    } catch { /* a setting that is not a zone: the computer's own */ }
+  }
+  return d.toISOString().slice(0, 16).replace('T', ' ');
+}
 
 // How the start is going, for the start page (setup\assets\starting.html): data\start-state.js. A page opened from a
 // file cannot read the desk's answers, but it may load a script file from the same folder tree, so the state is a
@@ -72,7 +92,8 @@ function runOnce(args, log, env = {}) {
   });
 }
 
-export async function runDesk({ log = rollingLog(path.join(DATA, 'desk.log')), mark = markStart, desk = path.join(ROOT, 'app', 'server.js') } = {}) {
+export async function runDesk({ data = DATA, log = rollingLog(path.join(data, 'desk.log')), mark = markStart, desk = path.join(ROOT, 'app', 'server.js') } = {}) {
+  const stamp = () => stampNow(ownerPlace(data));
   for (;;) {
     log.write(`\n--- AP Desk starting, ${stamp()} ---\n`);
     const update = path.join(ROOT, 'setup', 'apply-update.mjs');
