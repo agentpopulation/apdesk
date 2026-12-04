@@ -78,7 +78,7 @@ function backupSection(el, ui) {
       modal({ title: 'Restoring', body: note });
       try {
         const r = await api('m/backup/restore/' + encodeURIComponent(b.name), { body: { wipeExtra: wipe.checked, previewId: p.previewId, trustAll: !p.madeHere && trust.checked } });
-        note.textContent = `Restored ${ui.plural(r.files.copied, 'file')} into ${r.folder}${r.files.movedToBin ? ' and moved ' + r.files.movedToBin + ' to the bin' : ''}.${r.heldBack?.length ? ' Kept as they were here: ' + r.heldBack.join('; ') + '.' : ''} The desk is restarting; this page reloads by itself.`;
+        note.textContent = `Restored ${ui.plural(r.files.copied, 'file')} into ${r.folder}${r.files.movedToBin ? ' and moved ' + r.files.movedToBin + ' to the bin' : ''}.${r.files.skippedLinks ? ` ${ui.plural(r.files.skippedLinks, 'file')} not written, because a link stands in ${r.files.skippedLinks === 1 ? 'its' : 'their'} place in your folder.` : ''}${r.heldBack?.length ? ' Kept as they were here: ' + r.heldBack.join('; ') + '.' : ''} The desk is restarting; this page reloads by itself.`;
         waitForRestart(ui, note);
       } catch (e) { note.textContent = 'The restore did not happen: ' + e.message; }
       return false;        // keep the Restoring box open (the kit closes the host after onClick otherwise)
@@ -251,7 +251,7 @@ function folderSection(el, ui) {
       const r = await api('m/backup/folder/switch', { body: { path: target, copy, confirmNetwork } });
       if (r.unchanged) { note.textContent = 'Your files are already saved there. Nothing changed.'; return; }
       result.replaceChildren(say('ok', h('b', null, 'Saved. Your files now go to'), mono(r.folder),
-        h('p', { class: 'sub' }, `${r.copied ? `${ui.plural(r.copied.files, 'file')} (${fmt.bytes(r.copied.bytes)}) copied and checked. ` : 'Nothing was copied. '}The old folder is still at ${r.old}; delete it yourself once you are sure you do not need it.${r.jobsStopped ? ` ${ui.plural(r.jobsStopped, 'job')} stopped.` : ''}`),
+        h('p', { class: 'sub' }, `${r.copied ? `${ui.plural(r.copied.files, 'file')} (${fmt.bytes(r.copied.bytes)}) copied and checked. ` : 'Nothing was copied. '}${r.copied?.links ? `${ui.plural(r.copied.links, 'link')} to other places ${r.copied.links === 1 ? 'was' : 'were'} not copied: links are never followed. ` : ''}The old folder is still at ${r.old}; delete it yourself once you are sure you do not need it.${r.jobsStopped ? ` ${ui.plural(r.jobsStopped, 'job')} stopped.` : ''}`),
         note));
       note.textContent = 'The desk is restarting; this page reloads by itself.';
       toast('Folder changed. The desk is restarting.', 'ok');

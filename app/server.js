@@ -94,9 +94,10 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
   const isKeeper = (req) => { const w = windowOf(req); return !!w && !!people.get(w.personId)?.keeper; };
   const KEEPER_NO = 'Only the Admin of this PC can do that.';
 
-  // ---- Paired browsers. The desk hands its page (and so its session) only to a browser it knows. The first browser
-  // to open a fresh desk is remembered by a cookie; any other browser must type the code shown in the desk's own
-  // window. Another program on this PC, or code an agent runs, gets no session and no data: only Panic stays open.
+  // ---- Paired browsers. The desk hands its page (and so its session) only to a browser it knows, remembered by a
+  // cookie. A browser is paired by the launcher the owner clicked (the one-time link below) or by the code shown in the
+  // desk's own window or in Settings. Another program on this PC, or code an agent runs, gets no session and no data:
+  // asking first for "/" gets the pairing page like any other unknown browser. Only Panic stays open.
   const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
   const knownBrowsers = () => { const v = settings.get('security.browsers'); return Array.isArray(v) ? v : []; };
   const cookieOf = (req) => { const m = /(?:^|;\s*)apd_owner=([A-Za-z0-9_-]{20,})/.exec(String(req.headers.cookie || '')); return m ? m[1] : null; };
@@ -104,16 +105,42 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
   const pairCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   const pairTries = { wrong: 0, lockedUntil: 0 };
   const rememberBrowser = (res) => { const c = crypto.randomBytes(32).toString('base64url'); settings.set('security.browsers', [...knownBrowsers(), sha(c)].slice(-20)); res.setHeader('set-cookie', `apd_owner=${c}; HttpOnly; SameSite=Strict; Path=/; Max-Age=315360000`); };
+  // The launcher's one-time link: a random value in data/first-open.txt, readable by this account only. The launchers
+  // (setup/check.mjs deskLink) open "/?first=<value>" once the desk has proved it is this desk; the desk pairs that
+  // browser, makes a new value for the next click, and sends the browser on to "/" so the value leaves the address bar.
+  // A browser that lost its cookie is paired again the same way, so the owner's own icon always opens the desk.
+  const firstFile = path.join(dataDir, 'first-open.txt');
+  let firstToken = null;
+  const newFirst = () => { if (!pairing) return; try { const v = crypto.randomBytes(24).toString('hex'); writeOwnerOnly(firstFile, v); firstToken = v; } catch (e) { firstToken = null; log('first-open', e?.message || e); } };
+  const firstOk = (v) => typeof v === 'string' && !!firstToken && v.length === firstToken.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(firstToken));
   const pairPage = (note) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AP Desk</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#f1f2f4;color:#16171a;font:15px -apple-system,"Segoe UI",system-ui,sans-serif}form{background:#fff;border:1px solid #e1e3e8;border-radius:16px;padding:26px;box-sizing:border-box;width:min(420px,calc(100vw - 32px));display:flex;flex-direction:column;gap:12px}h1{font-size:20px;margin:0}p{margin:0;color:#5d626e}input{font:inherit;font-size:22px;letter-spacing:.2em;padding:10px 14px;border:1px solid #e1e3e8;border-radius:10px;text-align:center}button{font:inherit;background:#0a5fd6;color:#fff;border:0;border-radius:10px;padding:10px;cursor:pointer}.n{color:#c8261c}</style></head><body><form method="post" action="/pair"><h1>Open the desk in this browser</h1><p>This browser has not opened your desk before. ${pairWhere()}</p>${note ? `<p class="n">${note}</p>` : ''}<input name="code" inputmode="numeric" autocomplete="off" maxlength="7" autofocus aria-label="Code"><button>Open the desk</button><p>${process.platform === 'win32' ? 'Panic still works without the code: stop.bat, or the Panic button in a browser you already use.' : 'Panic still works without the code: the Panic button in a browser you already use.'}</p></form></body></html>`;
   // Where the code is: a desk started hidden (the installer, the shortcuts) prints it nowhere, so only Settings is named;
   // a desk started in a window names that window the way this system starts it.
+  // First the icon the owner clicks, which opens the desk with its one-time link; then the code, for this browser.
   function pairWhere() {
+    const icon = process.platform === 'win32' ? 'To open your desk, click AP Desk on your Desktop or in the Start menu, or the AP Desk icon by the clock.'
+      : process.platform === 'darwin' ? 'To open your desk, double-click start.command in the AP Desk folder.'
+      : 'To open your desk, pick AP Desk in your applications menu, or run start.sh in the AP Desk folder.';
     const settingsWay = 'under Show code in Settings › Security in a browser that already opens the desk';
-    if (env.APD_BACKGROUND === '1') return `Type the six-digit code shown ${settingsWay}.`;
+    // the last way in, which needs no browser that opens the desk: the desk run in a window shows its code and a link
+    const last = process.platform === 'win32' ? 'If none of this works: stop AP Desk (Stop AP Desk in the Start menu, or stop.bat), then double-click start.bat in the AP Desk folder. Its window shows the code and a link that opens the desk.'
+      : process.platform === 'darwin' ? 'If none of this works: double-click stop.command, then start.command, in the AP Desk folder. Its Terminal window shows the code and a link that opens the desk.'
+      : 'If none of this works: run ./stop.sh, then ./start.sh, in the AP Desk folder in a terminal. It shows the code and a link that opens the desk.';
+    if (env.APD_BACKGROUND === '1') return `${icon} Type the six-digit code shown ${settingsWay} to open it in this browser. ${last}`;
     const win = process.platform === 'win32' ? 'the one start.bat opened' : process.platform === 'darwin' ? 'the Terminal window start.command opened' : 'the terminal where start.sh runs';
-    return `Type the six-digit code shown in the desk's own window (${win}), or ${settingsWay}.`;
+    return `${icon} Type the six-digit code shown in the desk's own window (${win}), or ${settingsWay}, to open it in this browser.`;
   }
   const allowedHosts = () => new Set([`127.0.0.1:${core.port}`, `localhost:${core.port}`, `[::1]:${core.port}`]);
+  // This desk's proof for the start, stop and tray files (setup/check.mjs deskAnswer): a key made at each start in
+  // data/desk.id, readable by this account only. Asked with a random value, GET /api/panic adds a keyed hash of that
+  // value, this process id and this port, so a program squatting on the port, or passing these answers on from another
+  // port, is never taken for the desk, and stop never ends a process a stale desk.pid names.
+  const deskIdFile = path.join(dataDir, 'desk.id');
+  let deskKey = null;
+  const deskProof = (ask) => (deskKey && typeof ask === 'string' && /^[0-9a-f]{16,128}$/.test(ask)
+    ? { pid: process.pid, proof: crypto.createHmac('sha256', deskKey).update(`${ask}:${process.pid}:${core.port}`).digest('hex') } : {});
+  // a file only this account may read: made new (never through a file or link left in its place)
+  const writeOwnerOnly = (file, text) => { fs.rmSync(file, { force: true }); fs.writeFileSync(file, text, { mode: 0o600, flag: 'wx' }); };
 
   const stateOf = ({ settings, approval, modules, agents, jobs }) => ({
     app: 'Agent Population Desk', version: core.version, settings: publicSettings(settings), security: approval.state(), panic: panic.state(),
@@ -173,7 +200,7 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
     },
     'GET /api/state': (req, res) => sendJson(res, isLockedCore(c) ? lockedStateOf(c) : stateOf(c)),
     'GET /api/events': (req, res) => (isLockedCore(c) ? lockedStream(req, res, events) : events.handle(req, res)),
-    'GET /api/panic': (req, res) => sendJson(res, panic.state()),
+    'GET /api/panic': (req, res, { query }) => sendJson(res, { ...panic.state(), ...deskProof(query?.proof) }),
     'POST /api/panic': async (req, res, { body }) => { const hooks = await panic.stopAll(body?.reason || 'Panic'); sendJson(res, { ...panic.state(), stopped: { hooks: hooks.length, jobs: jobs.summary() } }); },
     'POST /api/panic/resume': (req, res) => { if (!sessionOk(req)) return sendJson(res, { error: 'Only the owner at this desk can resume.' }, 403); panic.resume(); sendJson(res, panic.state()); },
     'GET /api/modules': (req, res) => sendJson(res, { modules: modules.list() }),
@@ -350,10 +377,18 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
         return;
       }
       if (p === '/' || p === '/index.html') {
-        if (pairing && !browserOk(req)) {
-          if (knownBrowsers().length === 0) rememberBrowser(res);        // the first browser on a fresh desk is the owner's
-          else { res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" }); return res.end(pairPage('')); }
+        const first = pairing && method === 'GET' ? url.searchParams.get('first') : null;
+        if (first !== null && firstOk(first)) {
+          // the launcher's link: used once, whatever happens next; a browser already paired keeps its cookie
+          newFirst();
+          if (!browserOk(req)) { rememberBrowser(res); approval.activity({ action: 'security.browser', title: 'A browser was paired with the desk from its own icon', how: 'owner' }); }
+          res.writeHead(303, { location: '/', 'cache-control': 'no-store' }); return res.end();
         }
+        if (pairing && !browserOk(req)) {
+          const note = first !== null ? 'That link has been used already, or is from an earlier start. Click the AP Desk icon again for a new one.' : '';
+          res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" }); return res.end(pairPage(note));
+        }
+        if (first !== null) { res.writeHead(303, { location: '/', 'cache-control': 'no-store' }); return res.end(); }   // an old link in a paired browser: off the address bar
         const html = fs.readFileSync(path.join(APP, 'ui', 'index.html'), 'utf8').replace('__APD_SESSION__', pageToken()).replace('__APD_VERSION__', core.version);
         res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; media-src 'self' blob: data:; frame-src 'self' blob:; frame-ancestors 'none'", 'x-content-type-options': 'nosniff' });
         return res.end(html);
@@ -597,6 +632,8 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
   core.restart = (reason) => { log('restart requested:', reason); events.emit('toast', { text: 'The desk is restarting.' }); desk.restartRequested = reason || true; if (desk.onRestart) setTimeout(() => desk.onRestart(reason), 300); };
   const desk = {
     core, server, modules, state, restartRequested: null, onRestart: null, pairCode: pairing ? pairCode : null, openTestSpace, people,
+    /** The launcher's one-time link path ("/?first=..."), or null: what the launchers open (setup/check.mjs deskLink). For tests. */
+    firstOpenPath: () => (firstToken ? '/?first=' + firstToken : null),
     /** The keeper's window token (the page carries it while the desk is open). */
     get session() { return session; },
     /** A person's Work (default) or Personal space, or null. For the desk and its tests; no route or module reaches it. */
@@ -608,10 +645,14 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
       for (const sp of [...personSpaces.values(), ...personalSpaces.values()]) if (sp !== space) await sp.start();
       await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
       core.port = server.address().port;
+      // only once this desk holds the port: a second copy that cannot listen never replaces the running desk's key
+      try { const k = crypto.randomBytes(32).toString('hex'); writeOwnerOnly(deskIdFile, k); deskKey = k; } catch (e) { log('desk.id', e?.message || e); }
+      // the launcher's one-time link (pairing on); none is left from an earlier start when pairing is off
+      if (pairing) newFirst(); else try { fs.rmSync(firstFile, { force: true }); } catch {}
       await phone.start();   // only when the keeper switched it on; it says why in the log when it cannot
       log(`AP Desk ${core.version} on http://${host}:${core.port}  data: ${dataDir}`);
       // run hidden (setup/background.mjs), these lines go to data\desk.log, which any program of this user can read: the code stays out
-      if (pairing) console.log(env.APD_BACKGROUND === '1' ? '\n  To open the desk in another browser, use Show code in Settings › Security.\n' : `\n  To open the desk in another browser, type this code there: ${pairCode.slice(0, 3)} ${pairCode.slice(3)}\n`);
+      if (pairing) console.log(env.APD_BACKGROUND === '1' ? '\n  To open the desk in another browser, use Show code in Settings › Security.\n' : `\n  To open the desk in another browser, type this code there: ${pairCode.slice(0, 3)} ${pairCode.slice(3)}\n${firstToken ? `  Or open this link once, in the browser you want: ${desk.url()}/?first=${firstToken}\n` : ''}`);
       try { fs.writeFileSync(path.join(dataDir, 'desk.pid'), String(process.pid)); } catch {}
       return desk;
     },
@@ -624,6 +665,8 @@ export async function createDesk({ dataDir = process.env.APD_DATA || path.join(R
       await phone.stop();
       await new Promise((r) => { server.close(() => r()); server.closeAllConnections?.(); });
       try { fs.rmSync(path.join(dataDir, 'desk.pid'), { force: true }); } catch {}
+      if (deskKey) { try { if (fs.readFileSync(deskIdFile, 'utf8') === deskKey) fs.rmSync(deskIdFile, { force: true }); } catch {} deskKey = null; }
+      if (firstToken) { try { if (fs.readFileSync(firstFile, 'utf8') === firstToken) fs.rmSync(firstFile, { force: true }); } catch {} firstToken = null; }
       for (const s of all) s.core.storage.close();
       people.close();
     },

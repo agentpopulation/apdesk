@@ -24,6 +24,13 @@ export function refusedHost(url) {
   const h = hostOf(url); if (!h) return true;
   return BANNED.some(b => h === b || h.endsWith('.' + b));
 }
+/**
+ * The read options for Search: no reading service, and a hop check Search calls with the first address and every
+ * redirect before the request goes out, so a redirect to a refused site is never requested.
+ */
+export const readOpts = (signal, onRefused = () => {}) => ({ signal, noService: true, hop: (u) => { if (refusedHost(u.href)) { onRefused(u.href); throw Object.assign(new Error('refused site'), { code: 'blocked' }); } } });
+/** Two addresses on the same site: the same host, or one a sub-site of the other (www. aside). */
+export const sameSiteAs = (a, b) => { const x = hostOf(a), y = hostOf(b); return !!x && !!y && (x === y || x.endsWith('.' + y) || y.endsWith('.' + x)); };
 // Mail services anyone can sign up to: an address there is a private one, never kept for a work contact.
 const PERSONAL = /^(gmail|googlemail|yahoo|ymail|rocketmail|outlook|hotmail|live|msn|aol|icloud|me|mac|proton|protonmail|pm|rediffmail|rediff|yandex|mail|gmx|zoho|zohomail|qq|163|126|sina|tutanota|fastmail|hey|inbox|web|libero|seznam)\./;
 export const personalMail = (e) => PERSONAL.test(String(e || '').toLowerCase().split('@')[1] || '');
@@ -78,9 +85,14 @@ export function checkPerson(page, p, { company } = {}) {
   if (!quote) return { why: 'no quote' };
   // a news page: the sentence that names the person must name the company, so someone else in the story is not taken
   if (page.news && !(textHas(quote, company.name) || quote.toLowerCase().includes(company.host))) return { why: 'company not named with the person' };
+  // a mail address or phone only from the company's own page, and a mail address only on the company's own domain:
+  // a third-party page (news, filing) may name a person, never give a way to reach them
+  const host = String(company?.host || '').toLowerCase();
+  const own = page.kind === 'own' && !!host && sameSite(page.url, host);
   let email = strictEmail(p?.email);
-  if (email && (!emailIn(page.text, email) || personalMail(email))) email = '';
-  const phone = phoneOn(page.text, p?.phone);
+  const dom = email ? email.toLowerCase().split('@')[1] || '' : '';
+  if (email && (!own || !emailIn(page.text, email) || personalMail(email) || !(dom === host || dom.endsWith('.' + host)))) email = '';
+  const phone = own ? phoneOn(page.text, p?.phone) : '';
   return { person: { name, role, email, phone, url: page.url, readAt: page.readAt, quote } };
 }
 
@@ -106,17 +118,24 @@ export async function findPeople({ company, signal, search, model, agentId = 'cl
     const u = String(url).replace(/\/+$/, '') || url; if (seen.has(u)) return null; seen.add(u);
     if (refusedHost(url)) { out.refused.push(url); return null; }                     // refused before any request
     if (pages.length + out.notRead.length >= READS_MAX || stopped()) return null;
+    let refusedAt = '';
     try {
-      const p = await search.read(url, { signal, noService: true });
+      const p = await search.read(url, readOpts(signal, (h) => { refusedAt = h; }));
       const text = withoutSteering(p?.text || p?.markdown || '');
       if (!text.trim()) { out.notRead.push({ url, why: 'empty' }); return null; }
       const page = { url: p.finalUrl || p.url || url, text, markdown: p.markdown || '', title: p.title || '', readAt: p.fetchedAt || new Date().toISOString(), news: kind === 'news', kind };
-      // a redirect to a refused site is not kept either
+      // a redirect to a refused site is not kept either (belt and braces: the hop check refuses it before the request)
       if (refusedHost(page.url)) { out.refused.push(page.url); return null; }
+      // a redirect off the site asked for: an own page must stay on the company's site, a news or filing page on its own
+      if (kind === 'own' ? !sameSite(page.url, host) : !sameSiteAs(page.url, url)) { out.notRead.push({ url, why: 'it went to another site' }); return null; }
       pages.push(page); out.read.push({ url: page.url, readAt: page.readAt });
       onProgress({ p: Math.min(0.8, pages.length / READS_MAX), detail: `Read ${pages.length} page${pages.length === 1 ? '' : 's'}` });
       return page;
-    } catch (e) { if (stopped()) return null; out.notRead.push({ url, why: flat(e?.message).slice(0, 120) || 'not read' }); return null; }
+    } catch (e) {
+      if (stopped()) return null;
+      if (refusedAt) { out.refused.push(refusedAt); return null; }
+      out.notRead.push({ url, why: flat(e?.message).slice(0, 120) || 'not read' }); return null;
+    }
   }
 
   const origin = 'https://' + host;

@@ -36,6 +36,8 @@ test('D: agents’ reads are logged with who asked; search by site, CSV export, 
     assert.match(csv.text.replace(/^\uFEFF/, ''), /^time \([^)]+\),site,address,how,agent or job,result,note\r\n\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,/); assert.equal(csv.text.trim().split('\r\n').length, 3);
     net.logVisit({ url: 'https://x.example/=cmd', via: 'read', who: { agentId: 'scout' }, error: Object.assign(new Error('=HYPERLINK("x")'), { code: 'http' }) });
     assert.match((await t.call('/api/m/network/visits.csv')).text, /'=HYPERLINK/, 'a cell that starts like a formula is defused');
+    net.logVisit({ url: 'https://unchecked.example/', via: 'read', who: { agentId: 'scout' }, error: Object.assign(new Error('The address of unchecked.example could not be checked, so the desk did not connect to it.'), { code: 'unchecked' }) });
+    assert.equal((await t.call('/api/m/network/visits?q=unchecked')).json.visits[0].result, 'blocked', 'an address the guard could not check is a refusal');
     assert.equal((await t.call('/api/m/network/visits/clear', { body: {}, session: false })).status, 403);
     assert.equal((await t.call('/api/m/network/visits/settings', { body: { retentionDays: 7 } })).json.retentionDays, 7);
     await t.call('/api/m/network/visits/clear', { body: {} });

@@ -80,3 +80,49 @@ test('mail link: paper words', () => {
   assert.equal(paperStage('Supply contract signed.pdf').stage, 'signed');
   assert.equal(paperStage('invoice.pdf'), null);
 });
+
+test('mail link: a flood from one domain keeps the waiting question, the undo rows and the other company; the page is told', async () => {
+  const a = setup();
+  try {
+    const acme = a.crm.upsertCompany({ name: 'Acme Tools', site: 'acmetools.example' });
+    const kite = a.crm.upsertCompany({ name: 'Kite Labs', site: 'kitelabs.example' });
+    let inbox = [{ id: 'real', from: 'meera@acmetools.example', name: 'Meera Shah', confirmed: true, subject: 'Signed', hasAttachments: true },
+      { id: 'kite', from: 'om@kitelabs.example', name: 'Om Rao', confirmed: true, subject: 'NDA', hasAttachments: true }];
+    const atts = { real: [{ id: 'x1', foundType: 'pdf', nameGiven: 'signed contract.pdf' }], kite: [{ id: 'x2', foundType: 'pdf', nameGiven: 'NDA.pdf' }] };
+    const door = { async search() { return inbox; }, async attachments(id) { return atts[id] || [{ id: id + 'a', foundType: 'pdf', nameGiven: 'proposal.pdf' }]; } };
+    const ml = mailLink({ crm: a.crm, mail: () => door, kv: a.kv });
+    await ml.run();
+    let last;
+    for (let k = 0; k < 4; k++) {
+      inbox = Array.from({ length: 100 }, (_, i) => ({ id: `f${k}_${i}`, from: `p${k}_${i}@acmetools.example`, name: `Person Number${k}x${i}`, confirmed: true, subject: 'p', hasAttachments: true }));
+      inbox.push(...Array.from({ length: 6 }, (_, i) => ({ id: `s${k}_${i}`, from: 'sales@acmetools.example', name: 'Sales Desk', confirmed: true, subject: 'again', hasAttachments: true })));
+      last = await ml.run();
+      if (k === 0) assert.ok(last.added <= 5, 'at most 5 contacts added for one company in one run');
+    }
+    const real = ml.asks(acme.id).find(x => x.messageId === 'real');
+    assert.ok(real && real.status === 'waiting', 'the real waiting question is still there');
+    assert.ok(ml.asks(kite.id).some(x => x.messageId === 'kite' && x.status === 'waiting'), 'another company\'s question is never pushed out');
+    assert.ok(ml.adds(acme.id).some(x => x.email === 'meera@acmetools.example' && !x.undone), 'the first contact can still be taken back');
+    assert.ok(ml.adds(kite.id).some(x => x.email === 'om@kitelabs.example'));
+    assert.ok(ml.asks(acme.id).length <= 30 && ml.adds(acme.id).length <= 30, 'rows capped per company');
+    assert.ok(ml.asks(acme.id).filter(x => x.from === 'sales@acmetools.example' && x.status === 'waiting').length <= 3, 'waiting questions capped per sender');
+    assert.ok(a.crm.page('company', acme.id).contacts.length <= 30, 'no contact is added without its undo row');
+    assert.match(last.text, /left out/);
+    const lo = ml.leftOut(acme.id); assert.ok(lo.asks > 0 && lo.adds > 0); assert.equal(ml.leftOut(kite.id), null);
+  } finally { a.close(); }
+});
+
+test('mail link: one sender with many papers keeps its newest 3 questions; the oldest of that sender goes first', async () => {
+  const a = setup();
+  try {
+    const acme = a.crm.upsertCompany({ name: 'Acme Tools', site: 'acmetools.example' });
+    const inbox = [{ id: 'other', from: 'meera@acmetools.example', confirmed: true, hasAttachments: true },
+      ...Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, from: 'ravi@acmetools.example', confirmed: true, hasAttachments: true }))];
+    const door = { async search() { return inbox; }, async attachments(id) { return [{ id: id + 'a', foundType: 'pdf', nameGiven: 'proposal.pdf' }]; } };
+    const ml = mailLink({ crm: a.crm, mail: () => door, kv: a.kv });
+    const r = await ml.run();
+    assert.deepEqual(ml.asks(acme.id).filter(x => x.from === 'ravi@acmetools.example').map(x => x.messageId), ['s5', 's4', 's3']);
+    assert.ok(ml.asks(acme.id).some(x => x.messageId === 'other'), 'another sender\'s question stays');
+    assert.equal(ml.leftOut(acme.id).asks, 3); assert.match(r.text, /3 more mails were left out/);
+  } finally { a.close(); }
+});

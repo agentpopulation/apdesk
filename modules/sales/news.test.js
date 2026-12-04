@@ -18,12 +18,12 @@ function fakeSearch({ hits = PAGES.hits, pages = PAGES.pages, onRead = () => {} 
     async search(q) { searches.push(q); return (hits[q.match(/"([^"]+)"/)?.[1]] || []).map(url => ({ url })); },
     async read(url, opts = {}) { reads.push({ url, at: Date.now(), noService: opts.noService === true }); onRead(url); const p = pages[url]; if (!p) throw new Error('404'); return { url, finalUrl: url, title: p.title, text: p.text, published: p.published || null, fetchedAt: '2026-12-04T02:00:00.000Z' }; } };
 }
-const follow = (crm, name, site) => { const c = crm.upsertCompany({ name, site }); crm.setFollow(c.id, true); return c; };
+const follow = (crm, name, site, city) => { const c = crm.upsertCompany({ name, site, ...(city ? { city } : {}) }); crm.setFollow(c.id, true); return c; };
 
-test('news: kept only when the page names the company by site or exact name; one address once; nothing to a model', async () => {
+test('news: kept only when the page names the company by site, or exact name with its city; one address once; nothing to a model', async () => {
   const a = store();
   try {
-    const acme = follow(a.crm, 'Acme Valves', 'acmevalves.in');
+    const acme = follow(a.crm, 'Acme Valves', 'acmevalves.in', 'Pune');
     const s = fakeSearch();
     const slept = [];
     const r = await runNews({ crm: a.crm, search: s, sleep: async (ms) => { slept.push(ms); } });
@@ -75,9 +75,52 @@ test('news: 40 reads a run at most; follow needs a site and at most 10 companies
 
 test('news: the name rules on their own', () => {
   assert.ok(pageNames('Shares of acmevalves.in rose', { name: 'Acme Valves', host: 'acmevalves.in' }));
-  assert.ok(pageNames('Acme Valves opened a plant', { name: 'Acme Valves', host: 'acmevalves.in' }));
+  assert.ok(!pageNames('Acme Valves opened a plant', { name: 'Acme Valves', host: 'acmevalves.in' }), 'a name alone may be a namesake');
+  assert.ok(pageNames('Acme Valves opened a plant in Pune', { name: 'Acme Valves', host: 'acmevalves.in', city: 'Pune' }), 'the name with its city');
+  assert.ok(pageNames('Acme Valves opened a plant', { name: 'Acme Valves', host: 'acmevalves.in' }, 'Acme Valves [opened](https://www.acmevalves.in/news) a plant'), 'the name with a link to its site');
+  assert.ok(!pageNames('Acme Valves opened a plant', { name: 'Acme Valves', host: 'acmevalves.in' }, '[x](https://acmevalves.in.evil.example/)'), 'a look-alike link does not tie it');
   assert.ok(!pageNames('Acme opened a plant', { name: 'Acme Valves', host: 'acmevalves.in' }));
   assert.equal(pageDay({ published: '2026-11-02T10:00:00Z' }), '2026-11-02');
   assert.equal(pageDay({ url: 'https://x.in/2026/02/30/story' }), '', 'a day that does not exist is not taken');
   assert.equal(pageDay({ url: 'https://x.in/story' }), '');
+});
+
+test('news: a namesake elsewhere is not kept: the exact name without the site or the city', async () => {
+  const a = store();
+  try {
+    const apex = follow(a.crm, 'Apex Labs', 'apexlabs.in', 'Bengaluru');
+    const url = 'https://ohio-courier.example/2026/12/01/apex-labs-fined';
+    const s = fakeSearch({ hits: { 'Apex Labs': [url] }, pages: { [url]: { title: 'Apex Labs fined', text: 'Apex Labs, a clinic chain in Ohio, was fined by regulators on Monday.' } } });
+    const r = await runNews({ crm: a.crm, search: s, sleep: async () => {} });
+    assert.equal(a.crm.news(apex.id).length, 0); assert.equal(r.kept, 0); assert.equal(r.notKept, 1);
+  } finally { a.close(); }
+});
+
+/** Search stand-in that follows redirects the way Search's read does with opts.hop (called before every request). */
+function redirectSearch({ hits, redirects, pages }) {
+  const sent = [];
+  return { sent,
+    async search(q) { return (hits[q.match(/"([^"]+)"/)?.[1]] || []).map(url => ({ url })); },
+    async read(url, opts = {}) {
+      let cur = url;
+      for (let i = 0; i < 6; i++) { if (opts.hop) await opts.hop(new URL(cur)); sent.push(cur); if (!redirects[cur]) break; cur = redirects[cur]; }
+      const p = pages[cur]; if (!p) throw new Error('404');
+      return { url, finalUrl: cur, title: p.title, text: p.text, fetchedAt: '2026-12-04T02:00:00.000Z' };
+    } };
+}
+
+test('news: a redirect to a people-finder site is refused before the request; a story that ends on another site is not kept', async () => {
+  const a = store();
+  try {
+    const acme = follow(a.crm, 'Acme Widgets', 'acmewidgets.com');
+    const story = { title: 'Acme Widgets', text: 'Acme Widgets (acmewidgets.com) employees and contacts.' };
+    const s = redirectSearch({
+      hits: { 'Acme Widgets': ['https://news.example/2026/11/30/acme', 'https://paper.example/2026/11/29/acme'] },
+      redirects: { 'https://news.example/2026/11/30/acme': 'https://www.zoominfo.com/c/acme-widgets/123', 'https://paper.example/2026/11/29/acme': 'https://other-paper.example/2026/11/29/acme' },
+      pages: { 'https://www.zoominfo.com/c/acme-widgets/123': story, 'https://other-paper.example/2026/11/29/acme': story },
+    });
+    await runNews({ crm: a.crm, search: s, sleep: async () => {} });
+    assert.ok(!s.sent.some(u => /zoominfo/.test(u)), 'no request to the people-finder site');
+    assert.deepEqual(a.crm.news(acme.id).map(n => n.url), [], 'nothing kept from a refused or other site');
+  } finally { a.close(); }
 });

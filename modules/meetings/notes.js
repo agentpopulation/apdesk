@@ -327,7 +327,10 @@ export function recheck(n, heldOn) {
     const when = a.when && a.when !== NOT_SAID && whenOk(a.when, span) ? a.when : NOT_SAID;
     actions.push({ ...a, who, when, due: when === NOT_SAID ? null : dueFor(when, span, heldOn) });
   }
-  const out = { ...n, summary, actions, decisions: (n.decisions || []).filter(d => holds(d, 'text')), questions: (n.questions || []).filter(q => holds(q, 'text')) };
+  const decisions = (n.decisions || []).filter(d => holds(d, 'text')); const questions = (n.questions || []).filter(q => holds(q, 'text'));
+  const out = { ...n, summary, actions, decisions, questions };
+  // an item left out now counts as left out by the check, so the line under an empty list stays true
+  if (n.left && typeof n.left.decisions === 'number') out.left = { ...n.left, decisions: n.left.decisions + (n.decisions || []).length - decisions.length, questions: n.left.questions + (n.questions || []).length - questions.length };
   if (dropped) out.leftText = [...(n.leftText || []), `${dropped} ${dropped === 1 ? 'item' : 'items'} saved before the present check ${dropped === 1 ? 'was' : 'were'} left out: ${dropped === 1 ? 'it does' : 'they do'} not hold against ${dropped === 1 ? 'its' : 'their'} lines now. Press Make notes again for new notes.`];
   return out;
 }
@@ -344,7 +347,7 @@ const SUMMARY_LINES = 4;
  */
 export function check(raw, lines, { heldOn, hidden = 0 } = {}) {
   const hay = ' ' + norm(lines.join('\n')) + ' ';
-  const left = { notFound: 0, unbacked: 0, who: 0, dates: 0, people: 0, summary: 0, summaryLines: 0, hidden };
+  const left = { notFound: 0, unbacked: 0, who: 0, dates: 0, people: 0, summary: 0, summaryLines: 0, hidden, decisions: 0, questions: 0 };
   const seen = new Set();
   const at = (no) => ({ line: no, source: lines[no - 1] });
   const textOf = (span) => span.map(no => lines[no - 1]).join('\n');
@@ -359,7 +362,7 @@ export function check(raw, lines, { heldOn, hidden = 0 } = {}) {
   const shown = (no, span) => ({ line: no, source: lines[no - 1], also: span.filter(i => i !== no).map(at) });
   const decisions = []; const actions = []; const questions = [];
   for (const d of raw.decisions || []) {
-    const b = spans(d, d.text); if (!b) continue;
+    const b = spans(d, d.text); if (!b) { left.decisions++; continue; }
     const k = 'd' + norm(d.text); if (seen.has(k)) continue; seen.add(k);
     decisions.push({ text: d.text, ...shown(b.no, b.ok[0]) });
   }
@@ -382,7 +385,7 @@ export function check(raw, lines, { heldOn, hidden = 0 } = {}) {
     actions.push({ what: a.what, who, when, due, ...shown(b.no, span) });
   }
   for (const q of raw.questions || []) {
-    const b = spans(q, q.text); if (!b) continue;
+    const b = spans(q, q.text); if (!b) { left.questions++; continue; }
     const k = 'q' + norm(q.text); if (seen.has(k)) continue; seen.add(k);
     questions.push({ text: q.text, ...shown(b.no, b.ok[0]) });
   }
@@ -415,6 +418,17 @@ export function leftLines(left) {
   if (left.dates) out.push(`${n(left.dates, 'date', 'dates')} not in the item's line as written, shown as "${NOT_SAID}".`);
   if (left.people) out.push(`${n(left.people, 'name', 'names')} of people or firms left out: not in the text.`);
   return out;
+}
+
+/** The line under an empty Decisions or Open questions list: whether the model listed none or the check left them out.
+ *  Notes saved before the check counted this (no count) keep the line that says it could be either. */
+export function noneText(kind, left) {
+  const word = kind === 'decisions' ? ['decision', 'decisions'] : ['open question', 'open questions'];
+  const k = left?.[kind];
+  if (typeof k !== 'number') return `No ${word[1]} are listed. Either the model listed none or the check left them out: read the meeting text below.`;
+  if (k === 0) return `The model found no ${word[1]} in this meeting; the check left none out. Read the meeting text below to be sure.`;
+  return k === 1 ? `The model listed 1 ${word[0]}, but the check left it out: it did not hold against its line. Why is said above. Read the meeting text below.`
+    : `The model listed ${k} ${word[1]}, but the check left them all out: they did not hold against their lines. Why is said above. Read the meeting text below.`;
 }
 
 /** Several parts' answers into one before the check. */

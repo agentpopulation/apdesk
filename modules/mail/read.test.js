@@ -33,9 +33,11 @@ test('parseMessage: an HTML-only mail becomes text with no markup, no hidden tex
 });
 
 test('parseMessage: plain text, thread headers, a confirmed sender and attachments with sha256 and the found kind', async () => {
-  const m = await parseMessage(fx('plain-attach.eml'));
+  const m = await parseMessage(fx('plain-attach.eml'), { authServer: 'mx.desk.example' });
   assert.equal(m.textFrom, 'plain'); assert.match(m.text, /invoice and the order are attached/);
-  assert.equal(m.confirmed, true); assert.equal(m.inReplyTo, '<order-6@desk.example>'); assert.deepEqual(m.refs, ['<order-5@partner.example>', '<order-6@desk.example>']);
+  assert.equal(m.confirmed, true, 'the account\'s own server (mx.desk.example) says pass');
+  assert.equal((await parseMessage(fx('plain-attach.eml'))).confirmed, false, 'without the account\'s server name nothing is confirmed');
+  assert.equal((await parseMessage(fx('plain-attach.eml'), { authServer: 'mx.other.example' })).confirmed, false, 'a check written by another server is not the account\'s'); assert.equal(m.inReplyTo, '<order-6@desk.example>'); assert.deepEqual(m.refs, ['<order-5@partner.example>', '<order-6@desk.example>']);
   assert.deepEqual(m.cc, ['team@desk.example']); assert.equal(m.fromName, 'Asha Rao'); assert.equal(m.replyTo, 'collect@else.example');
   assert.equal(m.attachments.length, 3);
   const [pdf, png, doc] = m.attachments;
@@ -87,14 +89,14 @@ test('attachmentState and zipCheck: limits from the agreed names', () => {
 });
 
 test('senderConfirmed and replyTarget', () => {
-  assert.equal(senderConfirmed('mx.example; dkim=pass header.d=partner.example', 'a@partner.example'), true);
-  assert.equal(senderConfirmed('mx.example; dkim=pass header.d=mail.partner.example', 'a@partner.example'), true, 'aligned subdomain');
-  assert.equal(senderConfirmed('mx.example; dkim=pass header.d=evilpartner.example', 'a@partner.example'), false);
-  assert.equal(senderConfirmed('mx.example; spf=pass smtp.mailfrom=x@partner.example', 'a@partner.example'), true);
-  assert.equal(senderConfirmed('mx.example; dkim=fail header.d=partner.example; spf=none', 'a@partner.example'), false);
-  assert.equal(senderConfirmed('mx.example; dmarc=pass (p=none) header.from=partner.example', 'a@partner.example'), true);
-  assert.equal(senderConfirmed(['mx.example; dkim=fail header.d=p.example', 'forged; dkim=pass header.d=p.example'], 'a@p.example'), false, 'only the topmost header counts');
-  assert.equal(senderConfirmed(null, 'a@p.example'), false);
+  assert.equal(senderConfirmed('mx.example; dkim=pass header.d=partner.example', 'a@partner.example', 'mx.example'), true);
+  assert.equal(senderConfirmed('mx.example; dkim=pass header.d=mail.partner.example', 'a@partner.example', 'mx.example'), true, 'aligned subdomain');
+  assert.equal(senderConfirmed('mx.example; dkim=pass header.d=evilpartner.example', 'a@partner.example', 'mx.example'), false);
+  assert.equal(senderConfirmed('mx.example; spf=pass smtp.mailfrom=x@partner.example', 'a@partner.example', 'mx.example'), true);
+  assert.equal(senderConfirmed('mx.example; dkim=fail header.d=partner.example; spf=none', 'a@partner.example', 'mx.example'), false);
+  assert.equal(senderConfirmed('mx.example; dmarc=pass (p=none) header.from=partner.example', 'a@partner.example', 'mx.example'), true);
+  assert.equal(senderConfirmed(['mx.example; dkim=fail header.d=p.example', 'forged; dkim=pass header.d=p.example'], 'a@p.example', 'mx.example'), false, 'only the topmost header counts');
+  assert.equal(senderConfirmed(null, 'a@p.example', 'mx.example'), false);
   assert.deepEqual(replyTarget({ from: 'Asha <asha@partner.example>', replyTo: 'collect@else.example' }), { to: 'asha@partner.example', other: 'collect@else.example' });
   assert.deepEqual(replyTarget({ from: 'asha@partner.example', replyTo: 'ASHA@partner.example' }), { to: 'asha@partner.example', other: null });
 });

@@ -180,3 +180,22 @@ test('restore of a full desk: FTS index, AUTOINCREMENT and foreign keys, in one 
     fs.rmSync(bad, { force: true });
   } finally { await t.close(); fs.rmSync(zip.copy, { force: true }); fs.rmSync(zip.ledgerCopy, { force: true }); }
 });
+
+test('restore never writes through a link in the live folder', async () => {
+  const { restoreWorkspace } = await import('./archive.js');
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'apd-restore-link-'));
+  const ws = path.join(t, 'live'); const outside = path.join(t, 'outside'); const from = path.join(t, 'from'); const bin = path.join(t, 'bin');
+  for (const d of [path.join(ws, 'sandbox', 'r1'), outside, path.join(from, 'sandbox', 'r1', 'out'), path.join(from, 'docs')]) fs.mkdirSync(d, { recursive: true });
+  fs.symlinkSync(outside, path.join(ws, 'sandbox', 'r1', 'out'), 'dir');                          // a folder link out of the folder
+  fs.writeFileSync(path.join(outside, 'kept.txt'), 'theirs');
+  fs.symlinkSync(path.join(outside, 'kept.txt'), path.join(ws, 'note.txt'), 'file');               // a file link out of the folder
+  fs.writeFileSync(path.join(from, 'sandbox', 'r1', 'out', 'evil.desktop'), 'x');
+  fs.writeFileSync(path.join(from, 'note.txt'), 'from the backup');
+  fs.writeFileSync(path.join(from, 'docs', 'a.md'), 'A');
+  const r = restoreWorkspace({ fromDir: from, workspace: ws, wipeExtra: true, binDir: bin });
+  assert.deepEqual(fs.readdirSync(outside), ['kept.txt'], 'nothing written outside the folder');
+  assert.equal(fs.readFileSync(path.join(outside, 'kept.txt'), 'utf8'), 'theirs', 'a linked file is not written through');
+  assert.equal(fs.readFileSync(path.join(ws, 'docs', 'a.md'), 'utf8'), 'A', 'the rest is restored');
+  assert.equal(r.copied, 1); assert.equal(r.skippedLinks, 2);
+  fs.rmSync(t, { recursive: true, force: true });
+});

@@ -4,11 +4,12 @@
 //   node setup/tray.mjs start   shows the icon (returns at once); nothing happens when one is already there
 //   node setup/tray.mjs stop    stops the desk and says so (the Linux launcher's and tray's Stop AP Desk)
 //   node setup/tray.mjs watch   the Linux icon's own watcher (start runs it)
+//   node setup/tray.mjs open    opens the desk in the browser (the Linux icon's click), with its one-time link when it has one
 // Windows: PowerShell with System.Windows.Forms, which Windows already has, in a hidden window; no admin rights, no
 // package. Its whole script is the text in TRAY_PS, passed on the command line (no script file is run). Linux: yad
 // when it is installed (looked for each time; nothing is installed). macOS: no icon; start.command and stop.command.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawn, spawnSync } from 'node:child_process';
-import { deskStatus, stopDesk } from './check.mjs';
+import { deskStatus, stopDesk, deskLink } from './check.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DATA = process.env.APD_DATA || path.join(ROOT, 'data');
 const SELF = fileURLToPath(import.meta.url);
@@ -25,7 +26,8 @@ export const TRAY_PS = [
   '$tray = New-Object System.Windows.Forms.NotifyIcon;',
   'try { $tray.Icon = New-Object System.Drawing.Icon($env:APD_ICON) } catch { $tray.Icon = [System.Drawing.SystemIcons]::Application };',
   "$tray.Text = 'AP Desk is starting'; $tray.Visible = $true;",
-  "$open = { & $run 'cmd.exe' ('/d /s /c ' + $q + $q + $env:APD_OPEN + $q + ' desk' + $q) $false };",
+  // open.bat by a short path from the AP Desk folder (the working folder): the folder name is never in cmd's command line
+  "$open = { & $run 'cmd.exe' '/d /c call setup\\open.bat desk' $false };",
   '$quit = { $timer.Stop(); $tray.Visible = $false; $tray.Dispose(); [System.Windows.Forms.Application]::Exit() };',
   "$menu = New-Object System.Windows.Forms.ContextMenuStrip; $openItem = $menu.Items.Add('Open AP Desk'); $stopItem = $menu.Items.Add('Stop AP Desk'); $tray.ContextMenuStrip = $menu;",
   '$openItem.add_Click({ & $open });',
@@ -41,7 +43,7 @@ export const TRAY_PS = [
 export function cmdTrayWin(root = ROOT, node = process.execPath) {
   return {
     cmd: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-STA', '-WindowStyle', 'Hidden', '-Command', TRAY_PS], detached: true,
-    env: { APD_ROOT: root, APD_NODE: node, APD_CHECK: path.join(root, 'setup', 'check.mjs'), APD_OPEN: path.join(root, 'setup', 'open.bat'), APD_ICON: path.join(root, 'setup', 'assets', 'apdesk.ico') },
+    env: { APD_ROOT: root, APD_NODE: node, APD_CHECK: path.join(root, 'setup', 'check.mjs'), APD_ICON: path.join(root, 'setup', 'assets', 'apdesk.ico') },
   };
 }
 
@@ -49,13 +51,14 @@ export function cmdTrayWin(root = ROOT, node = process.execPath) {
 export const onPath = (name, env = process.env) => String(env.PATH || '').split(path.delimiter).filter(Boolean).some(d => { try { fs.accessSync(path.join(d, name), fs.constants.X_OK); return true; } catch { return false; } });
 
 // The Linux icon: yad's notification icon, when yad is installed and there is a desktop to show it on. Its menu
-// (the right button) has Open AP Desk and Stop AP Desk; a click opens the desk. Null when there is none.
-export function linuxTray({ root = ROOT, url, has = (t) => onPath(t), env = process.env, node = process.execPath }) {
+// (the right button) has Open AP Desk and Stop AP Desk; a click opens the desk (tray.mjs open: with the desk's
+// one-time link when it has one). Null when there is none.
+export function linuxTray({ root = ROOT, has = (t) => onPath(t), env = process.env, node = process.execPath }) {
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return null;
   if (!has('yad')) return null;
   if (/[!|"\\$`]/.test(root + node)) return null;                  // the menu's own separators, or what its quoting cannot hold
-  const stop = `"${node}" "${path.join(root, 'setup', 'tray.mjs')}" stop`;
-  return { cmd: 'yad', args: ['--notification', `--image=${path.join(root, 'setup', 'assets', 'apdesk.png')}`, '--text=AP Desk is running', `--command=xdg-open ${url}`, `--menu=Open AP Desk!xdg-open ${url}|Stop AP Desk!${stop}`] };
+  const run = (what) => `"${node}" "${path.join(root, 'setup', 'tray.mjs')}" ${what}`;
+  return { cmd: 'yad', args: ['--notification', `--image=${path.join(root, 'setup', 'assets', 'apdesk.png')}`, '--text=AP Desk is running', `--command=${run('open')}`, `--menu=Open AP Desk!${run('open')}|Stop AP Desk!${run('stop')}`] };
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -68,7 +71,7 @@ export function startTray({ platform = process.platform, env = process.env } = {
     spawn(c.cmd, c.args, { cwd: ROOT, env: { ...env, ...c.env }, detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return 'windows';
   }
-  if (platform === 'linux' && linuxTray({ url: 'x', env })) {
+  if (platform === 'linux' && linuxTray({ env })) {
     spawn(process.execPath, [SELF, 'watch'], { cwd: ROOT, env, detached: true, stdio: 'ignore' }).unref();
     return 'linux';
   }
@@ -84,7 +87,7 @@ async function watchLinux() {
   let st = await deskStatus();
   for (let i = 0; i < 60 && !st.running; i++) { await sleep(2000); st = await deskStatus(); }
   if (!st.running) return bye(0);
-  const c = linuxTray({ url: st.url }); if (!c) return bye(0);
+  const c = linuxTray({}); if (!c) return bye(0);
   const icon = spawn(c.cmd, c.args, { cwd: ROOT, stdio: 'ignore' });
   let gone = false; icon.on('exit', () => { gone = true; }); icon.on('error', () => { gone = true; });
   while (!gone) {
@@ -107,5 +110,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
   if (cmd === 'start') startTray();
   else if (cmd === 'watch') process.exit(await watchLinux());
   else if (cmd === 'stop') process.exit(await stopAndSay());
-  else { console.log('Use: node setup/tray.mjs start | stop'); process.exit(1); }
+  else if (cmd === 'open') { spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [await deskLink()], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }
+  else { console.log('Use: node setup/tray.mjs start | stop | open'); process.exit(1); }
 }

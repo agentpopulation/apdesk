@@ -178,3 +178,28 @@ test('folder: a chosen folder that cannot be reached leaves the desk on its own 
     assert.equal(st.missing, true);
   } finally { await desk.stop(); fs.rmSync(dataDir, { recursive: true, force: true }); fs.rmSync(scratch, { recursive: true, force: true }); fs.rmSync(dataDir + '-backups', { recursive: true, force: true }); }
 });
+
+test('folder: links are never followed; a link out of the folder is not copied, a loop of links cannot hang the desk', async () => {
+  const { listFiles, copyAndCompare } = await import('../app/core/workspace-folder.js');
+  const data = tmp('apd-wf-links-'); const ws = path.join(data, 'workspace'); const outside = path.join(data, 'outside');
+  put(ws, 'note.txt', 'mine'); put(outside, 'id_rsa', 'PRIVATE KEY\n');
+  fs.mkdirSync(path.join(ws, 'sandbox', 'r', 'run'), { recursive: true }); fs.mkdirSync(path.join(ws, 'sandbox', 'l'), { recursive: true });
+  fs.symlinkSync(outside, path.join(ws, 'sandbox', 'r', 'run', 'out'), 'dir');            // a link out of the folder
+  fs.symlinkSync(path.join(outside, 'id_rsa'), path.join(ws, 'key'), 'file');             // a linked file
+  fs.symlinkSync('.', path.join(ws, 'sandbox', 'l', 'a'), 'dir'); fs.symlinkSync('.', path.join(ws, 'sandbox', 'l', 'b'), 'dir');   // a loop
+  const t0 = Date.now(); const l = listFiles(ws);
+  assert.ok(Date.now() - t0 < 2000, 'a loop of links returns at once');
+  assert.deepEqual(l.files.map(f => f.rel), ['note.txt']);
+  assert.equal(l.links, 4, 'the links are counted, so the owner can be told');
+  const dest = path.join(data, 'new', 'files');
+  const r = await copyAndCompare(ws, dest);
+  assert.equal(r.files, 1); assert.equal(r.links, 4);
+  assert.ok(!fs.existsSync(path.join(dest, 'sandbox', 'r', 'run', 'out', 'id_rsa')), 'the file behind the link is not copied in');
+  assert.ok(!fs.existsSync(path.join(dest, 'key')));
+  // the folder being copied into: a link where a folder of the copy goes is not written through
+  const dest2 = path.join(data, 'new2'); const away = path.join(data, 'away'); fs.mkdirSync(away); put(ws, 'reports/a.md', 'A');
+  fs.mkdirSync(dest2); fs.symlinkSync(away, path.join(dest2, 'reports'), 'dir');
+  await assert.rejects(copyAndCompare(ws, dest2), (e) => e.status === 409);
+  assert.deepEqual(fs.readdirSync(away), [], 'nothing written through the link');
+  fs.rmSync(data, { recursive: true, force: true });
+});

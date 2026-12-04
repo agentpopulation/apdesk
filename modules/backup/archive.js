@@ -359,14 +359,30 @@ export function restoreDatabase(db, backupDbFile, { trusted = true, withKeys = n
   return report;
 }
 
-/** Copy the backup's workspace over the live one; files of the same name are replaced. Extra files move to the bin when asked. */
+// A link in the live folder (a folder link, a junction, or a file link) on the way to a file, or the file itself: writing
+// there would land outside the folder, so that file is skipped and counted.
+const linkOnTheWay = (workspace, rel) => {
+  let p = workspace;
+  for (const part of rel.split('/')) {
+    p = path.join(p, part);
+    let st; try { st = fs.lstatSync(p); } catch { return false; }        // not there yet: made below as a real folder
+    if (st.isSymbolicLink()) return true;
+  }
+  return false;
+};
+
+/** Copy the backup's workspace over the live one; files of the same name are replaced. Extra files move to the bin when
+ *  asked. Never written through a link: a file whose place in the live folder is behind a link is skipped (skippedLinks). */
 export function restoreWorkspace({ fromDir, workspace, wipeExtra = false, binDir }) {
   const files = walk(fromDir);
+  let copied = 0; let skippedLinks = 0;
   for (const f of files) {
     const target = path.resolve(workspace, f.rel);
     if (!target.startsWith(workspace + path.sep)) continue;
+    if (linkOnTheWay(workspace, f.rel)) { skippedLinks++; continue; }
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(f.abs, target);
+    copied++;
   }
   let moved = 0;
   if (wipeExtra) {
@@ -379,5 +395,5 @@ export function restoreWorkspace({ fromDir, workspace, wipeExtra = false, binDir
       moved++;
     }
   }
-  return { copied: files.length, movedToBin: moved };
+  return { copied, movedToBin: moved, skippedLinks };
 }

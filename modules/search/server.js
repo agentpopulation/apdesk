@@ -87,11 +87,10 @@ export async function activate(ctx) {
       try {
         refuseOffline();
         const u = checkUrl(url, { deskPort: ctx.port, who, asking: true }); await siteRuleAsk(u.hostname, u.href, { who });
-        const send = (x, i) => (testHooks.fetch || ctx.fetch)(x, i);
         let page = null; let refusal = null;
         const each = async (x, init) => {
           if (opts.hop) { try { await opts.hop(new URL(String(x))); } catch (e) { refusal = e; throw e; } }
-          const r = await send(x, init); page = r.status === 200 ? r.clone() : null; return r;
+          const r = await sendPage(x, init); page = r.status === 200 ? r.clone() : null; return r;
         };
         const signal = AbortSignal.any([opts.signal, ctx.panic.signal].filter(Boolean));
         let p;
@@ -109,15 +108,18 @@ export async function activate(ctx) {
     });
   }
   const visit = (url, who, e, p) => { try { ctx.modules.api('network')?.logVisit?.({ url, via: 'read', who, error: e || null, finalUrl: p?.finalUrl || null, ...(p?.through ? { through: p.through } : {}) }); } catch {} };
-  async function readOnce(url, { signal, cache, noService } = {}) {
+  async function readOnce(url, { signal, cache, noService, hop } = {}) {
     refuseOffline();
+    // hop: the caller checks every address before it is sent, so no copy read without that check is used, and this read
+    // fills no cache that callers without one share
+    if (hop) return readPage(sendPage, url, { signal, deskPort: ctx.port, lookup: testHooks.lookup || undefined, hop });
     const k = normUrl(url);
     const own = (c) => !(noService && c?.value?.through);                // noService: a copy a reading service made is not used
     if (cache?.has(k)) { const c = await cache.get(k); if (own(c)) { if (c.error) throw c.error; return c.value; } }
     const hit = readCache.get(k);
     if (hit && own(hit) && Date.now() - hit.at < 15 * 60_000) { cache?.set(k, hit); if (hit.error) throw hit.error; return hit.value; }
     let entry;
-    try { entry = { at: Date.now(), value: await readPage(send, url, { signal, deskPort: ctx.port, lookup: testHooks.lookup || undefined }) }; }
+    try { entry = { at: Date.now(), value: await readPage(sendPage, url, { signal, deskPort: ctx.port, lookup: testHooks.lookup || undefined }) }; }
     catch (e) { if (e.code === 'aborted' || signal?.aborted) throw e; entry = { at: Date.now(), error: e }; }
     readCache.set(k, entry); if (readCache.size > 300) readCache.delete(readCache.keys().next().value);
     cache?.set(k, entry);
@@ -125,6 +127,8 @@ export async function activate(ctx) {
     return entry.value;
   }
   const send = (u, i) => (testHooks.fetch || ctx.fetch)(u, i);
+  // a page read for an agent: the connection goes only to a public address, the one checked (pinned.js)
+  const sendPage = (u, i) => send(u, { ...i, publicOnly: true });
 
   // ---- Page-reading services (services.js): a second try after the desk's own read came back empty or too heavy.
   // Never for a site that refused (401, 403, 429) or showed a bot check: those reads fail with other codes and never reach
@@ -153,7 +157,7 @@ export async function activate(ctx) {
       let cur = new URL('/robots.txt', u.origin);
       for (let hop = 0; hop < 4 && text == null; hop++) {
         await checkUrlDeep(cur.href, { deskPort: ctx.port, lookup: testHooks.lookup || undefined });
-        let res; try { res = await send(cur, { headers: { 'User-Agent': UA, Accept: 'text/plain,*/*;q=0.5' }, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(10000)].filter(Boolean)) }); }
+        let res; try { res = await sendPage(cur, { headers: { 'User-Agent': UA, Accept: 'text/plain,*/*;q=0.5' }, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(10000)].filter(Boolean)) }); }
         catch { if (signal?.aborted) throw fail('aborted', 'Stopped'); throw no('did not answer'); }
         if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.get('location')) { try { await res.body?.cancel(); } catch {} cur = new URL(res.headers.get('location'), cur); continue; }
         if (res.status >= 500) { try { await res.body?.cancel(); } catch {} throw no(`answered ${res.status}`); }
@@ -204,6 +208,7 @@ export async function activate(ctx) {
       let finalUrl = u.href;
       if (p.finalUrl && p.finalUrl !== u.href && p.finalUrl !== via) finalUrl = (await cleared(p.finalUrl, sig)).href;   // where the service says it ended
       else if (p.finalUrl) finalUrl = new URL(p.finalUrl).href;
+      if (hop && finalUrl !== u.href) await hop(new URL(finalUrl));     // the caller's check holds for where the service ended too
       let text, markdown, html = null, title = p.title;
       if (want === 'html') { html = p.body.slice(0, MAX_BYTES); const doc = htmlToDoc(html, finalUrl); text = doc.text; markdown = doc.markdown; title ||= doc.title; }
       else text = markdown = p.body;
@@ -220,7 +225,7 @@ export async function activate(ctx) {
     const list = READERS.filter((r) => (readWith ? r.id === readWith : true) && usable(r));
     let p; try { p = await readThrough(url, list, { want, signal, hop, via: e.finalUrl }); }
     catch (e2) { if (e2.code !== 'reader_failed') throw e2; throw Object.assign(new Error(`${e.message} ${e2.message}`), { code: e.code }); }
-    if (want === 'markdown') { const k = normUrl(url); const entry = { at: Date.now(), value: p }; readCache.set(k, entry); cache?.set(k, entry); }
+    if (want === 'markdown' && !hop) { const k = normUrl(url); const entry = { at: Date.now(), value: p }; readCache.set(k, entry); cache?.set(k, entry); }
     return p;
   }
   const readerRows = () => READERS.map((r) => ({ id: r.id, label: r.label, signup: r.signup, on: usable(r), switchedOn: !!conf(r).on, keyless: !!conf(r).keyless, keylessLine: r.keyless, robots: r.robots,

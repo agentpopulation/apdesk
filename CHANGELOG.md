@@ -490,6 +490,46 @@ Built for an owner who weighs up companies: research a company, find its people,
 - Questions from mail papers ("Move the engagement to MoU?") count among the things waiting for you this week.
 - When one model cannot take a long ask and another one answers, the chat shows one plain line under the reply saying so.
 
+## 0.3.1 (4 Dec 2026)
+
+Corrections from one hostile review of the new parts of 0.3.0, made on the day it was published: six reviewers took one path each (mail reading, attachments and scans, contacts from mail, the people search and news, Sign in with Microsoft, the installer and save folder), and a second reader tried to refute every finding. 22 weak spots stood (2 serious, 12 medium, 8 small) and 2 were refuted. This release closes them, except the parts listed under "Known weak points". Measured on 4 Dec 2026 on Linux: `npm test` 1,597 of 1,599 passed in the full run; the two that failed were Network tests built on the old, looser address check, were corrected, and the Network and Search tests then passed when run again (124 of 124). Start-up check: 38 modules found, 20 on, 47 places opened in a real browser, 0 with problems. The change that removes the pattern rules over your words in chat is not in this release: only one of its five real-model asks could be run.
+
+### Mail
+- A sender counts as confirmed only when the mailbox's own receiving server checked the mail. A check written into the mail by the sender no longer counts.
+- Each mail account has a Sender check in Settings › Mail accounts. Gmail knows its server already. For other providers the desk suggests the server from your recent mail and you save it once. Until then the Mail page says that senders cannot be confirmed yet.
+- Microsoft's check does not name its server, so senders on Outlook and Microsoft 365 accounts show as not confirmed: agents get only summaries of their mail, and no contact is added from it.
+- Mail kept before this update starts as not confirmed.
+- A From address with two "@" signs, or any odd address, is never confirmed, allowed or matched to a company.
+- Agents see the subject and attachment names of mail from allowed senders marked as outside data and cut short. For anyone else these go only into the summary made by a model with no tools, and so does the text of their attachments.
+- When a mail has an HTML part, the desk reads that part, which is what your mail program shows. More ways of hiding text are removed: tiny or near-white text, text the same colour as its background, clipped or shrunk boxes, closed details sections, far off-screen text and CSS escapes.
+- Test on a mail account does not reach the mail server while everything is stopped or the desk is offline, and a Microsoft sign-in is not handed out at those times.
+- Removing an Outlook account while its sign-in is being renewed no longer leaves its Microsoft sign-in behind in the key store.
+
+### Web pages read for agents
+- Agents no longer read a page whose address the desk could not look up, or that took too long to look up; the desk says in one sentence that the address could not be checked.
+- Pages read for agents connect to exactly the address the desk checked, so a site whose name later points at this PC, the home network or a cloud metadata address is refused. Model servers you run on this PC or your network are reached as before.
+- Text a web page hides from view (hidden blocks, text pushed off screen, zero-size or see-through text, text the same colour as the page) is not read, so it cannot put a name or an instruction forward.
+- The people search, followed-company news and the company brief refuse a sign-in network or people-finder site on every redirect before the request is sent. A page that ends on such a site, or on another site, is not kept, and the brief never treats a site that a company's address redirects to as the company's own.
+- A mail address found by the people search is kept only when it is on the company's own domain and written on the company's own page. News and filing pages can name a person but never supply a mail address or phone.
+- News about a company with the same name elsewhere is not saved: a story must give the company's site, or its exact name together with a link to the site or the company's city.
+
+### Files, scans and papers
+- PDF text is read in a separate worker with limits on pages (2,000), time (60 seconds) and memory, so a hostile PDF cannot crash or freeze the desk. A refused file gets one plain sentence that says why.
+- A picture that gives more than one size for itself is refused before it is decoded, and the PNG reader never builds a picture of more than 40 million dots.
+- Values filled into an NDA, MoU or proposal from records or mail appear as plain words: they cannot turn into links, headings or bold text, and are cut to 200 characters.
+- A flood of mail from one company cannot push out waiting paper questions, undo rows or another company's rows. The company page says how many were left out.
+
+### First open, start and stop, save folder
+- A fresh desk no longer gives itself to whatever program asks first. Only the AP Desk icon you click, or the six-digit code, pairs a browser. The icon opens the desk with a one-time link kept in the data folder; the link is used once and then leaves the address bar.
+- If a browser lost its pairing, clicking the AP Desk icon pairs it again. The pairing page says which icon to click and where the code is. A desk started in a window also shows the one-time link next to the code.
+- Status, Stop and the icon by the clock check that the program on the port is really this desk, using a key in the data folder, before opening it or stopping it. Stop never ends another program named by an old file.
+- A start claim dated in the future, for example after the clock was set back, does not block starting the desk.
+- Moving the save folder with Copy never follows links: links are skipped and counted on screen, and a loop of links cannot freeze the desk. Restore never writes through a link in your folder.
+- The Windows start files no longer put the folder name in lines Windows reads twice, so a folder or user name with &, %, ^ or brackets cannot run a command or break the start. This was checked as text; it was not run on Windows.
+
+### Meeting notes
+- When Meeting notes show no decisions or no open questions, the page says which it was: the model found none, or the desk's check left some out and says why above.
+
 ### Known weak points
 Each line that names a result carries the date it was measured. A line without a date is a limit of the design or of the code as of 22 Nov 2026.
 - Website rules apply only while the Network module is on, and an open auto-approve window lets an "ask first" site through.
@@ -515,5 +555,6 @@ Each line that names a result carries the date it was measured. A line without a
 - Release 0.2.0, as of 24 Nov 2026: approving from a phone was not tried on a real phone. "Write the rest with a model" in Build your own module has not produced an accepted module on a free model in our runs. Saving meeting notes to a contact or company was pressed in the server test only, not in a browser. The CRM corrections were then tried by an independent tester on 24 and 25 Nov 2026: 47 passed, 3 partial, 0 failed of 50.
 - The module check reads text. A member reached by a name worked out while the module runs (x[name]) can hide what it reaches; the label counts those places and the desk closes the way from there to code made from text, but a module still runs with the desk's own powers. Add one only from someone you would run a program from.
 - A plain fact an agent chooses to remember is kept without asking, even from a pasted meeting; only standing instructions ask.
+- Release 0.3.1, as of 4 Dec 2026, left open from the hostile review of that day: senders on Outlook / Microsoft 365 accounts cannot be confirmed, because Microsoft's check line does not name its server; a mail server that copies a sender's text into its own check line without quoting cannot be told apart from an honest one; on Linux the one-time opening link can be seen for a moment by other users of the same PC in the list of running programs; on Windows the key files in the data folder are only as private as that folder; GIF and WebP pictures go to the local picture model without a frame-size check; the memory limit for reading files counts the whole desk, so two heavy reads at once can stop one of them; a PC that reaches the internet only through a proxy gets "could not be checked" for pages read for agents. The Windows start files, the icons and the first-open link were checked as text and were not run on Windows. The corrections were checked by the builders' own tests and the reviewers' proof scripts; the reviewers have not tried 0.3.1 again.
 - Release 0.3.0, as of 4 Dec 2026, not checked: a real mailbox of any kind (Gmail, Zoho, other IMAP, Outlook / Microsoft 365) and a real Microsoft sign-in, which were tried against stand-ins only; a real model reading a real scan or picture; the new installer screen, the Desktop icons and the icon by the clock on Windows; the Linux launcher and tray icon on a real desktop; macOS. The order of the free OpenRouter models was not set by a real test, because no working key was at hand. The 17 acceptance asks were not re-run after the change to the order of the agent's instructions, and the gain in speed was not measured. The models in Downloads are listed from their makers' pages and were not tried on this desk. One real ask each was made for the company brief, the people search and the mail tools, on free models; everything else in this release was checked with stand-in models. Independent testers have not tried 0.3.0.
 - Release 0.2.1, as of 4 Dec 2026: the corrections were checked by the project's own tests and, for the chat corrections, by single asks on free models. The independent testers have not tried 0.2.1, and the 17 acceptance asks have not been re-run. In the first-user test of 0.2.0, approving from a phone could not be checked (no home network in the test).

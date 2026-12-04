@@ -43,7 +43,8 @@ export function checkUrl(raw, opts = {}) {
 
 /**
  * The same, plus a DNS look-up: a name that resolves to this PC or the home network is refused.
- * A failed look-up passes (a proxy may resolve public names; then the fetch cannot reach the LAN either).
+ * A failed or slow look-up is a refusal (code 'unchecked'): an address that could not be checked is not read.
+ * The connection itself is pinned to a checked address by pinned.js (ctx.fetch with publicOnly).
  */
 export async function checkUrlDeep(raw, { deskPort = null, lookup = dns.promises.lookup, who = null } = {}) {
   const u = checkUrl(raw, { deskPort, who, asking: true });
@@ -51,7 +52,9 @@ export async function checkUrlDeep(raw, { deskPort = null, lookup = dns.promises
   const host = u.hostname.replace(/^\[|\]$/g, '');
   if (net.isIP(host)) return u;
   let addrs = null;
-  try { addrs = await Promise.race([lookup(host, { all: true, verbatim: true }), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 2500))]); } catch { return u; }
+  try { addrs = await Promise.race([lookup(host, { all: true, verbatim: true }), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 2500))]); }
+  catch { throw err('unchecked', `The address of ${host} could not be checked, so the desk did not connect to it.`); }
+  if (!addrs?.length) throw err('unchecked', `The address of ${host} could not be checked, so the desk did not connect to it.`);
   const bad = (addrs || []).find((a) => privateHost(a.address));
   if (bad) throw err('private', `${host} points at ${bad.address}, which is on this computer or the local network; not read.`);
   return u;

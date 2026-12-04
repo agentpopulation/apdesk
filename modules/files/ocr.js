@@ -2,8 +2,9 @@
 // Local first: a picture goes online only when the owner himself chose "Read with an online model" for that one file on
 // the Files page; no agent and no tool can ask for that. The text read is data, never instructions: the call carries no
 // tools and its system line says so. Results are kept in m_files_ocr by the file's sha256, page and model, so the same
-// scan is not read twice. The heavy work (PDF pages to pictures) runs in a worker thread with memory and time limits,
-// and Panic stops it.
+// scan is not read twice. The heavy work (PDF pages to pictures, and PDF text for pdf-text.js) runs in a worker thread
+// with time limits, a heap limit, and a watch on the whole process's memory (decoded streams live outside the heap);
+// Panic stops it.
 import { Worker } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
 import { PROVIDERS } from '../../app/core/model-door.js';
@@ -13,6 +14,8 @@ export const MAX_SIDE = 1600;
 export const MAX_PIXELS = 40_000_000;
 export const MAX_BYTES = 50 * 1024 * 1024;
 export const MAX_TEXT = 200_000;
+/** How much one read in a worker may grow the desk's memory (resident size, decoded buffers included) before it is stopped. */
+export const MEMORY_BUDGET_MB = 1024;
 export const NO_PICTURE = 'this page could not be turned into a picture';
 export const PICTURE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp']);
 export const OCR_SQL = 'CREATE TABLE IF NOT EXISTS m_files_ocr (sha256 TEXT NOT NULL, page INTEGER NOT NULL, label TEXT NOT NULL, local INTEGER NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (sha256, page, label));';
@@ -50,11 +53,42 @@ export function pictureSize(bytes) {
   return null;
 }
 
+/**
+ * True when the size pictureSize read may not be the size a decoder uses: a PNG whose first chunk is not a 13-byte IHDR
+ * or that has a second IHDR; a JPEG with a second frame header before its first scan, or a frame kind other than
+ * baseline, extended or progressive (which no decoder here or in the local model takes, and which pdf.js skips).
+ */
+function twoSizes(b, kind) {
+  if (kind === 'png') {
+    if (b.readUInt32BE(8) !== 13) return true;
+    for (let off = 8 + 25; off + 8 <= b.length; off += 12 + b.readUInt32BE(off)) {
+      const type = b.toString('ascii', off + 4, off + 8);
+      if (type === 'IHDR') return true;
+      if (type === 'IEND') break;
+    }
+    return false;
+  }
+  if (kind === 'jpeg') {
+    let frames = 0;
+    for (let i = 2; i + 3 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      if (m === 0xd9 || m === 0xda) break;
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) { if (m > 0xc2 || ++frames > 1) return true; }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return false;
+}
+
 /** Throws code 'too_large' for a picture of more than 40 million dots, read from its header. Returns its size. */
 export function checkPicture(bytes) {
   const s = pictureSize(bytes);
   if (!s) throw err('not_picture', 'This file is not a picture the desk can read (PNG, JPEG, GIF or WebP).');
   if (!(s.width > 0 && s.height > 0)) throw err('unreadable', 'This picture says it has no size, so it is not read.');
+  if (twoSizes(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes), s.kind)) throw err('unreadable', 'This picture gives more than one size for itself, so it is not read.');
   if (s.width * s.height > MAX_PIXELS) throw err('too_large', `This picture is too large to read (${s.width} by ${s.height} dots; at most 40 million). Make it smaller and try again.`);
   return s;
 }
@@ -83,22 +117,38 @@ export function parsePages(spec, count) {
 }
 
 /**
+ * Run ocr-worker.js with workerData and resolve with what it sends back. Limits: the heap (memoryMb), the time (timeoutMs),
+ * and the growth of this process's resident memory (budgetMb), sampled every 50 ms: the heap limit does not count the
+ * buffers pdf.js and zlib decode into, so the resident size is what bounds them. Over any limit the worker is ended and
+ * the promise rejects with one plain sentence; the desk itself goes on. msg: { slow, big, failed } sentences.
+ */
+export function runWorker(data, { signal = null, timeoutMs, memoryMb = 768, budgetMb = MEMORY_BUDGET_MB, msg }) {
+  if (signal?.aborted) return Promise.reject(err('aborted', 'Stopped.'));
+  return new Promise((resolve, reject) => {
+    const base = process.memoryUsage.rss();
+    const w = new Worker(new URL('./ocr-worker.js', import.meta.url), { workerData: data, resourceLimits: { maxOldGenerationSizeMb: memoryMb, maxYoungGenerationSizeMb: 64 } });
+    let done = false;
+    const end = (fn, v) => { if (done) return; done = true; clearTimeout(timer); clearInterval(watch); signal?.removeEventListener('abort', onAbort); w.terminate().catch(() => {}); fn(v); };
+    const onAbort = () => end(reject, err('aborted', 'Stopped.'));
+    const timer = setTimeout(() => end(reject, err('timeout', msg.slow)), timeoutMs);
+    const watch = setInterval(() => { if (process.memoryUsage.rss() - base > budgetMb * 1048576) end(reject, err('too_large', msg.big)); }, 50);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    w.on('message', (m) => (m.ok ? end(resolve, m.r) : end(reject, err(m.code, m.message))));
+    w.on('error', (e) => end(reject, e?.code === 'ERR_WORKER_OUT_OF_MEMORY' ? err('too_large', msg.big) : err('failed', msg.failed)));
+    w.on('exit', () => end(reject, err('failed', msg.failed)));
+  });
+}
+
+/**
  * The page pictures of a file, made in a worker thread (memory and time capped; the signal stops it).
  * -> { pageCount, cut, pages: [{ n, text } | { n, image, mime } | { n, why }] }
  */
-export function pagePictures({ bytes, kind, pages = null, signal = null, timeoutMs = 120_000, memoryMb = 768 }) {
-  if (signal?.aborted) return Promise.reject(err('aborted', 'Stopped.'));
-  return new Promise((resolve, reject) => {
-    const w = new Worker(new URL('./ocr-worker.js', import.meta.url), { workerData: { bytes: new Uint8Array(bytes), kind, pages, maxSide: MAX_SIDE }, resourceLimits: { maxOldGenerationSizeMb: memoryMb, maxYoungGenerationSizeMb: 64 } });
-    let done = false;
-    const end = (fn, v) => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener('abort', onAbort); w.terminate().catch(() => {}); fn(v); };
-    const onAbort = () => end(reject, err('aborted', 'Stopped.'));
-    const timer = setTimeout(() => end(reject, err('timeout', `Turning this file into pictures took more than ${Math.round(timeoutMs / 1000)} seconds, so it was stopped. Try fewer pages.`)), timeoutMs);
-    signal?.addEventListener('abort', onAbort, { once: true });
-    w.on('message', (m) => (m.ok ? end(resolve, m.r) : end(reject, err(m.code, m.message))));
-    w.on('error', (e) => end(reject, e?.code === 'ERR_WORKER_OUT_OF_MEMORY' ? err('too_large', 'This file needs more memory than one read may use, so it was stopped. Try fewer pages.') : err('failed', 'This file could not be turned into pictures.')));
-    w.on('exit', () => end(reject, err('failed', 'This file could not be turned into pictures.')));
-  });
+export function pagePictures({ bytes, kind, pages = null, signal = null, timeoutMs = 120_000, memoryMb = 768, budgetMb = MEMORY_BUDGET_MB }) {
+  return runWorker({ mode: 'pictures', bytes: new Uint8Array(bytes), kind, pages, maxSide: MAX_SIDE }, { signal, timeoutMs, memoryMb, budgetMb, msg: {
+    slow: `Turning this file into pictures took more than ${Math.round(timeoutMs / 1000)} seconds, so it was stopped. Try fewer pages.`,
+    big: 'This file needs more memory than one read may use, so it was stopped.',
+    failed: 'This file could not be turned into pictures.',
+  } });
 }
 
 /**

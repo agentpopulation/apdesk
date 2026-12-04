@@ -569,7 +569,7 @@ export async function activate(ctx) {
   crmRoute('GET', '/crm/companies/:id/news', ({ params }) => (crm.getCompany(params.id) ? { news: crm.news(params.id) } : null));
   crmRoute('POST', '/crm/news/:id/seen', ({ params }) => { const n = crm.markNewsSeen(params.id); return n && { news: n }; });
   crmRoute('POST', '/crm/news/run', () => newsRun({ byOwner: true }));
-  crmRoute('GET', '/crm/companies/:id/mail', ({ params }) => (crm.getCompany(params.id) ? { mail: crm.mailLinks(params.id), asks: ml.asks(params.id), added: ml.adds(params.id), mailOn: !!ctx.modules.api('mail') } : null));
+  crmRoute('GET', '/crm/companies/:id/mail', ({ params }) => (crm.getCompany(params.id) ? { mail: crm.mailLinks(params.id), asks: ml.asks(params.id), added: ml.adds(params.id), leftOut: ml.leftOut(params.id), mailOn: !!ctx.modules.api('mail') } : null));
   crmRoute('POST', '/crm/mail/run', () => ml.run());
   crmRoute('POST', '/crm/mail-asks/:id/keep', ({ params, body }) => ml.keepAsk(params.id, { dealId: body?.dealId ? String(body.dealId) : '' }));
   crmRoute('POST', '/crm/mail-asks/:id/drop', ({ params }) => ml.dropAsk(params.id));

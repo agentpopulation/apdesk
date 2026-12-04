@@ -11,7 +11,7 @@
 // The commands it runs are listed in plan() and the tests check them with a fake runner.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawnSync, spawn } from 'node:child_process';
 import readline from 'node:readline/promises';
-import { DEFAULT_PORT } from './check.mjs';
+import { DEFAULT_PORT, deskAnswer, deskLink } from './check.mjs';
 import { retrying } from './apply-update.mjs';
 import { BANNER, look, detect, deskFacts, intro, heading, stepLine, stopLine, endPanel, endMenu } from './visual.mjs';
 export { BANNER };
@@ -391,10 +391,14 @@ export function portOf(dir, env = process.env) {
   try { return Number(fs.readFileSync(path.join(dir, 'data', 'port.txt'), 'utf8').trim()) || DEFAULT_PORT; } catch { return DEFAULT_PORT; }
 }
 
-// Does the desk answer from this folder's port?
+// Does the desk from this folder answer on its port? It proves it with the key in its own data folder (check.mjs
+// deskAnswer), so another program on the port is not taken for it. A desk from before that proof (no data\desk.id)
+// still counts when it answers like a desk: an install must never overwrite a desk that runs.
 export async function deskAnswers(dir) {
-  const port = portOf(dir);
-  try { const r = await fetch(`http://127.0.0.1:${port}/api/panic`, { signal: AbortSignal.timeout(1500) }); return r.ok; } catch { return false; }
+  const port = portOf(dir); const data = path.join(dir, 'data');
+  if (await deskAnswer(port, { data })) return true;
+  if (fs.existsSync(path.join(data, 'desk.id'))) return false;
+  try { const r = await fetch(`http://127.0.0.1:${port}/api/panic`, { signal: AbortSignal.timeout(1500) }); return r.ok && 'halted' in (await r.json()); } catch { return false; }
 }
 
 // The installer page, unless the console was asked for or answers came with the command. When no browser can be
@@ -422,7 +426,9 @@ export async function main(argv, { page = null, ...deps } = {}) {
   for (const l of endPanel({ ...windowsWords(r), dir: r.dir, st })) say(l);
   if (menu) {
     const { openInBrowser } = await import('./installer-page/server.mjs');
-    await endMenu({ ask: consoleAsk, say, st, url, launch: () => realRunner(cmdStart(r.dir)), running: () => deskAnswers(r.dir), openUi: () => openInBrowser(url) });
+    await endMenu({ ask: consoleAsk, say, st, url, launch: () => realRunner(cmdStart(r.dir)), running: () => deskAnswers(r.dir),
+      // the desk's one-time link the first time (only once it proved itself), so this browser opens straight into the desk
+      openUi: async () => openInBrowser(await deskLink({ port: portOf(r.dir, deps.env || process.env), data: path.join(r.dir, 'data') })) });
   }
   return r;
 }

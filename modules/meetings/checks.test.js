@@ -209,3 +209,24 @@ test('a recording cut off by a stop of the desk: on the next start it says so, t
     } finally { await desk.stop(); await fake.close(); fs.rmSync(c.root, { recursive: true, force: true }); }
   }
 });
+
+test('E5: an empty Decisions or Open questions list says which it was: the model listed none, or the check left some out', async () => {
+  const { noneText } = await import('./notes.js');
+  const MEET = ['Priya: Should we ask for sea freight quotes now or next week?', 'Rakesh: Next week. Thanks everyone, that is all for today.'];
+  const none = check(shape({ summary: [], decisions: [], actions: [], questions: [], people: [], firms: [] }).value, MEET, { heldOn: SEVEN_HELD });
+  assert.equal(noneText('decisions', none.left), 'The model found no decisions in this meeting; the check left none out. Read the meeting text below to be sure.');
+  assert.equal(noneText('questions', none.left), 'The model found no open questions in this meeting; the check left none out. Read the meeting text below to be sure.');
+  const dropped = check(shape({ summary: [], decisions: [{ text: 'Sea freight quotes are asked on 3 March.', line: 2, source: MEET[1] }], actions: [], questions: [], people: [], firms: [] }).value, MEET, { heldOn: SEVEN_HELD });
+  assert.deepEqual(dropped.decisions, []);
+  assert.equal(noneText('decisions', dropped.left), 'The model listed 1 decision, but the check left it out: it did not hold against its line. Why is said above. Read the meeting text below.');
+  const kept = check(shape({ summary: [], decisions: [{ text: 'Sea freight quotes are asked next week.', line: 2, source: MEET[1] }], actions: [], questions: [], people: [], firms: [] }).value, MEET, { heldOn: SEVEN_HELD });
+  assert.equal(kept.decisions.length, 1, 'a decision of a time ("next week") that its line backs is kept');
+  assert.match(noneText('decisions', undefined), /Either the model listed none or the check left them out/, 'notes saved before the count keep the old line');
+});
+
+test('E5: a decision left out when saved notes are checked again counts as left out by the check', () => {
+  const MEET = ['Rakesh: Next week. Thanks everyone, that is all for today.'];
+  const saved = { summary: [], actions: [], questions: [], decisions: [{ text: 'Quotes are asked on 3 March.', line: 1, source: MEET[0] }], left: { decisions: 0, questions: 0 } };
+  const r = recheck(saved, SEVEN_HELD);
+  assert.deepEqual(r.decisions, []); assert.equal(r.left.decisions, 1);
+});

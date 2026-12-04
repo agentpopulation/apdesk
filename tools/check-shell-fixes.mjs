@@ -692,13 +692,14 @@ async function pairChecks() {
   const d = await testDesk({ pairing: true });
   const b = await chromium.launch();
   try {
-    let paired;   // the first browser on the fresh desk is the owner's: the second size reuses its cookie
+    let paired;   // the owner's browser, paired by the one-time link: the second size reuses its cookie
     for (const [w, hgt, theme] of [[1366, 768, 'light'], [390, 844, 'dark']]) {
       const ctx = await b.newContext({ viewport: { width: w, height: hgt }, ...(paired ? { storageState: paired } : {}) }); const p = await ctx.newPage();
       const errs = []; p.on('pageerror', e => errs.push(e.message));
       await p.clock.install();
       await p.addInitScript((th) => { try { localStorage.setItem('apd-theme', th); } catch {} }, theme);
       d.core.settings.set('onboarded', true); d.core.settings.set('theme', theme);
+      if (!paired) await p.goto(d.base + d.desk.firstOpenPath());   // the owner's browser: paired by the launcher's one-time link
       await p.goto(d.base + '/#/settings/security'); await p.waitForSelector('[data-apd="pair"]');
       await p.click('[data-apd="pair"] button:has-text("Show code")'); await p.waitForTimeout(400);
       const shown = await p.evaluate(() => ({ text: document.getElementById('pair-code').textContent, copies: [...document.querySelectorAll('#pair-code button')].map(x => x.getAttribute('aria-label') || x.textContent) }));

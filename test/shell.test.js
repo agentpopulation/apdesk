@@ -13,7 +13,7 @@ const PAGE = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-f
 test('pairing code: only the paired owner window gets it; no session, an unpaired browser, a cross-site page and a module fetch are refused', async () => {
   const t = await testDesk({ pairing: true });
   try {
-    const first = await fetch(t.base + '/', { redirect: 'manual' }); const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
+    const first = await fetch(t.base + t.desk.firstOpenPath(), { redirect: 'manual' }); const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
     assert.match(cookie, /^apd_owner=/);
     const ask = (headers) => fetch(t.base + '/api/security/pair-code', { method: 'POST', headers });
     // the owner's window: session, paired cookie, a same-origin browser fetch
@@ -139,7 +139,7 @@ test('proxy: start.sh starts the desk with the proxy from the environment, and t
 test('install as app: the manifest and its icons need no session or paired browser; the page links the manifest', async () => {
   const t = await testDesk({ pairing: true });
   try {
-    await fetch(t.base + '/');   // the owner's browser is paired; what follows comes from a browser with no cookie
+    await fetch(t.base + t.desk.firstOpenPath(), { redirect: 'manual' });   // the owner's browser is paired; what follows comes from a browser with no cookie
     const m = await fetch(t.base + '/manifest.webmanifest');
     assert.equal(m.status, 200); assert.match(m.headers.get('content-type'), /application\/manifest\+json/);
     const j = await m.json();

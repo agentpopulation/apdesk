@@ -110,8 +110,8 @@ test('N: with Chat on, the strip counts the messages of the last minute', async 
   } finally { await t.close(); }
 });
 
-// A stand-in for the registry on this process's fetch, and a DNS that answers nothing to the address guard (a failed
-// look-up passes it), so no request leaves the machine.
+// A stand-in for the registry on this process's fetch, and a DNS that answers a public address to the address guard (a
+// failed look-up is refused), so no request leaves the machine.
 async function withRegistry(answer, fn) {
   const dns = (await import('node:dns')).default;
   const realFetch = globalThis.fetch, realLookup = dns.promises.lookup;
@@ -122,7 +122,7 @@ async function withRegistry(answer, fn) {
     if (u.hostname === 'rdap.org') { seen.push(u.pathname); return answer(seen.length); }
     return realFetch(input, init);
   };
-  dns.promises.lookup = async () => { throw Object.assign(new Error('no dns in tests'), { code: 'ENOTFOUND' }); };
+  dns.promises.lookup = async (h, o = {}) => (o.all ? [{ address: '93.184.216.34', family: 4 }] : { address: '93.184.216.34', family: 4 });
   try { return await fn(seen); } finally { globalThis.fetch = realFetch; dns.promises.lookup = realLookup; }
 }
 const rdapJson = (expires) => new Response(JSON.stringify({ events: [{ eventAction: 'registration', eventDate: '2019-03-01T00:00:00Z' }, { eventAction: 'expiration', eventDate: expires }],
@@ -187,7 +187,9 @@ test('X: Panic stops a running trace and keeps no run', { skip: process.platform
 test('X: a domain whose name points at the home network is refused after the look-up, and the tool never runs', { skip: process.platform === 'win32' }, async () => {
   const bin = fakeTool(`touch "${'$'}(dirname "$0")/ran"`); const oldPath = process.env.PATH; process.env.PATH = bin + path.delimiter + oldPath;
   const dns = (await import('node:dns')).default; const realLookup = dns.promises.lookup;
-  dns.promises.lookup = async (host, o = {}) => { if (o.all) throw Object.assign(new Error('no answer'), { code: 'ENOTFOUND' }); return { address: '192.168.1.20', family: 4 }; };
+  // the guard's look-up (all) answers public, the trace's own look-up answers the home network: a name that changes its answer
+  let guardFails = false;
+  dns.promises.lookup = async (host, o = {}) => { if (o.all) { if (guardFails) throw Object.assign(new Error('no answer'), { code: 'ENOTFOUND' }); return [{ address: '93.184.216.34', family: 4 }]; } return { address: '192.168.1.20', family: 4 }; };
   const t = await on();
   try {
     await t.call('/api/m/network/domains', { body: { domain: 'mine.example', mine: true } });
@@ -195,5 +197,10 @@ test('X: a domain whose name points at the home network is refused after the loo
     assert.equal(jx.status, 'failed'); assert.match(jx.error, /this PC or your home network/);
     assert.equal(fs.existsSync(path.join(bin, 'ran')), false, 'the tool was not run');
     assert.equal((await t.call('/api/m/network/route')).json.targets[0].runs.length, 0);
+    // a name whose address could not be checked is not traced either, and is not called a home-network address
+    guardFails = true;
+    const jy = await waitJob(t, (await t.call('/api/m/network/route/trace', { body: { target: 'mine.example' } })).json.jobId);
+    assert.equal(jy.status, 'failed'); assert.match(jy.error, /could not be checked/); assert.doesNotMatch(jy.error, /home network/);
+    assert.equal(fs.existsSync(path.join(bin, 'ran')), false, 'the tool was not run');
   } finally { dns.promises.lookup = realLookup; process.env.PATH = oldPath; await t.close(); fs.rmSync(bin, { recursive: true, force: true }); }
 });

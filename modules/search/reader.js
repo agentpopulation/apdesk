@@ -5,6 +5,7 @@ import { Readability } from '@mozilla/readability';
 import TurndownService from 'turndown';
 import { UA, plain } from './providers.js';
 import { checkUrl, checkUrlDeep } from './guard.js';
+import { hidingSelectors, dropHidden } from './hidden.js';
 
 export const MAX_BYTES = 8 * 1024 * 1024;
 export const MAX_TEXT = 200_000;
@@ -38,7 +39,9 @@ function turndown(html) { td ||= new TurndownService({ headingStyle: 'atx', code
 
 export function htmlToDoc(html, url) {
   const { document } = parseHTML(html);
+  const hiding = hidingSelectors(document);                       // read the <style> rules before they go
   for (const el of document.querySelectorAll('script,style,noscript,template,iframe,svg')) el.remove();
+  dropHidden(document, hiding);                                   // text a browser would not show is not read
   const pageTitle = plain(document.querySelector('title')?.textContent || '');
   let art = null;
   try { art = new Readability(document, { charThreshold: 300 }).parse(); } catch {}
@@ -47,6 +50,7 @@ export function htmlToDoc(html, url) {
   if (text.replace(/\s+/g, ' ').trim().length < 300) {          // Readability gave up: plain body text
     const { document: d2 } = parseHTML(html);
     for (const el of d2.querySelectorAll('script,style,noscript,template,iframe,svg,nav,header,footer,form')) el.remove();
+    dropHidden(d2, hiding);
     text = d2.body?.textContent || d2.documentElement?.textContent || '';
     markdown = '';
   }
@@ -63,21 +67,26 @@ export async function pdfToText(buf) {
 }
 
 /**
- * read(fetch, url, { signal }) -> { url, finalUrl, status, title, text, markdown, kind: 'html'|'pdf'|'text', bytes, fetchedAt }
- * Throws with code: bad_url | private | http | blocked | empty | too_large | unsupported | aborted | timeout.
+ * read(fetch, url, { signal, hop }) -> { url, finalUrl, status, title, text, markdown, kind: 'html'|'pdf'|'text', bytes, fetchedAt }
+ * Throws with code: bad_url | private | unchecked | http | blocked | empty | too_large | unsupported | aborted | timeout.
+ * hop(URL) runs before each request is sent (the first address, the https retry, every redirect); if it throws, nothing
+ * is sent and the read rejects with that error as it is.
  */
-export async function readPage(fetchFn, rawUrl, { signal, timeoutMs = 20000, deskPort = null, lookup } = {}) {
+export async function readPage(fetchFn, rawUrl, { signal, timeoutMs = 20000, deskPort = null, lookup, hop: hopCheck } = {}) {
   const ac = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)].filter(Boolean));
   const headers = { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,text/plain;q=0.8,*/*;q=0.5', 'Accept-Language': 'en' };
-  const fail = (e) => { if (signal?.aborted) return Object.assign(new Error('Stopped'), { code: 'aborted' }); return Object.assign(new Error(e.name === 'TimeoutError' ? 'The page did not answer in time.' : `Could not reach the page (${e.cause?.code || e.message}).`), { code: e.name === 'TimeoutError' ? 'timeout' : 'network' }); };
+  const refused = (e) => e?.code === 'private' || e?.code === 'unchecked';   // the pinned connection refused the address
+  const fail = (e) => { if (refused(e)) return e; if (signal?.aborted) return Object.assign(new Error('Stopped'), { code: 'aborted' }); return Object.assign(new Error(e.name === 'TimeoutError' ? 'The page did not answer in time.' : `Could not reach the page (${e.cause?.code || e.message}).`), { code: e.name === 'TimeoutError' ? 'timeout' : 'network' }); };
   // Every hop is checked (address text and DNS) before a request is sent; redirects are followed here, at most 5.
   const first = await checkUrlDeep(rawUrl, { deskPort, lookup });
   let cur = first; let res = null;
   for (let hop = 0; ; hop++) {
+    if (hopCheck) await hopCheck(new URL(cur.href));
     try { res = await fetchFn(cur, { headers, redirect: 'manual', signal: ac }); }
     catch (e0) {
-      if (hop === 0 && cur.protocol === 'http:' && !signal?.aborted && e0.name !== 'TimeoutError') {
+      if (hop === 0 && cur.protocol === 'http:' && !signal?.aborted && e0.name !== 'TimeoutError' && !refused(e0)) {
         const s = new URL(cur.href); s.protocol = 'https:';
+        if (hopCheck) await hopCheck(new URL(s.href));
         try { res = await fetchFn(s, { headers, redirect: 'manual', signal: ac }); cur = s; } catch (e1) { throw fail(e1); }
       } else throw fail(e0);
     }

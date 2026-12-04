@@ -50,7 +50,7 @@ test('guard refuses every private form, credentials, other schemes and the desk'
   const lookup = async (h) => (h === 'mypc' ? [{ address: '127.0.0.1', family: 4 }] : h === 'nas.example' ? [{ address: '93.184.216.34', family: 4 }, { address: '192.168.1.20', family: 4 }] : h === 'v6.example' ? [{ address: '::ffff:10.0.0.5', family: 6 }] : [{ address: '93.184.216.34', family: 4 }]);
   for (const h of ['mypc', 'nas.example', 'v6.example']) await assert.rejects(checkUrlDeep(`http://${h}/`, { lookup }), (e) => e.code === 'private', h);
   assert.equal((await checkUrlDeep('http://public.example/', { lookup })).hostname, 'public.example');
-  assert.equal((await checkUrlDeep('http://unresolvable.example/', { lookup: async () => { throw new Error('ENOTFOUND'); } })).hostname, 'unresolvable.example', 'a failed look-up passes (proxy resolves)');
+  await assert.rejects(checkUrlDeep('http://unresolvable.example/', { lookup: async () => { throw new Error('ENOTFOUND'); } }), (e) => e.code === 'unchecked', 'a failed look-up is not read');
 });
 test('redirects are checked before they are followed', async () => {
   const sent = [];

@@ -282,7 +282,7 @@ export function mountCompanies(ui, crm) {
       read(`m/sales/crm/companies/${c.id}/news`), read(`m/sales/crm/companies/${c.id}/mail`), ...deals.map(d => read(`m/sales/crm/deals/${d.id}/steps`))]);
     if (!pg.ok) return { failed: pg.notYet ? `This page is ${NOT_YET} on this desk.` : pg.failed };
     return { ...pg.data, suggestions: sg.ok ? sg.data.suggestions || [] : undefined, news: nw.ok ? nw.data.news || [] : undefined,
-      mail: ml.ok ? ml.data.mail || [] : undefined, mailAdded: ml.ok ? ml.data.added || [] : [], mailAsks: ml.ok ? ml.data.asks || [] : [], mailOn: ml.ok ? !!ml.data.mailOn : false,
+      mail: ml.ok ? ml.data.mail || [] : undefined, mailAdded: ml.ok ? ml.data.added || [] : [], mailAsks: ml.ok ? ml.data.asks || [] : [], mailLeftOut: ml.ok ? ml.data.leftOut || null : null, mailOn: ml.ok ? !!ml.data.mailOn : false,
       steps: stp.every(x => x.ok) ? stp.flatMap((x, i) => (x.data.steps || []).map(s => ({ ...s, dealId: s.dealId || deals[i].id }))) : undefined };
   }
   const card = (title, ...kids) => h('div', { class: 'card' }, h('h4', null, title), ...kids);
@@ -399,7 +399,10 @@ export function mountCompanies(ui, crm) {
     if (!p.mail) return card('Mail', notYet('Mail for a company is'));
     const asks = (p.mailAsks || []).filter(a => a.status === 'waiting');
     const answer = (a, how) => act(() => api(`m/sales/crm/mail-asks/${a.id}/${how}`, { body: {} }), (r) => r?.text || (how === 'keep' ? 'Moved.' : 'Left as it was.'));
+    const lo = p.mailLeftOut;
+    const leftLine = lo ? dim(`So many mails came from this company that some were left out: ${[lo.asks ? `${lo.asks} paper ${lo.asks === 1 ? 'question' : 'questions'}` : '', lo.adds ? `${lo.adds} ${lo.adds === 1 ? 'sender' : 'senders'} not added as contacts` : ''].filter(Boolean).join(' and ')}. They are still in Mail.`) : null;
     return card(`Mail (${p.mail.length})`,
+      ...(leftLine ? [leftLine] : []),
       ...asks.map(a => h('div', { class: 'co-item' }, h('span', null, `A mail carries "${a.file}". Move the engagement to ${a.stageLabel}?`), dim([a.from, a.subject, a.date ? fmt.when(a.date) : ''].filter(Boolean).join(' · ')),
         h('div', { class: 'row' }, btn(`Move to ${a.stageLabel}`, { kind: 'sm', onClick: () => answer(a, 'keep') }), btn('Leave it', { kind: 'ghost sm', onClick: () => answer(a, 'drop') })))),
       ...(p.mail.length ? p.mail.slice(0, 30).map(m => h('div', { class: 'co-item' }, h('span', null, m.subject || '(no subject)'),

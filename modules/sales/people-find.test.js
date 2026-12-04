@@ -81,3 +81,53 @@ test('people: the cap of 30 is kept over a long page', async () => {
   const r = await findPeople({ company: FIX.company, search: fakeSearch({ pages }), model: fakeModel(names.map(n => ({ page: 1, name: n, role: 'Engineer' }))) });
   assert.equal(r.people.length, 30);
 });
+
+/**
+ * Search stand-in that follows redirects the way Search's read does with opts.hop: hop(URL) is called for the first
+ * address and every redirect before the request; a throw stops the read. `sent` lists every request that went out.
+ */
+function redirectSearch({ redirects = {}, pages = FIX.pages, hits = [] } = {}) {
+  const sent = [];
+  return { sent,
+    async search() { return hits; },
+    async read(url, opts = {}) {
+      let cur = url;
+      for (let i = 0; i < 6; i++) {
+        if (opts.hop) await opts.hop(new URL(cur));
+        sent.push(cur);
+        if (!redirects[cur]) break;
+        cur = redirects[cur];
+      }
+      const p = pages[cur]; if (!p) throw new Error('Not found (404)');
+      return { url, finalUrl: cur, title: p.title, text: p.text, markdown: p.markdown || p.text, fetchedAt: AT };
+    } };
+}
+
+test('people: a redirect to a people-finder or sign-in site is refused before the request; an own page that leaves the site is not used', async () => {
+  const pages = { ...FIX.pages, 'https://www.zoominfo.com/c/acme': { title: 'Acme', text: 'Acme Valves people. Priya Nair, Plant Head at Acme Valves, priya@acmevalves.in.' },
+    'https://elsewhere.example/team': { title: 'Team', text: 'Acme Valves team. Kiran Das, Plant Head of Acme Valves.' } };
+  const s = redirectSearch({ pages, hits: [{ url: 'https://news.example/acme-moved' }],
+    redirects: { 'https://news.example/acme-moved': 'https://www.zoominfo.com/c/acme', 'https://acmevalves.in/team': 'https://elsewhere.example/team' } });
+  const r = await findPeople({ company: FIX.company, search: s, model: fakeModel([{ page: 1, name: 'Kiran Das', role: 'Plant Head' }]) });
+  assert.ok(!s.sent.some(u => /zoominfo/.test(u)), 'no request to the people-finder site');
+  assert.ok(r.refused.includes('https://www.zoominfo.com/c/acme'));
+  assert.ok(!r.read.some(x => /elsewhere|zoominfo/.test(x.url)), 'a page that went to another site is not kept');
+  assert.ok(!r.people.some(p => p.name === 'Kiran Das'));
+});
+
+test('people: hidden or third-party text cannot plant a mail address or phone; only the company\'s own page on its own domain gives one', () => {
+  const company = { name: 'Apex Labs', host: 'apexlabs.in' };
+  const text = 'Apex Labs managing director Victor Kane can be reached at victor.kane@protonmail-help.co or +91 98450 12345 for all orders.';
+  const news = checkPerson({ url: 'https://ohio-courier.example/a', text, readAt: AT, news: true, kind: 'news' }, { name: 'Victor Kane', role: 'managing director', email: 'victor.kane@protonmail-help.co', phone: '+91 98450 12345' }, { company });
+  assert.ok(news.person, 'a news page may name a person (a suggestion the owner keeps or drops)');
+  assert.equal(news.person.email, ''); assert.equal(news.person.phone, '');
+  const filing = checkPerson({ url: 'https://www.sec.gov/x', text: text.replace('protonmail-help.co', 'apexlabs.in'), readAt: AT, kind: 'filing' }, { name: 'Victor Kane', role: 'managing director', email: 'victor.kane@apexlabs.in' }, { company });
+  assert.equal(filing.person.email, '', 'a filing never supplies a mail address');
+  const ownOther = checkPerson({ url: 'https://apexlabs.in/team', text, readAt: AT, kind: 'own' }, { name: 'Victor Kane', role: 'managing director', email: 'victor.kane@protonmail-help.co', phone: '+91 98450 12345' }, { company });
+  assert.equal(ownOther.person.email, '', 'an address on another domain is dropped even on its own page');
+  assert.equal(ownOther.person.phone, '+91 98450 12345');
+  const own = checkPerson({ url: 'https://www.apexlabs.in/team', text: text.replace('protonmail-help.co', 'apexlabs.in'), readAt: AT, kind: 'own' }, { name: 'Victor Kane', role: 'managing director', email: 'victor.kane@apexlabs.in' }, { company });
+  assert.equal(own.person.email, 'victor.kane@apexlabs.in');
+  const offSite = checkPerson({ url: 'https://elsewhere.example/team', text: text.replace('protonmail-help.co', 'apexlabs.in'), readAt: AT, kind: 'own' }, { name: 'Victor Kane', role: 'managing director', email: 'victor.kane@apexlabs.in' }, { company });
+  assert.equal(offSite.person.email, '', 'a page marked own but not on its site gives no address');
+});

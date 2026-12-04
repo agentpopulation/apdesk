@@ -5,7 +5,7 @@ setlocal EnableExtensions
 cd /d "%~dp0.."
 set "PATH=%~dp0..\runtime\node;%PATH%;%ProgramFiles%\nodejs"
 echo Checking Node.js ...
-if not exist "%~dp0..\runtime\node\node.exe" call "%~dp0get-node.bat"
+if not exist "%~dp0..\runtime\node\node.exe" call setup\get-node.bat
 node "%~dp0check.mjs" node
 if errorlevel 1 goto :nonode
 node "%~dp0check.mjs" packages >nul 2>nul

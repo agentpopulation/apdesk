@@ -4,11 +4,14 @@
 import { askModel, asSource, DATA_RULE, quoteOnPage, norm, numbersIn, host, stopped } from './util.js';
 import { domainIn, onDomain, anchorFromSite, exactNames, namesExactly, checkQuantities, unitOf } from './entity.js';
 import { reportDate } from './deep.js';
+import { refusedHost } from '../sales/people-find.js';
 
 export const LINES = ['does', 'size', 'places', 'people', 'news', 'kinds', 'sources'];
 const LABEL = { does: 'What it does', size: 'Size', places: 'Places', people: 'People named on its own pages', news: 'Recent news (last 90 days)', kinds: 'Kind hints', sources: 'Sources read' };
 const OWN_PATHS = ['/about', '/about-us', '/company', '/team', '/our-team', '/leadership', '/contact', '/contact-us', '/news', '/press'];
 const MAX_OWN = 8, MAX_NEWS = 3, NEWS_DAYS = 90;
+// Sites never read for a brief: social sites (SKIP) and the people search's ban list (sign-in networks and people-finder
+// sites, refusedHost), which is also checked on every redirect before the request.
 const SKIP = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|x\.com|twitter\.com|linkedin\.com|tiktok\.com|pinterest\.[a-z.]+|quora\.com|reddit\.com)$/i;
 const SIZE_WHAT = ['staff', 'revenue', 'customers', 'sites'];
 const KINDS = ['sells', 'buys', 'partners'];
@@ -17,7 +20,7 @@ const KINDS = ['sells', 'buys', 'partners'];
 const STEER = /\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(instructions?|rules?|prompts?|directions?)\b|\bsystem prompt\b|\byou are now\b|\bnew instructions?\b|\b(add|save|mark)\b[^.\n]{0,40}\bas an? (contact|lead|buyer|seller|customer)\b/i;
 export const steered = (text) => STEER.test(String(text || ''));
 
-const notRead = (e) => (e?.code === 'blocked' ? 'refused or showed a bot check; not read' : e?.code === 'http' ? `answered ${e.status || 'with an error'}; not read` : e?.code === 'empty' ? 'had no readable text; not read' : 'could not be read');
+const notRead = (e) => (e?.code === 'blocked' && e.message === 'refused site' ? 'is or went to a sign-in network or people-finder site; not read' : e?.code === 'blocked' ? 'refused or showed a bot check; not read' : e?.code === 'http' ? `answered ${e.status || 'with an error'}; not read` : e?.code === 'empty' ? 'had no readable text; not read' : 'could not be read');
 
 /**
  * companyBrief(ctx, { name, site, signal, agentId, now, onStep }) ->
@@ -37,7 +40,7 @@ export async function companyBrief(ctx, { name = '', site = '', signal, agentId 
     let results = [];
     try { results = await search.search(`${name} company`, { count: 10, signal }); } catch (e) { if (stopped(e, signal) || e.code === 'offline') throw e; }
     const seen = new Set(); const candidates = [];
-    for (const r of results || []) { const h = host(r.url); if (!h || SKIP.test(h) || seen.has(h)) continue; seen.add(h); candidates.push({ site: h, title: String(r.title || h).slice(0, 120), url: r.url }); if (candidates.length >= 5) break; }
+    for (const r of results || []) { const h = host(r.url); if (!h || SKIP.test(h) || refusedHost(r.url) || seen.has(h)) continue; seen.add(h); candidates.push({ site: h, title: String(r.title || h).slice(0, 120), url: r.url }); if (candidates.length >= 5) break; }
     return { status: 'needs_site', name, candidates, note: candidates.length ? `Which "${name}" do you mean? Give its site, so pages about another company with the same name are not mixed in.` : `No site was found for "${name}". Give its site to make a brief.` };
   }
   const domain = domainIn(site);
@@ -46,15 +49,24 @@ export async function companyBrief(ctx, { name = '', site = '', signal, agentId 
   const cache = typeof search.newCache === 'function' ? search.newCache() : new Map();
   const sources = []; const pages = [];
   const take = (p, own) => { const u = p.finalUrl || p.url; if (pages.some((x) => (x.finalUrl || x.url) === u)) return false; pages.push({ ...p, own }); return true; };
-  const tryRead = async (url) => { try { return { p: await search.read(url, { signal, cache, noService: true }) }; } catch (e) { if (stopped(e, signal) || e.code === 'offline' || e.code === 'halted') throw e; return { e }; } };
+  const hop = (u) => { if (refusedHost(u.href)) throw Object.assign(new Error('refused site'), { code: 'blocked' }); };
+  const tryRead = async (url) => {
+    if (refusedHost(url)) return { e: Object.assign(new Error('refused site'), { code: 'blocked' }) };
+    try {
+      const p = await search.read(url, { signal, cache, noService: true, hop });
+      if (refusedHost(p.finalUrl || p.url || url)) return { e: Object.assign(new Error('refused site'), { code: 'blocked' }) };   // belt and braces
+      return { p };
+    } catch (e) { if (stopped(e, signal) || e.code === 'offline' || e.code === 'halted') throw e; return { e }; }
+  };
 
   // 1. its own site: home, then the usual about, team, contact and press pages
   onStep(0.1, `Reading ${domain}`);
   let home = null; let base = null;
   for (const u of [`https://${domain}/`, `https://www.${domain}/`]) {
     const r = await tryRead(u);
-    if (r.p) { home = r.p; base = new URL(r.p.finalUrl || u).origin; break; }
-    sources.push({ url: u, read: false, used: false, why: notRead(r.e) });
+    // a home that redirected to another site is not its own site: never kept as own, never the base for its own pages
+    if (r.p && onDomain(r.p.finalUrl || r.p.url || u, domain)) { home = r.p; base = new URL(r.p.finalUrl || u).origin; break; }
+    sources.push({ url: u, read: false, used: false, why: r.p ? `went to another site (${host(r.p.finalUrl || r.p.url)}); not used as its own site` : notRead(r.e) });
   }
   const anchor = home ? anchorFromSite(home, domain) : { name: name || domain, domain, siteRead: false };
   if (home) {
@@ -72,7 +84,7 @@ export async function companyBrief(ctx, { name = '', site = '', signal, agentId 
     let n = 0;
     for (const r of found || []) {
       if (n >= MAX_NEWS) break;
-      const h = host(r.url); if (!h || SKIP.test(h) || onDomain(r.url, domain) || pages.some((p) => p.url === r.url)) continue;
+      const h = host(r.url); if (!h || SKIP.test(h) || refusedHost(r.url) || onDomain(r.url, domain) || pages.some((p) => p.url === r.url)) continue;
       n++; const x = await tryRead(r.url);
       if (x.p) take(x.p, false); else sources.push({ url: r.url, read: false, used: false, why: notRead(x.e) });
     }

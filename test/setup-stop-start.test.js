@@ -22,9 +22,14 @@ test('58: stop is "stopped", "not running" or "still running", and stop.bat word
   assert.equal(await stopDesk({ answers: async () => true, data, wait: noWait, kill: () => { throw new Error('no pid to end'); } }), 'still running');
   // there is a desk.pid, but ending it does not stop the answers: still running
   fs.writeFileSync(path.join(data, 'desk.pid'), '4242'); const killed = [];
-  assert.equal(await stopDesk({ answers: async () => true, data, wait: noWait, kill: (p) => killed.push(p) }), 'still running');
+  assert.equal(await stopDesk({ answers: async () => ({ pid: 4242 }), data, wait: noWait, kill: (p) => killed.push(p) }), 'still running');
   assert.deepEqual(killed, [4242]);
-  let after = 41; assert.equal(await stopDesk({ answers: async () => after-- > 0, data, wait: noWait, kill: () => {} }), 'stopped', 'ended through desk.pid, and it stopped answering');
+  let after = 41; assert.equal(await stopDesk({ answers: async () => after-- > 0 && { pid: 4242 }, data, wait: noWait, kill: () => {} }), 'stopped', 'ended through desk.pid, and it stopped answering');
+  // what answers did not prove it is the process in desk.pid: that process is never ended
+  const spared = [];
+  assert.equal(await stopDesk({ answers: async () => true, data, wait: noWait, kill: (p) => spared.push(p) }), 'still running');
+  assert.equal(await stopDesk({ answers: async () => ({ pid: 999 }), data, wait: noWait, kill: (p) => spared.push(p) }), 'still running');
+  assert.deepEqual(spared, []);
   assert.deepEqual(STOP_CODE, { stopped: 0, 'not running': 1, 'still running': 2 });
 
   const s = lines(bat('stop.bat'));
@@ -88,10 +93,10 @@ test('59: the runner marks "stopped" with why when the desk exits, and launch ma
 
 test('59: start.bat marks the start before the page, and after an error it says so, marks it and waits', () => {
   const s = lines(bat('start.bat'));
-  const mark = s.indexOf('node "%~dp0setup\\background.mjs" mark starting'); const page = s.indexOf('if "%OPEN%"=="yes" call "%~dp0setup\\open.bat" starting');
+  const mark = s.indexOf('node "%~dp0setup\\background.mjs" mark starting'); const page = s.indexOf('if "%OPEN%"=="yes" call setup\\open.bat starting');
   assert.ok(mark > 0 && mark < page);
   const rc = s.indexOf('set "RC=%errorlevel%"'); const end = s.slice(rc);
-  assert.deepEqual(end.slice(0, 7), ['set "RC=%errorlevel%"', 'if "%RC%"=="75" goto :run', 'if "%RC%"=="2" if "%OPEN%"=="yes" call "%~dp0setup\\open.bat" desk', 'if "%RC%"=="0" exit /b 0', 'if "%RC%"=="-1073741510" exit /b %RC%', 'node "%~dp0setup\\background.mjs" mark stopped %RC%', 'if "%RC%"=="2" exit /b %RC%']);
+  assert.deepEqual(end.slice(0, 7), ['set "RC=%errorlevel%"', 'if "%RC%"=="75" goto :run', 'if "%RC%"=="2" if "%OPEN%"=="yes" call setup\\open.bat desk', 'if "%RC%"=="0" exit /b 0', 'if "%RC%"=="-1073741510" exit /b %RC%', 'node "%~dp0setup\\background.mjs" mark stopped %RC%', 'if "%RC%"=="2" exit /b %RC%']);
   assert.ok(end.slice(7, 12).includes('pause'), 'the window stays open to show why');
   assert.match(fs.readFileSync(path.join(ROOT, 'setup', 'background.mjs'), 'utf8'), /cmd === 'mark'/);
 });
@@ -116,4 +121,39 @@ test('59: the start page reads the start state from the data folder and holds th
   for (const why of ['port', 'missing', 'disk', 'error', 'asked', 'noanswer']) assert.match(script, new RegExp(`\\b${why}: \\['`), `words for ${why}`);
   assert.match(script, /\.textContent = w\[0\]/); assert.equal(/innerHTML/.test(script), false, 'nothing from the file is put on the page as markup');
   assert.match(script, /st\.at >= started - 60000/, 'an old state from an earlier start is not shown');
+});
+
+test('status and stop: only this desk counts as AP Desk; a program squatting on the port is never opened, and a stale desk.pid never ends another program', async () => {
+  const { deskStatus, deskAnswer, choosePort } = await import('../setup/check.mjs');
+  const { spawn } = await import('node:child_process');
+  const http = await import('node:http');
+  const data = tmp();
+  // another program on the port, answering /api/panic like the desk does
+  const fake = http.createServer((req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ halted: false, proof: 'x'.repeat(64), pid: process.pid })); });
+  await new Promise(r => fake.listen(0, '127.0.0.1', r)); const port = fake.address().port;
+  // a program that now holds the pid a desk once wrote
+  const victim = spawn(process.execPath, ['-e', 'setTimeout(()=>{},600000)'], { stdio: 'ignore' });
+  try {
+    fs.writeFileSync(path.join(data, 'desk.pid'), String(victim.pid));
+    fs.writeFileSync(path.join(data, 'desk.id'), 'a'.repeat(64));                     // even with a key left behind
+    assert.equal((await deskStatus({ port, data })).running, false, 'the squatter is not AP Desk');
+    const c = await choosePort({ saved: port, isDesk: (p) => deskAnswer(p, { data }).then(Boolean), isFree: async (p) => p !== port });
+    assert.notEqual(c.running, true); assert.notEqual(c.port, port, 'the desk moves to a spare port');
+    assert.equal(await stopDesk({ answers: () => deskAnswer(port, { data }), data, wait: noWait, tries: 1 }), 'not running');
+    assert.doesNotThrow(() => process.kill(victim.pid, 0), 'the program in the stale desk.pid still runs');
+  } finally { victim.kill(); fake.close(); }
+  // the real desk proves itself with the key in its own data folder, for its own port and its own process
+  const { createDesk } = await import('../app/server.js');
+  const dir = tmp(); const desk = await createDesk({ dataDir: dir, port: 0, quiet: true, env: {} }); await desk.start();
+  try {
+    const p = desk.core.port;
+    if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, 'desk.id')).mode & 0o077, 0, 'desk.id is readable by this account only');
+    assert.deepEqual(await deskAnswer(p, { data: dir }), { pid: process.pid });
+    assert.equal((await deskStatus({ port: p, data: dir })).running, true);
+    assert.equal(await deskAnswer(p, { data: tmp() }), null, 'another data folder\'s key does not match');
+    const relay = http.createServer(async (req, res) => { const r = await fetch(`http://127.0.0.1:${p}${req.url}`); res.end(await r.text()); });   // a program passing the desk's answers on
+    await new Promise(r => relay.listen(0, '127.0.0.1', r));
+    try { assert.equal(await deskAnswer(relay.address().port, { data: dir }), null, 'answers relayed from another port do not count'); } finally { relay.close(); }
+  } finally { await desk.stop(); }
+  assert.equal(fs.existsSync(path.join(dir, 'desk.id')), false, 'the key goes when the desk stops');
 });

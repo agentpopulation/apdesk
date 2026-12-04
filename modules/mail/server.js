@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { PROVIDERS, presetFor } from './providers.js';
 import { microsoftSignIn } from './oauth-microsoft.js';
-import { LIMITS, parseMessage, wrapUntrusted, replyTarget, zipCheck, kindExt, PICTURE } from './read.js';
+import { LIMITS, parseMessage, wrapUntrusted, replyTarget, zipCheck, kindExt, PICTURE, plainAddress, domainOfAddress, senderConfirmed, authServerOf } from './read.js';
 const require = createRequire(import.meta.url);
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const now = () => new Date().toISOString();
@@ -44,12 +44,53 @@ export async function activate(ctx) {
     ALTER TABLE m_mail_drafts ADD COLUMN thread_id TEXT;
     ALTER TABLE m_mail_drafts ADD COLUMN reply_to_msg TEXT;
   `);
+  // A sender counts as confirmed only by the account's own receiving server, found by the name it writes first in its
+  // Authentication-Results. The lines are kept so mail can be checked again once that name is known. Mail kept before this
+  // was confirmed without that name, so it starts unconfirmed.
+  ctx.db.migrate(3, `
+    ALTER TABLE m_mail_messages ADD COLUMN auth_lines TEXT;
+    UPDATE m_mail_messages SET confirmed = 0;
+  `);
   const emit = (d) => ctx.events.emit('mail', d);
   // Outlook / Microsoft 365: signed in with Microsoft (device code), then IMAP and SMTP with a token kept in the key store
   const ms = microsoftSignIn({ fetch: (u, i) => ctx.fetch(u, i), secrets: ctx.secrets, kv: ctx.kv, log: (...a) => ctx.log(...a), isOffline: () => ctx.settings.get('online') === false, isHalted: () => ctx.panic.halted });
   const offStopSignIn = ctx.panic.onStop(() => ms.stopAll());
   const isMicrosoft = (a) => a?.provider === 'outlook';
-  const acctOut = (r) => r && ({ id: r.id, label: r.label, email: r.email, name: r.name || '', provider: r.provider, smtp: { host: r.smtp_host, port: r.smtp_port, tls: r.smtp_tls }, imap: { host: r.imap_host, port: r.imap_port, tls: r.imap_tls }, username: r.username || r.email, hasPassword: ctx.secrets.has('pass_' + r.id), created: r.created, ...(r.provider === 'outlook' ? { signIn: ms.needsSignIn(r.id) ? 'again' : ms.signedIn(r.id) ? 'ok' : 'none' } : {}) });
+  // ---- which server's check counts for an account: the owner's choice, else the provider's known name ----
+  const SERVER_KEY = (id) => 'authServer:' + id;
+  const SERVER_NAME = /^[a-z0-9](?:[a-z0-9.-]{0,198}[a-z0-9])?$/;
+  function checkServer(r) {
+    const own = ctx.kv.get(SERVER_KEY(r.id), null);
+    if (own?.server) return { server: own.server, how: 'owner' };
+    const p = PROVIDERS[r.provider];
+    if (p?.authServer && (r.imap_host || r.imap?.host) === p.imap.host) return { server: p.authServer, how: 'provider' };
+    return { server: null, how: null };
+  }
+  /** A name to suggest, from the account's own recent mail: only when every one of the last messages (at least 5, from at least
+   *  3 sender domains) carries a check on top and all of them name the same server. It is only shown; the owner decides. */
+  function suggestServer(accountId) {
+    const rows = ctx.db.all('SELECT from_addr, auth_lines FROM m_mail_messages WHERE account_id = ? AND auth_lines IS NOT NULL ORDER BY fetched DESC, uid DESC LIMIT 30', accountId);
+    if (rows.length < 5) return null;
+    const names = new Set(); const senders = new Set();
+    for (const r of rows) { let l = []; try { l = JSON.parse(r.auth_lines) || []; } catch {} names.add(l.length ? authServerOf(l[0]) : ''); senders.add(domainOfAddress(r.from_addr)); }
+    senders.delete('');
+    const [only] = names;
+    return names.size === 1 && only && senders.size >= 3 ? { server: only, messages: rows.length, senders: senders.size } : null;
+  }
+  /** Check the account's kept mail again with the server name now known (or none: then nothing is confirmed). */
+  function recheck(accountId, server) {
+    let n = 0;
+    ctx.db.transaction(() => {
+      for (const r of ctx.db.all('SELECT id, from_addr, auth_lines FROM m_mail_messages WHERE account_id = ?', accountId)) {
+        let l = null; try { l = JSON.parse(r.auth_lines); } catch {}
+        const ok = Array.isArray(l) && !!server && senderConfirmed(l, r.from_addr, server);
+        ctx.db.run('UPDATE m_mail_messages SET confirmed = ? WHERE id = ?', ok ? 1 : 0, r.id); n++;
+      }
+    });
+    return n;
+  }
+  const senderCheckOut = (r) => { const c = checkServer(r); return { server: c.server, how: c.how, suggested: c.server ? null : suggestServer(r.id), microsoft: r.provider === 'outlook' }; };
+  const acctOut = (r) => r && ({ id: r.id, label: r.label, email: r.email, name: r.name || '', provider: r.provider, smtp: { host: r.smtp_host, port: r.smtp_port, tls: r.smtp_tls }, imap: { host: r.imap_host, port: r.imap_port, tls: r.imap_tls }, username: r.username || r.email, hasPassword: ctx.secrets.has('pass_' + r.id), created: r.created, senderCheck: senderCheckOut(r), ...(r.provider === 'outlook' ? { signIn: ms.needsSignIn(r.id) ? 'again' : ms.signedIn(r.id) ? 'ok' : 'none' } : {}) });
   const draftOut = (r) => r && ({ id: r.id, accountId: r.account_id, to: r.to_addr || '', subject: r.subject || '', body: r.body || '', status: r.status, note: r.note || '', approvalId: r.approval_id || null, source: r.source || 'mail', ref: r.ref || null, agentId: r.agent_id || '', chatId: r.chat_id || null, messageId: r.message_id || null, created: r.created, updated: r.updated, sentAt: r.sent_at || null, inReplyTo: r.in_reply_to || null, refs: r.refs || null, replyToMsg: r.reply_to_msg || null });
   const accounts = () => ctx.db.all('SELECT * FROM m_mail_accounts ORDER BY created').map(acctOut);
   const account = (id) => acctOut(id ? ctx.db.get('SELECT * FROM m_mail_accounts WHERE id = ?', id) : ctx.db.get('SELECT * FROM m_mail_accounts ORDER BY created LIMIT 1'));
@@ -62,7 +103,8 @@ export async function activate(ctx) {
   const listDrafts = (status) => (status ? ctx.db.all('SELECT * FROM m_mail_drafts WHERE status = ? ORDER BY created DESC', status) : ctx.db.all('SELECT * FROM m_mail_drafts ORDER BY created DESC LIMIT 300')).map(draftOut);
   const updDraft = (id, patch) => { const map = { to: 'to_addr', subject: 'subject', body: 'body', status: 'status', note: 'note', approvalId: 'approval_id', messageId: 'message_id', sentAt: 'sent_at', accountId: 'account_id' }; const s = []; const v = []; for (const [k, c] of Object.entries(map)) if (k in patch) { s.push(`${c} = ?`); v.push(patch[k] ?? null); } s.push('updated = ?'); v.push(now()); ctx.db.run(`UPDATE m_mail_drafts SET ${s.join(', ')} WHERE id = ?`, ...v, id); emit({ change: 'draft', id }); return getDraft(id); };
   const allowed = () => ctx.db.all('SELECT * FROM m_mail_allowed ORDER BY address').map(r => ({ id: r.id, address: r.address, created: r.created }));
-  const isAllowed = (addr) => { const a = String(addr || '').toLowerCase(); const dom = a.split('@')[1] || ''; return allowed().some(x => x.address === a || x.address === '@' + dom || x.address === dom); };
+  // one parsed address for the allowed list, the confirmation and the CRM: an address with two '@' or anything odd matches nothing
+  const isAllowed = (addr) => { const a = plainAddress(addr); const dom = domainOfAddress(a); return !!a && allowed().some(x => x.address === a || x.address === '@' + dom || x.address === dom); };
 
   function addAccount(b) {
     const email = clip(b?.email, 200).toLowerCase();
@@ -77,6 +119,8 @@ export async function activate(ctx) {
     ctx.db.run('INSERT INTO m_mail_accounts (id, label, email, name, provider, smtp_host, smtp_port, smtp_tls, imap_host, imap_port, imap_tls, username, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       id, clip(b.label, 80) || email, email, clip(b.name, 120) || ctx.settings.get('ownerName') || '', provider, smtp.host, smtp.port, smtp.tls, imap.host || null, imap.port, imap.tls, clip(b.username, 200) || email, now());
     if (b.password) ctx.secrets.set('pass_' + id, String(b.password));
+    const server = clip(b.senderCheck, 200).toLowerCase();
+    if (server && SERVER_NAME.test(server)) ctx.kv.set(SERVER_KEY(id), { server, at: now() });
     emit({ change: 'account', id });
     return account(id);
   }
@@ -202,7 +246,7 @@ export async function activate(ctx) {
       try { return await fn(client, String(client.mailbox?.uidValidity ?? '')); } finally { try { lock.release(); } catch {} }
     } finally { signal?.removeEventListener?.('abort', stop); try { await client.logout(); } catch {} live.delete(client); }
   }
-  const envOf = (m) => { const f = m.envelope?.from?.[0] || {}; return { uid: Number(m.uid), size: Number(m.size || 0), from: String(f.address || '').toLowerCase(), name: clip(f.name, 200), subject: clip(m.envelope?.subject, 500), date: m.envelope?.date ? new Date(m.envelope.date).toISOString() : null, messageId: m.envelope?.messageId || null, inReplyTo: m.envelope?.inReplyTo || null }; };
+  const envOf = (m) => { const f = m.envelope?.from?.[0] || {}; return { uid: Number(m.uid), size: Number(m.size || 0), from: plainAddress(f.address), name: clip(f.name, 200), subject: clip(m.envelope?.subject, 500), date: m.envelope?.date ? new Date(m.envelope.date).toISOString() : null, messageId: m.envelope?.messageId || null, inReplyTo: m.envelope?.inReplyTo || null }; };
   async function envelopes(client, range, byUid) {
     const out = [];
     for await (const m of client.fetch(range, { uid: true, envelope: true, size: true }, { uid: byUid })) out.push(envOf(m));
@@ -213,10 +257,10 @@ export async function activate(ctx) {
     const id = rid('mm_');
     let added = false;
     ctx.db.transaction(() => {
-      const r = ctx.db.run(`INSERT OR IGNORE INTO m_mail_messages (id, account_id, mailbox, uidvalidity, uid, message_id, in_reply_to, refs, thread_id, from_addr, from_name, reply_to, to_addrs, cc_addrs, subject, date, size, text, text_from, hidden_removed, too_large, confirmed, has_attachments, fetched)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, acct.id, MAILBOX, uv, e.uid, p?.messageId || e.messageId, p?.inReplyTo || e.inReplyTo, p ? p.refs.join(' ') : null,
-        (p?.refs?.[0]) || p?.inReplyTo || p?.messageId || e.messageId || id, p?.from || e.from, p?.fromName || e.name, p?.replyTo || null, p ? p.to.join(', ') : null, p ? p.cc.join(', ') : null,
-        p?.subject ?? e.subject, p?.date || e.date, e.size, p ? p.text : null, p ? p.textFrom : 'none', p?.hiddenRemoved || 0, p ? 0 : 1, p?.confirmed ? 1 : 0, p?.attachments.length ? 1 : 0, now());
+      const r = ctx.db.run(`INSERT OR IGNORE INTO m_mail_messages (id, account_id, mailbox, uidvalidity, uid, message_id, in_reply_to, refs, thread_id, from_addr, from_name, reply_to, to_addrs, cc_addrs, subject, date, size, text, text_from, hidden_removed, too_large, confirmed, has_attachments, fetched, auth_lines)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, acct.id, MAILBOX, uv, e.uid, p?.messageId || e.messageId, p?.inReplyTo || e.inReplyTo, p ? p.refs.join(' ') : null,
+        (p?.refs?.[0]) || p?.inReplyTo || p?.messageId || e.messageId || id, p ? p.from : e.from, p?.fromName || e.name, p?.replyTo || null, p ? p.to.join(', ') : null, p ? p.cc.join(', ') : null,
+        p?.subject ?? e.subject, p?.date || e.date, e.size, p ? p.text : null, p ? p.textFrom : 'none', p?.hiddenRemoved || 0, p ? 0 : 1, p?.confirmed ? 1 : 0, p?.attachments.length ? 1 : 0, now(), p ? JSON.stringify(p.authLines.slice(0, 5)) : null);
       if (!r?.changes) return;
       added = true;
       ctx.db.run('INSERT INTO m_mail_fts (subject, text, from_addr, msg) VALUES (?, ?, ?, ?)', p?.subject ?? e.subject, p?.text || '', `${p?.from || e.from} ${p?.fromName || e.name}`, id);
@@ -256,7 +300,7 @@ export async function activate(ctx) {
           const msg = await client.fetchOne(String(e.uid), { source: { maxLength: LIMITS.message } }, { uid: true });
           job.throwIfStopped();
           if (!msg?.source || msg.source.length >= LIMITS.message) { if (store(acct, uv, e, null)) { added++; big++; } continue; }
-          const p = await parseMessage(msg.source);
+          const p = await parseMessage(msg.source, { authServer: checkServer(acct).server });
           job.throwIfStopped();
           if (store(acct, uv, e, p)) added++;
         }
@@ -336,7 +380,7 @@ export async function activate(ctx) {
     try {
       if (a.found_type === 'pdf') {
         const { pdfToText } = await import('../files/pdf-text.js');
-        try { out = { text: await pdfToText(bytes), readBy: 'text in the file' }; }
+        try { out = { text: await pdfToText(bytes, { signal: who.signal || ctx.panic.signal || null }), readBy: 'text in the file' }; }
         catch (e) { if (e.code !== 'pdfNoText') throw e; out = await ocr(bytes, '.pdf', who); }
       } else if (['docx', 'xlsx', 'pptx'].includes(a.found_type)) {
         const z = zipCheck(bytes); if (!z.ok) { patchAtt(a.id, { state: 'too_large' }); throw fail(STATE_NOTE.too_large, { status: 409, code: 'too_large' }); }
@@ -346,8 +390,10 @@ export async function activate(ctx) {
       else if (PICTURE.has(a.found_type)) out = await ocr(bytes, kindExt(a.found_type), who);
       else throw fail(STATE_NOTE.not_read, { status: 409, code: 'not_read' });
     } catch (e) {
-      const line = e.code === 'no_ocr' || e.code === 'no_local_vision' || e.status ? e.message : (ctx.log('attachment read', e.message), 'This file could not be read. It may be damaged or locked with a password.');
-      patchAtt(a.id, { error: line });
+      // a PDF refused as too large or too slow says so in its own words; too large is kept as the attachment's state
+      const own = ['no_ocr', 'no_local_vision', 'too_large', 'timeout'].includes(e.code) || e.status;
+      const line = own ? e.message : (ctx.log('attachment read', e.message), 'This file could not be read. It may be damaged or locked with a password.');
+      patchAtt(a.id, { error: line, ...(e.code === 'too_large' ? { state: 'too_large' } : {}) });
       throw fail(line, { status: e.status || 409, code: e.code || 'unreadable' });
     }
     const text = String(out.text || '');
@@ -401,8 +447,24 @@ export async function activate(ctx) {
   const errOut = (res, e) => ctx.json(res, { error: e.message, code: e.code }, e.status || (e.code === 'not_granted' ? 403 : 502));
   ctx.route('GET', '/state', (req, res) => ctx.json(res, { accounts: accounts(), drafts: listDrafts().filter(d => d.status !== 'sent'), sent: listDrafts('sent'), allowed: allowed(), inbox: inbox(), providers: Object.fromEntries(Object.entries(PROVIDERS).map(([k, p]) => [k, { label: p.label, note: p.note, smtp: p.smtp, imap: p.imap, works: p.works !== false }])) }));
   ctx.route('POST', '/accounts', (req, res, { body, owner }) => { if (ownerOnly(res, owner)) return; try { ctx.json(res, { account: addAccount(body || {}) }); } catch (e) { errOut(res, e); } });
-  ctx.route('DELETE', '/accounts/:id', (req, res, { params, owner }) => { if (ownerOnly(res, owner)) return; ctx.db.run('DELETE FROM m_mail_accounts WHERE id = ?', params.id); ctx.secrets.set('pass_' + params.id, null); ms.forget(params.id); emit({ change: 'account' }); ctx.json(res, { ok: true }); });
-  ctx.route('POST', '/accounts/:id/test', async (req, res, { params, owner }) => { if (ownerOnly(res, owner)) return; const a = account(params.id); if (!a) return ctx.json(res, { error: 'Not found' }, 404); const tr = transportFor(a); live.add(tr); try { await tr.verify(); ctx.json(res, { ok: true, text: 'The server accepted the sign-in.' }); } catch (e) { ctx.json(res, { ok: false, text: e.message }); } finally { tr.close(); live.delete(tr); } });
+  ctx.route('DELETE', '/accounts/:id', (req, res, { params, owner }) => { if (ownerOnly(res, owner)) return; ctx.db.run('DELETE FROM m_mail_accounts WHERE id = ?', params.id); ctx.secrets.set('pass_' + params.id, null); ms.forget(params.id); ctx.kv.del(SERVER_KEY(params.id)); emit({ change: 'account' }); ctx.json(res, { ok: true }); });
+  ctx.route('POST', '/accounts/:id/test', async (req, res, { params, owner }) => { if (ownerOnly(res, owner)) return; const a = account(params.id); if (!a) return ctx.json(res, { error: 'Not found' }, 404);
+    // a test reaches the mail server like a send: never while everything is stopped, never offline unless the server is this PC
+    if (ctx.panic.halted) return ctx.json(res, { ok: false, code: 'halted', text: 'Everything is stopped. Press Resume first.' }, 409);
+    if (ctx.settings.get('online') === false && !LOOPBACK.has(a.smtp.host)) return ctx.json(res, { ok: false, code: 'offline', text: 'The desk is offline. Testing mail needs the internet.' }, 409);
+    const tr = transportFor(a); live.add(tr); try { await tr.verify(); ctx.json(res, { ok: true, text: 'The server accepted the sign-in.' }); } catch (e) { ctx.json(res, { ok: false, text: e.message }); } finally { tr.close(); live.delete(tr); } });
+  // Which server's check confirms senders on this account. The owner sets it once; empty clears it. Kept mail is checked again.
+  ctx.route('POST', '/accounts/:id/sender-check', (req, res, { params, owner, body }) => {
+    if (ownerOnly(res, owner)) return;
+    const r = ctx.db.get('SELECT * FROM m_mail_accounts WHERE id = ?', params.id); if (!r) return ctx.json(res, { error: 'Not found' }, 404);
+    const server = clip(body?.server, 200).toLowerCase();
+    if (server && !SERVER_NAME.test(server)) return ctx.json(res, { error: 'Type the server name as it appears, for example mx.example.com.' }, 400);
+    if (server) ctx.kv.set(SERVER_KEY(r.id), { server, at: now() }); else ctx.kv.del(SERVER_KEY(r.id));
+    const known = checkServer(r).server;
+    const n = recheck(r.id, known);
+    emit({ change: 'account', id: r.id }); emit({ change: 'inbox' });
+    ctx.json(res, { account: account(r.id), text: known ? `Senders on ${r.email} now count as confirmed only when ${known} says so. ${n} kept ${n === 1 ? 'message was' : 'messages were'} checked again.` : `No server is set for ${r.email}, so its senders show as not confirmed.` });
+  });
   // Sign in with Microsoft (Outlook / Microsoft 365): start shows a short code and the address to open; the page asks for the outcome.
   // A new account is stored only once Microsoft says yes. { accountId } signs an existing account in again.
   function microsoftAccount(email, name) {
@@ -424,6 +486,7 @@ export async function activate(ctx) {
       const clientId = clip(body?.clientId, 80) || (again && ms.clientOf(again.id)) || clip(ctx.settings.get('mail.microsoftClientId'), 80);
       const name = clip(body?.name, 120);
       const signIn = await ms.start({ clientId, save: async (tok) => {
+        if (again && !ctx.db.get('SELECT id FROM m_mail_accounts WHERE id = ?', again.id)) throw new Error('That account was removed while signing in. Nothing was kept.');
         const id = again ? again.id : microsoftAccount(email, name);
         ms.keep(id, tok.clientId, tok);
         emit({ change: 'account', id });
@@ -473,7 +536,7 @@ export async function activate(ctx) {
   const api = {
     draft: (o) => makeDraft(o), makeDraft, send: (o) => send(o), accounts: () => accounts(), drafts: () => listDrafts(),
     /** For agents: recent mail from allowed, confirmed senders only, marked as untrusted text. */
-    inbox: () => inbox().filter(m => m.allowed).slice(0, 30).map(m => ({ from: m.from, subject: m.subject, date: m.date, text: wrapUntrusted(m.text || '') })),
+    inbox: () => inbox().filter(m => m.allowed).slice(0, 30).map(m => ({ from: m.from, subject: wrapUntrusted(clip(m.subject, 120)), date: m.date, text: wrapUntrusted(m.text || '') })),
     /** Kept mail matching the words (subject, text, sender): [{ id, from, name, subject, date, allowed, confirmed, tooLarge, hasAttachments }]. No bodies. */
     search: async (q, { limit = 20 } = {}) => searchLocal(q, { limit }),
     /** One kept message; its text wrapped as untrusted data. null when it is not here. */

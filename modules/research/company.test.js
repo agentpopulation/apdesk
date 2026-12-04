@@ -186,3 +186,46 @@ test('the brief runs as a job on the research door and is stored as a report; th
     assert.equal((await t.call('/api/m/research/company', { body: { name: 'Acme', site: 'acme.io' } })).status, 409, 'Offline starts nothing');
   } finally { globalThis.fetch = real; testHooks.fetch = null; testHooks.lookup = null; await t.close(); }
 });
+
+/** Search stand-in that follows redirects the way Search's read does with opts.hop: hop(URL) before every request. */
+function redirectSearch({ redirects = {}, results = [] } = {}) {
+  const sent = [];
+  return { sent,
+    async search() { return results; },
+    async read(url, opts = {}) {
+      let cur = url;
+      for (let i = 0; i < 6; i++) { if (opts.hop) await opts.hop(new URL(cur)); sent.push(cur); if (!redirects[cur]) break; cur = new URL(redirects[cur], cur).href; }
+      const f = SITE[cur] || (/linkedin|zoominfo|parked/.test(cur) ? 'bare-home.html' : null);
+      if (!f) throw Object.assign(new Error('The page answered 404.'), { code: 'http', status: 404 });
+      return { url, finalUrl: cur, status: 200, ...htmlToDoc(html(f), cur), kind: 'html', fetchedAt: READ_AT };
+    } };
+}
+
+test('a site that redirects to a sign-in network or a people-finder: no request goes there, and it is never the company\'s own page', async () => {
+  const s = redirectSearch({
+    redirects: { 'https://tinybakery.co.in/': 'https://www.linkedin.com/company/tiny-bakery', 'https://www.tinybakery.co.in/': 'https://www.linkedin.com/company/tiny-bakery' },
+    results: [{ url: 'https://rocketreach.co/tiny-bakery-profile', title: 'x' }] });
+  const b = await companyBrief(fakeCtx(s, fooled), { name: 'Tiny Bakery', site: 'tinybakery.co.in', now: NOW });
+  assert.ok(!s.sent.some((u) => /linkedin\.com|rocketreach\.co/.test(u)), 'no request to a refused host');
+  assert.equal(b.siteRead, false);
+  assert.ok(!line(b, 'sources').items.some((x) => x.read && /linkedin/.test(x.url)));
+  assert.ok(line(b, 'sources').items.some((x) => x.url === 'https://tinybakery.co.in/' && /sign-in network or people-finder/.test(x.why)));
+});
+
+test('a home that redirects to another site is not its own site, and its own pages are not read on that site', async () => {
+  const s = redirectSearch({ redirects: { 'https://acme.io/': 'https://parked.example/acme', 'https://www.acme.io/': 'https://parked.example/acme' },
+    results: [{ url: 'https://news.example/acme-second-plant', title: 'x' }] });
+  const ctx = fakeCtx(s, fooled);
+  const b = await companyBrief(ctx, { name: 'Acme', site: 'acme.io', now: NOW });
+  assert.equal(b.siteRead, false, 'a foreign origin is never treated as its own site');
+  assert.ok(!s.sent.some((u) => /parked\.example\/(about|team|contact)/.test(u)), 'no own paths read on the other site');
+  assert.ok(line(b, 'sources').items.some((x) => x.url === 'https://acme.io/' && /another site/.test(x.why)));
+  assert.equal(ctx.asked.length, 0);
+});
+
+test('a news hit that redirects to a people-finder is refused before the request', async () => {
+  const s = redirectSearch({ redirects: { 'https://news.example/acme-award': 'https://www.zoominfo.com/c/acme' }, results: NEWS_RESULTS });
+  const b = await companyBrief(fakeCtx(s, fooled), { name: 'Acme', site: 'acme.io', now: NOW });
+  assert.ok(!s.sent.some((u) => /zoominfo/.test(u)));
+  assert.ok(!JSON.stringify(b).includes('zoominfo.com/c'), 'no line or read source from it');
+});

@@ -31,29 +31,77 @@ export function wrapUntrusted(text) {
 
 // ---- HTML to text ----
 const DROP_TAGS = ['script', 'style', 'noscript', 'template', 'head', 'title', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'svg', 'math', 'link', 'meta', 'base', 'form', 'input', 'button', 'select', 'textarea', 'audio', 'video', 'source', 'track', 'canvas'];
-const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, '');
-const COLOR_NAMES = { white: '#ffffff', '#fff': '#ffffff', black: '#000000', '#000': '#000000' };
+// a CSS escape ("\\6e one" is "none") is undone before a style is matched, so it cannot hide a rule
+const cssUnescape = (v) => String(v || '').replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => { const n = parseInt(h, 16); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ''; }).replace(/\\(.)/g, '$1');
+const norm = (v) => cssUnescape(v).toLowerCase().replace(/\s+/g, '');
+const COLOR_NAMES = { white: '#ffffff', '#fff': '#ffffff', black: '#000000', '#000': '#000000', whitesmoke: '#f5f5f5', snow: '#fffafa', ivory: '#fffff0', ghostwhite: '#f8f8ff' };
 const color = (v) => { const c = norm(v).replace(/!important/g, ''); return COLOR_NAMES[c] || c.replace(/^rgb\((\d+),(\d+),(\d+)\)$/, (_, r, g, b) => '#' + [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')); };
 function styleOf(el) {
   const out = {};
-  for (const part of String(el.getAttribute?.('style') || '').split(';')) { const i = part.indexOf(':'); if (i > 0) out[norm(part.slice(0, i))] = norm(part.slice(i + 1)).replace(/!important/g, ''); }
+  for (const part of cssUnescape(el.getAttribute?.('style') || '').split(';')) { const i = part.indexOf(':'); if (i > 0) out[norm(part.slice(0, i))] = norm(part.slice(i + 1)).replace(/!important/g, ''); }
   return out;
 }
 // a style that hides its text: off-screen, see-through, or pushed out of view by a large negative indent
+const FAR = /^-(?:[5-9]\d|\d{3,})/;   // a negative offset of 50 or more pushes text out of view
+const num = (v, units) => { const m = String(v || '').match(new RegExp(`^(\\d*\\.?\\d+)(${units})$`)); return m ? Number(m[1]) : null; };
+const tiny = (v) => { const px = num(v, 'px|pt'); const em = num(v, 'em|rem'); const pc = num(v, '%'); return (px != null && px < 2) || (em != null && em < 0.15) || (pc != null && pc < 15) || /^0(\.0+)?$/.test(v || ''); };
+const small = (v) => { const px = num(v, 'px|pt'); return (px != null && px <= 2) || /^0(\.0+)?$/.test(v || ''); };
 function hides(s) {
   if (/^(transparent|rgba\(.*,0(\.0+)?\)|hsla\(.*,0(\.0+)?\))$/.test(s.color || '')) return true;
-  if (/^(absolute|fixed)$/.test(s.position || '') && ['left', 'top', 'right', 'margin-left', 'margin-top'].some((k) => /^-\d{3,}/.test(s[k] || ''))) return true;
-  if (/^-\d{3,}/.test(s['text-indent'] || '')) return true;
+  if (/^(absolute|fixed)$/.test(s.position || '') && ['left', 'top', 'right', 'margin-left', 'margin-top'].some((k) => FAR.test(s[k] || ''))) return true;
+  if (FAR.test(s['text-indent'] || '')) return true;
+  if (tiny(s['font-size'])) return true;
+  if (['max-height', 'height', 'max-width', 'width'].some((k) => small(s[k])) && /hidden|clip/.test(s.overflow || '')) return true;
+  if (s.clip && s.clip !== 'auto') return true;
+  if (s['clip-path'] && s['clip-path'] !== 'none') return true;
+  for (const [, a] of String(s.transform || '').matchAll(/scale[xyz3d]*\(([^)]*)\)/g)) if (a.split(',').some((x) => Math.abs(Number(x)) < 0.1)) return true;
   return false;
 }
 /** Selectors whose rule in a <style> block hides text. Read before the style blocks are dropped. */
 function hidingSelectors(document) {
   const out = [];
   for (const st of [...document.querySelectorAll('style')]) for (const [, sel, body] of String(st.textContent || '').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
-    const s = {}; for (const part of body.split(';')) { const i = part.indexOf(':'); if (i > 0) s[norm(part.slice(0, i))] = norm(part.slice(i + 1)).replace(/!important/g, ''); }
+    const s = {}; for (const part of cssUnescape(body).split(';')) { const i = part.indexOf(':'); if (i > 0) s[norm(part.slice(0, i))] = norm(part.slice(i + 1)).replace(/!important/g, ''); }
     if (s.display === 'none' || s.visibility === 'hidden' || /^0(px|pt|em|rem|%)?$/.test(s['font-size'] || '') || /^0(\.0+)?$/.test(s.opacity || '') || hides(s)) for (const one of sel.split(',')) { const x = one.trim(); if (x) out.push(x); }
   }
   return out;
+}
+// text the same colour as what is behind it, the background coming from the element or its parents (white by default)
+const rgbOf = (v) => {
+  const c = color(v);
+  let m = c.match(/^#([0-9a-f]{6})$/); if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  m = c.match(/^#([0-9a-f]{3})$/); if (m) return [...m[1]].map((x) => parseInt(x + x, 16));
+  return null;
+};
+// the colour of an element's own background: [r,g,b], 'unknown' (a picture or a colour this cannot read), or null (none set)
+function ownBackground(el, s) {
+  const attr = el.getAttribute?.('bgcolor');
+  const raw = s['background-color'] || s.background || '';
+  if (raw) {
+    if (/^(transparent|none|inherit|initial)$/.test(raw)) return attr ? rgbOf(attr) || 'unknown' : null;
+    const first = raw.match(/#[0-9a-f]{6}(?![0-9a-f])|#[0-9a-f]{3}(?![0-9a-f])|rgb\(\d+,\d+,\d+\)|^(white|black|whitesmoke|snow|ivory|ghostwhite)(?![a-z])/)?.[0];   // spaces are gone here
+    if (first) return rgbOf(first) || 'unknown';
+    return 'unknown';
+  }
+  return attr ? rgbOf(attr) || 'unknown' : null;
+}
+const near = (a, b) => Array.isArray(a) && Array.isArray(b) && a.every((x, i) => Math.abs(x - b[i]) <= 10);
+function dropSameColour(root) {
+  let n = 0;
+  const walk = (el, fg, bg) => {
+    const s = styleOf(el);
+    const ownFg = s.color ? rgbOf(s.color) || 'unknown' : el.getAttribute?.('color') ? rgbOf(el.getAttribute('color')) || 'unknown' : null;
+    const ownBg = ownBackground(el, s);
+    const f = ownFg || fg; const b = ownBg || bg;
+    if (f !== 'unknown' && b !== 'unknown' && near(f, b)) {
+      let hit = false;
+      for (const c of [...el.childNodes]) if (c.nodeType === 3 && c.textContent.trim()) { c.remove(); hit = true; }
+      if (hit) n++;
+    }
+    for (const c of [...el.children || []]) walk(c, f, b);
+  };
+  if (root) walk(root, [0, 0, 0], [255, 255, 255]);
+  return n;
 }
 function isHidden(el, selectors = []) {
   if (el.hasAttribute?.('hidden')) return true;
@@ -81,6 +129,14 @@ export function htmlToText(html) {
   const selectors = hidingSelectors(document);
   for (const el of [...document.querySelectorAll(DROP_TAGS.join(','))]) { if (el.isConnected !== false) { el.remove(); hiddenRemoved++; } }
   for (const el of [...document.querySelectorAll('*')]) { if (el.parentNode && isHidden(el, selectors)) { el.remove(); hiddenRemoved++; } }
+  // a closed <details> shows only its <summary>
+  for (const el of [...document.querySelectorAll('details')]) {
+    if (!el.parentNode || el.hasAttribute('open')) continue;
+    let dropped = false;
+    for (const c of [...el.childNodes]) if (!(c.nodeType === 1 && c.nodeName === 'SUMMARY') && !(c.nodeType === 3 && !c.textContent.trim())) { c.remove(); dropped = true; }
+    if (dropped) hiddenRemoved++;
+  }
+  hiddenRemoved += dropSameColour(document.body || document.documentElement);
   // HTML comments are hidden text too
   const walker = (n) => { for (const c of [...n.childNodes]) { if (c.nodeType === 8) { c.remove(); hiddenRemoved++; } else if (c.childNodes?.length) walker(c); } };
   walker(document);
@@ -249,24 +305,100 @@ export function attachmentState({ nameGiven, claimedType, bytes } = {}) {
 }
 
 // ---- the sender ----
-const domainOf = (addr) => String(addr || '').toLowerCase().trim().replace(/^.*@/, '').replace(/[>\s].*$/, '');
+/** One plain mail address with exactly one '@', or '' for anything odd. The confirmation, the allowed list and the CRM all use it. */
+export const plainAddress = (v) => { const a = String(v ?? '').trim().toLowerCase(); return /^[^\s@<>"',;:()\[\]\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9]$/.test(a) ? a : ''; };
+/** The domain of a plain address, or '' when the address is not plain. */
+export const domainOfAddress = (v) => { const a = plainAddress(v); return a ? a.slice(a.indexOf('@') + 1) : ''; };
+// a domain or address named inside the server's check: the part after a single '@', or the whole word
+const domainIn = (v) => { const t = String(v || '').toLowerCase().trim(); const at = t.indexOf('@'); if (at !== t.lastIndexOf('@')) return ''; const d = t.slice(at + 1); return /^[a-z0-9.-]+$/.test(d) ? d.replace(/\.$/, '') : ''; };
 const aligned = (d, from) => !!d && !!from && (d === from || from.endsWith('.' + d) || d.endsWith('.' + from));
 
-/** True only when the receiving mail server's own check (its Authentication-Results header, the topmost one) says the
- *  From domain passed: dmarc pass for that domain, or dkim / spf pass aligned with it. */
-export function senderConfirmed(authenticationResultsHeader, fromAddress) {
-  const h = Array.isArray(authenticationResultsHeader) ? authenticationResultsHeader[0] : authenticationResultsHeader;
-  const from = domainOf(fromAddress);
-  if (!h || !from || !String(fromAddress).includes('@')) return false;
-  const text = String(h).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ');
-  const parts = text.split(';').slice(1);   // the first piece is the server's own name
-  for (const p of parts) {
-    const m = p.trim().match(/^(dkim|spf|dmarc)\s*=\s*(\w+)/i); if (!m || m[2].toLowerCase() !== 'pass') continue;
-    const method = m[1].toLowerCase();
-    const prop = (k) => p.match(new RegExp(`(?:^|\\s)${k.replace('.', '\\.')}\\s*=\\s*"?([^\\s";]+)`, 'i'))?.[1];
-    if (method === 'dmarc' && domainOf(prop('header.from')) === from) return true;
-    if (method === 'dkim') { const d = (prop('header.d') || domainOf(prop('header.i'))).toLowerCase(); if (aligned(d, from)) return true; }
-    if (method === 'spf') { const d = domainOf(prop('smtp.mailfrom') || prop('envelope-from') || ''); if (aligned(d, from)) return true; }
+/**
+ * The words of an Authentication-Results value (RFC 8601): comments are skipped, nested ones too; a quoted string is one
+ * word, inside a comment as well, so a ')' or ';' inside it never ends anything. Returns null when a comment or a quote is
+ * left open. Each word: { w } a plain word, { q } a quoted string, { p } ';' or '=', with glued: true when no space came before it.
+ */
+export function authTokens(value) {
+  const s = String(value ?? ''); const out = []; let i = 0; let glued = false; let quoteInComment = false;
+  const quoted = () => { let v = ''; i++; for (; i < s.length; i++) { const c = s[i]; if (c === '\\') { v += s[i + 1] ?? ''; i++; continue; } if (c === '"') { i++; return v; } v += c; } return null; };
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; glued = false; continue; }
+    if (c === '(') {
+      let depth = 0;
+      for (; i < s.length; i++) {
+        const d = s[i];
+        if (d === '\\') { i++; continue; }
+        if (d === '"') { quoteInComment = true; if (quoted() == null) return null; i--; continue; }
+        if (d === '(') depth++;
+        else if (d === ')' && --depth === 0) break;
+      }
+      if (depth !== 0) return null;
+      i++; glued = false; continue;
+    }
+    if (c === ')') return null;
+    if (c === '"') { const v = quoted(); if (v == null) return null; out.push({ q: v, glued }); glued = true; continue; }
+    if (c === ';' || c === '=') { out.push({ p: c, glued }); i++; glued = true; continue; }
+    let j = i; while (j < s.length && !/[\s()";=]/.test(s[j])) j++;
+    out.push({ w: s.slice(i, j), glued }); i = j; glued = true;
+  }
+  out.quoteInComment = quoteInComment;
+  return out;
+}
+
+/** An Authentication-Results value as { server, results: [{ method, result, props }] }, or null when it is not well formed. */
+export function parseAuthResults(value) {
+  const t = authTokens(value);
+  if (!t || !t.length || !t[0].w || t[1]?.p === '=') return null;   // no server name first: not a check this desk can place
+  const server = t[0].w.toLowerCase();
+  let k = 1;
+  if (t[k]?.w && /^\d+$/.test(t[k].w)) k++;   // a version number
+  if (t[k]?.w?.toLowerCase() === 'none' && k === t.length - 1) return { server, results: [] };
+  const groups = [];
+  for (; k < t.length; k++) { if (t[k].p === ';') { groups.push([]); continue; } if (!groups.length) return null; groups.at(-1).push(t[k]); }
+  const results = [];
+  for (const g of groups) {
+    if (!g.length) continue;
+    if (!g[0].w || g[1]?.p !== '=' || !g[2]?.w) continue;   // not a "method=result": it confirms nothing
+    const props = {}; let bad = false;
+    for (let x = 3; x < g.length;) {
+      if (!g[x].w || g[x + 1]?.p !== '=' || !g[x + 2]) { bad = true; break; }
+      const key = g[x].w.toLowerCase(); let v = g[x + 2]; let val = v.w ?? v.q ?? v.p; const wasQuoted = v.q != null;
+      let y = x + 3; while (y < g.length && g[y].glued && g[y].p !== ';' && !(g[y].w && g[y + 1]?.p === '=' && !g[y + 1].glued)) { val += g[y].w ?? g[y].q ?? g[y].p; y++; }
+      props[key] = { value: val, quoted: wasQuoted || y > x + 3 && g.slice(x + 3, y).some((z) => z.q != null) };
+      x = y;
+    }
+    results.push({ method: g[0].w.toLowerCase().replace(/\/\d+$/, ''), result: g[2].w.toLowerCase(), props, bad });
+  }
+  return { server, results, quoteInComment: !!t.quoteInComment };
+}
+
+/** The server named first in an Authentication-Results value, or '' (Microsoft writes none). Only a name, never trusted by itself. */
+export function authServerOf(value) { const t = authTokens(value); return t?.[0]?.w && t[1]?.p !== '=' ? t[0].w.toLowerCase() : ''; }
+
+/**
+ * True only when the account's own receiving server wrote the check and it says the From domain passed: dmarc pass for that
+ * domain, or dkim / spf pass aligned with it. `server` is the name that server writes first in its Authentication-Results
+ * (its authserv-id), known for the account; without it nothing is confirmed. Only the topmost line carrying that name counts,
+ * and a line that is not well formed, holds a backslash or a quote where an address goes, or says dmarc did not pass, confirms nothing.
+ */
+export function senderConfirmed(authenticationResultsHeader, fromAddress, server) {
+  const want = String(server ?? '').trim().toLowerCase();
+  const from = domainOfAddress(fromAddress);
+  if (!want || !from) return false;
+  const lines = (Array.isArray(authenticationResultsHeader) ? authenticationResultsHeader : [authenticationResultsHeader]).filter((l) => l != null && String(l).trim());
+  const line = lines.find((l) => authServerOf(l) === want || String(l).trim().toLowerCase().split(/[\s;(]/)[0] === want);
+  if (!line || /\\/.test(line)) return false;
+  const r = parseAuthResults(line);
+  if (!r || r.server !== want || r.quoteInComment) return false;
+  const dmarc = r.results.filter((x) => x.method === 'dmarc');
+  if (dmarc.length > 1 || dmarc.some((x) => x.result !== 'pass')) return false;   // the server's own dmarc verdict says no, or it is said twice
+  const prop = (x, k) => (x.props[k] && !x.props[k].quoted ? x.props[k].value : '');
+  for (const x of r.results) {
+    if (x.result !== 'pass' || x.bad) continue;
+    if (x.method === 'dmarc' && domainIn(prop(x, 'header.from')) === from) return true;
+    if (x.method === 'dkim' && aligned(domainIn(prop(x, 'header.d')) || domainIn(prop(x, 'header.i')), from)) return true;
+    if (x.method === 'spf' && aligned(domainIn(prop(x, 'smtp.mailfrom') || prop(x, 'envelope-from')), from)) return true;
   }
   return false;
 }
@@ -283,16 +415,17 @@ const addrList = (v) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.v
 const refsOf = (v) => (Array.isArray(v) ? v : String(v || '').split(/\s+/)).map((s) => String(s).trim()).filter(Boolean);
 
 /** Parse a raw message. Attachments carry their bytes on a hidden `bytes` property (not in JSON). */
-export async function parseMessage(sourceBuffer) {
+export async function parseMessage(sourceBuffer, { authServer = null } = {}) {
   const { simpleParser } = require('mailparser');
   const p = await simpleParser(b(sourceBuffer), { skipImageLinks: true, skipHtmlToText: true, skipTextToHtml: true, skipTextLinks: true, maxHtmlLengthToParse: 2_000_000 });
   const from = p.from?.value?.[0] || {};
-  const fromAddr = String(from.address || '').toLowerCase();
-  const authLine = (p.headerLines || []).find((l) => l.key === 'authentication-results');
-  const auth = authLine ? authLine.line.replace(/^[^:]*:/, '').replace(/\r?\n[ \t]+/g, ' ') : null;
+  const fromAddr = plainAddress(from.address);   // two '@' or anything odd: no address, so nothing is confirmed, allowed or matched
+  // every Authentication-Results line, top first; the account's own server is found among them by its name, never by place alone
+  const authLines = (p.headerLines || []).filter((l) => l.key === 'authentication-results').slice(0, 20).map((l) => l.line.replace(/^[^:]*:/, '').replace(/\r?\n[ \t]+/g, ' ').trim().slice(0, 4000));
   let text = ''; let textFrom = 'none'; let hiddenRemoved = 0;
-  if (String(p.text || '').trim()) { text = stripInvisible(p.text).replace(/\r\n?/g, '\n'); textFrom = 'plain'; }
-  else if (typeof p.html === 'string' && p.html.trim()) { const r = htmlToText(p.html); text = r.text; hiddenRemoved = r.hiddenRemoved; textFrom = 'html'; }
+  // the HTML part is what a mail program shows, so when there is one it is read, not a plain part that may say something else
+  if (typeof p.html === 'string' && p.html.trim()) { const r = htmlToText(p.html); text = r.text; hiddenRemoved = r.hiddenRemoved; textFrom = 'html'; }
+  else if (String(p.text || '').trim()) { text = stripInvisible(p.text).replace(/\r\n?/g, '\n'); textFrom = 'plain'; }
   const attachments = (p.attachments || []).map((a) => {
     const bytes = b(a.content);
     const nameGiven = stripInvisible(a.filename || '').slice(0, 300);
@@ -305,6 +438,6 @@ export async function parseMessage(sourceBuffer) {
     messageId: p.messageId || null, inReplyTo: p.inReplyTo || null, refs: refsOf(p.references),
     from: fromAddr, fromName: stripInvisible(from.name || '').slice(0, 200), replyTo: p.replyTo?.value?.[0]?.address?.toLowerCase() || null,
     to: addrList(p.to), cc: addrList(p.cc), subject: stripInvisible(p.subject || '').slice(0, 500), date: p.date && !isNaN(p.date) ? p.date.toISOString() : null,
-    text: text.slice(0, LIMITS.text), textFrom, hiddenRemoved, confirmed: senderConfirmed(auth, fromAddr), attachments,
+    text: text.slice(0, LIMITS.text), textFrom, hiddenRemoved, authLines, authTop: authLines.length ? authServerOf(authLines[0]) : '', confirmed: senderConfirmed(authLines, fromAddr, authServer), attachments,
   };
 }

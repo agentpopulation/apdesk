@@ -109,19 +109,21 @@ export function checkFolder(raw, opts = {}) {
   return { ok: true, path: abs, exists, same: isSame, network: code === 'network', backToDefault: !!opts.dataDir && same(platform, defaultWorkspace(opts.dataDir), abs) };
 }
 
-/** Every file under dir: { rel, abs, size }. Linked files count as what they point to. */
+/** Every file under dir: { rel, abs, size }. A link (to a file or a folder, a Windows junction too) is never followed:
+ *  it is counted in `links` and left out, so nothing outside the folder is read, and a loop of links cannot hang. */
 export function listFiles(dir) {
-  const out = []; const dirs = [];
+  const out = []; const dirs = []; let links = 0;
   const go = (d, rel) => {
     let entries; try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
     for (const e of entries) {
       const abs = path.join(d, e.name); const r = rel ? rel + '/' + e.name : e.name;
-      let st; try { st = fs.statSync(abs); } catch { continue; }
-      if (st.isDirectory()) { dirs.push(r); go(abs, r); } else if (st.isFile()) out.push({ rel: r, abs, size: st.size });
+      if (e.isSymbolicLink()) { links++; continue; }
+      if (e.isDirectory()) { dirs.push(r); go(abs, r); }
+      else if (e.isFile()) { let st; try { st = fs.lstatSync(abs); } catch { continue; } out.push({ rel: r, abs, size: st.size }); }
     }
   };
   go(dir, '');
-  return { files: out, dirs };
+  return { files: out, dirs, links };
 }
 
 /**
@@ -131,8 +133,11 @@ export function listFiles(dir) {
  * Returns { files, bytes, undo }.
  */
 export async function copyAndCompare(from, to, { signal = null, copyFile = fs.copyFileSync } = {}) {
-  const { files, dirs } = listFiles(from);
-  const clash = files.filter((f) => fs.existsSync(path.join(to, ...f.rel.split('/'))));
+  const { files, dirs, links } = listFiles(from);
+  // a link already in the folder copied into, where a folder of the copy goes: the copy would be written through it
+  const linked = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
+  if (dirs.some((d) => linked(path.join(to, ...d.split('/'))))) throw Object.assign(new Error('That folder holds a link where one of your folders would go, so nothing was copied. Choose an empty folder, or switch without copying.'), { status: 409, code: 'clash' });
+  const clash = files.filter((f) => fs.existsSync(path.join(to, ...f.rel.split('/'))) || linked(path.join(to, ...f.rel.split('/'))));
   if (clash.length) throw Object.assign(new Error(`${clash.length === 1 ? 'A file' : clash.length + ' files'} with the same name ${clash.length === 1 ? 'is' : 'are'} already in that folder, so nothing was copied. Choose an empty folder, or switch without copying.`), { status: 409, code: 'clash' });
   const madeDirs = []; const madeFiles = [];
   const undo = () => {
@@ -160,7 +165,7 @@ export async function copyAndCompare(from, to, { signal = null, copyFile = fs.co
       bytes += f.size;
     }
     if (signal?.aborted) throw Object.assign(new Error('Stopped by Panic. Your files stay in the folder in use.'), { status: 409, code: 'halted' });
-    return { files: files.length, bytes, undo };
+    return { files: files.length, bytes, links, undo };
   } catch (e) {
     undo();
     if (e.status) throw e;
@@ -224,5 +229,5 @@ export async function switchFolder({ storage, settings, panic = null, stopJobs =
   } else fs.mkdirSync(c.path, { recursive: true });
   settings.set(SETTING, c.backToDefault ? null : c.path);
   storage.workspace = c.path;
-  return { ok: true, folder: c.path, old, copied: copied ? { files: copied.files, bytes: copied.bytes } : null, jobsStopped: stopped };
+  return { ok: true, folder: c.path, old, copied: copied ? { files: copied.files, bytes: copied.bytes, links: copied.links } : null, jobsStopped: stopped };
 }

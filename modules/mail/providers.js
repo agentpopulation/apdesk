@@ -1,6 +1,9 @@
 // Mailbox presets: IMAP and SMTP hosts and a setup note for common providers. The desk opens no sign-in page by itself for any of them.
 export const PROVIDERS = Object.freeze({
-  gmail: { label: 'Gmail / Google Workspace', domains: ['gmail.com', 'googlemail.com'], imap: { host: 'imap.gmail.com', port: 993, tls: 'ssl' }, smtp: { host: 'smtp.gmail.com', port: 465, tls: 'ssl' }, note: 'In your Google Account, turn on 2-Step Verification, then make an app password (Security, App passwords) and type it here. One app password works for reading and sending. On Google Workspace your admin may need to allow IMAP.' },
+  // authServer: the name the provider's receiving server writes first in its Authentication-Results, so a sender counts as
+  // confirmed only by that server's own check. Set only where it is certain: Gmail writes "mx.google.com". Zoho is not set
+  // here because its name could not be checked offline; Microsoft writes no name at all, so Outlook senders stay unconfirmed.
+  gmail: { label: 'Gmail / Google Workspace', domains: ['gmail.com', 'googlemail.com'], authServer: 'mx.google.com', imap: { host: 'imap.gmail.com', port: 993, tls: 'ssl' }, smtp: { host: 'smtp.gmail.com', port: 465, tls: 'ssl' }, note: 'In your Google Account, turn on 2-Step Verification, then make an app password (Security, App passwords) and type it here. One app password works for reading and sending. On Google Workspace your admin may need to allow IMAP.' },
   // Microsoft: no password. The owner signs in with Microsoft's device code (OAuth 2.0); the desk then uses a token for IMAP and SMTP (XOAUTH2).
   // signIn names the only hosts this account reaches: Microsoft's sign-in host, plus the IMAP and SMTP hosts above.
   outlook: { label: 'Outlook / Microsoft 365', domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com'], imap: { host: 'outlook.office365.com', port: 993, tls: 'ssl' }, smtp: { host: 'smtp.office365.com', port: 587, tls: 'starttls' },

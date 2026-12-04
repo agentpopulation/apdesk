@@ -73,6 +73,12 @@ test('a second start never opens a second desk: one start at a time, and a start
   const data = tmp();
   assert.equal(claimStart(data, { now: 1000 }), true); assert.equal(claimStart(data, { now: 2000 }), false, 'a second click while the first starts');
   assert.equal(claimStart(data, { now: 1000 + 120000 }), true, 'an old claim from a start that died is taken over');
+  // a claim dated in the future (the clock was set back, or a program wrote one) never blocks starts
+  const data2 = tmp(); fs.writeFileSync(path.join(data2, 'start.claim'), String(1000 + 3600000));
+  assert.equal(claimStart(data2, { now: 1000 }), true, 'a claim dated in the future is taken over');
+  assert.equal(claimStart(data2, { now: 2000 }), false, 'and the new claim still holds a second click');
+  fs.writeFileSync(path.join(data2, 'start.claim'), '99999999999999');
+  assert.equal(claimStart(data2, { now: 5000 }), true, 'a claim far in the future too');
   const fake = ({ claim = true, running = 1 } = {}) => {
     const did = [];
     const sh = { check: (what) => (what === 'all' ? { code: 0 } : what === 'port' ? { code: 0, stdout: '3471' } : what === 'running' ? { code: running } : { code: 0 }),
@@ -96,7 +102,8 @@ test('Windows tray icon: hidden PowerShell with what Windows has, one at a time,
   assert.equal(c.args[6], TRAY_PS); assert.equal(c.detached, true);
   assert.equal(c.env.APD_ICON, path.join('C:\\Apps\\AP Desk', 'setup', 'assets', 'apdesk.ico'));
   assert.equal(c.env.APD_CHECK, path.join('C:\\Apps\\AP Desk', 'setup', 'check.mjs'));
-  assert.equal(c.env.APD_OPEN, path.join('C:\\Apps\\AP Desk', 'setup', 'open.bat'));
+  assert.ok(TRAY_PS.includes("'/d /c call setup\\open.bat desk'"), 'Open runs open.bat by a short path: the folder name is never in the command line');
+  assert.equal('APD_OPEN' in c.env, false);
   for (const want of ['System.Windows.Forms.NotifyIcon', "'Local\\APDeskTray'", "'AP Desk is running'", "'Open AP Desk'", "'Stop AP Desk'", "' status'", "' stop'", 'CreateNoWindow = $true', 'MouseButtons]::Left', 'Application]::Run()']) assert.ok(TRAY_PS.includes(want), want);
   assert.equal(TRAY_PS.includes('"'), false, 'no double quote: nothing for the command line to split');
   for (const bad of [/ExecutionPolicy/i, /\bbypass\b/i, /iex\b|Invoke-Expression|DownloadString/i, /runas/i, /HKLM/i, /http/i]) assert.equal(bad.test(TRAY_PS), false, String(bad));
@@ -110,7 +117,8 @@ test('Linux tray icon: only with a tool that is there and a desktop to show it o
   const c = linuxTray({ root, url: 'http://127.0.0.1:3445/', has: (t) => t === 'yad', env: { WAYLAND_DISPLAY: 'wayland-0' }, node: '/usr/bin/node' });
   assert.equal(c.cmd, 'yad'); assert.ok(c.args.includes('--notification'));
   assert.ok(c.args.includes('--text=AP Desk is running')); assert.ok(c.args.includes(`--image=${path.join(root, 'setup', 'assets', 'apdesk.png')}`));
-  const menu = c.args.find(a => a.startsWith('--menu=')); assert.match(menu, /^--menu=Open AP Desk!xdg-open http:\/\/127\.0\.0\.1:3445\/\|Stop AP Desk!"\/usr\/bin\/node" "\/home\/user1\/AP Desk\/setup\/tray\.mjs" stop$/);
+  const menu = c.args.find(a => a.startsWith('--menu=')); assert.match(menu, /^--menu=Open AP Desk!"\/usr\/bin\/node" "\/home\/user1\/AP Desk\/setup\/tray\.mjs" open\|Stop AP Desk!"\/usr\/bin\/node" "\/home\/user1\/AP Desk\/setup\/tray\.mjs" stop$/);
+  assert.ok(c.args.includes('--command="/usr/bin/node" "/home/user1/AP Desk/setup/tray.mjs" open'), 'a click opens it the same way');
   assert.equal(linuxTray({ root: '/x/a|b', url: 'u', has: () => true, env: { DISPLAY: ':0' } }), null, 'a folder the menu cannot hold');
 });
 

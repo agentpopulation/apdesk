@@ -116,7 +116,7 @@ async function readingDesk(modules = ['mail', 'files']) {
   const t = await testDesk({ modules });
   for (const m of modules) await t.call(`/api/modules/${m}/on`, { method: 'POST' });
   const smtpPort = Number(process.env.MAIL_TEST_SMTP || 2);
-  await t.call('/api/m/mail/accounts', { body: { provider: 'other', email: 'me@desk.example', password: 'x', smtp: { host: '127.0.0.1', port: smtpPort, tls: 'none' }, imap: { host: 'imap.desk.example', port: 993, tls: 'ssl' } } });
+  await t.call('/api/m/mail/accounts', { body: { provider: 'other', email: 'me@desk.example', password: 'x', smtp: { host: '127.0.0.1', port: smtpPort, tls: 'none' }, imap: { host: 'imap.desk.example', port: 993, tls: 'ssl' }, senderCheck: 'mx.desk.example' } });   // the owner named the account's own receiving server
   return { t, f, api: t.core.modules.api('mail'), rows: (sql, ...p) => t.core.storage.all(sql, ...p) };
 }
 

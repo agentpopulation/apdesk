@@ -220,7 +220,7 @@ export async function activate(ctx, { siLib = si, clock = () => Date.now() } = {
   }
 
   // ================= D. where the agents went
-  const BLOCK_CODES = new Set(['private', 'desk', 'bad_url', 'blocked', 'rule_never', 'rule_ask', 'rule_denied', 'denied']);
+  const BLOCK_CODES = new Set(['private', 'unchecked', 'desk', 'bad_url', 'blocked', 'rule_never', 'rule_ask', 'rule_denied', 'denied']);
   function logVisit({ url, via = 'read', who = null, error = null, blocked = null, finalUrl = null, through = null } = {}) {
     if (who?.owner && !through) return;   // the owner's own reads are not logged, except a page whose address went to a reading service
     const u = String(url || '').slice(0, 1000); if (!u) return;

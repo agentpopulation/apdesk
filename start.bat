@@ -6,6 +6,8 @@ rem   start.bat background nowindow   the same, without opening the desk
 rem The shortcuts run setup\background.mjs with Node.js directly, so they leave no console window behind.
 setlocal EnableExtensions
 cd /d "%~dp0"
+rem From here on, call and for /f name files by a short path from this folder: they read their line a second
+rem time, so a folder name with signs in it (and, percent, caret, brackets) must not be in those lines.
 title AP Desk
 rem AP Desk's own Node.js copy comes first; a system Node.js is the fallback.
 set "PATH=%~dp0runtime\node;%PATH%;%ProgramFiles%\nodejs"
@@ -15,13 +17,13 @@ set "OPEN=yes"
 if /i "%~2"=="nowindow" set "OPEN=no"
 
 rem 1. Node.js 22.13 or newer and the packages. A missing Node.js copy is fetched; setup fixes what else is missing.
-if not exist "%~dp0runtime\node\node.exe" call "%~dp0setup\get-node.bat"
+if not exist "%~dp0runtime\node\node.exe" call setup\get-node.bat
 node "%~dp0setup\check.mjs" >nul 2>nul
-if errorlevel 1 call "%~dp0setup\setup.bat"
+if errorlevel 1 call setup\setup.bat
 if errorlevel 1 goto :fail
 
 rem 2. The port: the remembered one, else 3445, else the next free one when another program holds it.
-for /f %%p in ('node "%~dp0setup\check.mjs" port') do set "APD_PORT=%%p"
+for /f %%p in ('node setup\check.mjs port') do set "APD_PORT=%%p"
 if not defined APD_PORT goto :fail
 
 rem 3. Already running? Say so, make sure its icon is by the clock (never a second one), and just open it.
@@ -29,7 +31,7 @@ node "%~dp0setup\check.mjs" running >nul 2>nul
 if errorlevel 1 goto :start
 node "%~dp0setup\check.mjs" status
 node "%~dp0setup\tray.mjs" start
-if "%OPEN%"=="yes" call "%~dp0setup\open.bat" desk
+if "%OPEN%"=="yes" call setup\open.bat desk
 timeout /t 5 >nul
 exit /b 0
 
@@ -37,10 +39,10 @@ exit /b 0
 if "%MODE%"=="background" goto :background
 rem The start page reads data\start-state.js, so it can say when the desk stopped instead of waiting on.
 node "%~dp0setup\background.mjs" mark starting
-if "%OPEN%"=="yes" call "%~dp0setup\open.bat" starting
+if "%OPEN%"=="yes" call setup\open.bat starting
 
 rem 4. In this window: open the desk once it answers, and run the desk here. 75 means it asked to be started again.
-if "%OPEN%"=="yes" start "" /min cmd /c "node "%~dp0setup\check.mjs" wait && call "%~dp0setup\open.bat" desk"
+if "%OPEN%"=="yes" start "" /min cmd /d /c call setup\open.bat desk wait
 echo AP Desk is starting at http://127.0.0.1:%APD_PORT%/  Closing this window stops it.
 rem The icon by the clock shows it runs: click it to open the desk, right-click it to stop. It goes when the desk stops.
 node "%~dp0setup\tray.mjs" start
@@ -55,7 +57,7 @@ if exist "%~dp0setup\apply-update.mjs" node --no-warnings "%~dp0setup\apply-upda
 node --no-warnings "%~dp0app\server.js"
 set "RC=%errorlevel%"
 if "%RC%"=="75" goto :run
-if "%RC%"=="2" if "%OPEN%"=="yes" call "%~dp0setup\open.bat" desk
+if "%RC%"=="2" if "%OPEN%"=="yes" call setup\open.bat desk
 rem 0 is a clean stop, -1073741510 is Ctrl+C in this window. Anything else: the start page and this window say so.
 if "%RC%"=="0" exit /b 0
 if "%RC%"=="-1073741510" exit /b %RC%

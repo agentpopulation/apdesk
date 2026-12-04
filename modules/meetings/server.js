@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { read as readFile, speakerOf } from './captions.js';
-import { parts, promptFor, shape, check, recheck, dueFor, join, joinPrompt, unhide, NOT_SAID, leftLines } from './notes.js';
+import { parts, promptFor, shape, check, recheck, dueFor, join, joinPrompt, unhide, NOT_SAID, leftLines, noneText } from './notes.js';
 
 const bad = (message, status = 400, code) => Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
 const now = () => new Date().toISOString();
@@ -125,7 +125,7 @@ export async function activate(ctx) {
     const added = new Set(ctx.db.all('SELECT source, what FROM m_meetings_tasks WHERE meeting_id = ?', r.id).map(t => t.what + '|' + t.source));
     const mails = [...new Set(String(r.text || '').match(MAIL_RE) || [])].slice(0, 20);
     return { ...base, text: r.text || '', mails, seconds: r.ms ? Math.round(r.ms / 1000) : null,
-      notes: notes && { ...notes, oldSummary, actions: (notes.actions || []).map(a => ({ ...a, dueText: dayText(a.due), added: added.has(a.what + '|' + a.source) })) } };
+      notes: notes && { ...notes, oldSummary, none: { decisions: noneText('decisions', notes.left), questions: noneText('questions', notes.left) }, actions: (notes.actions || []).map(a => ({ ...a, dueText: dayText(a.due), added: added.has(a.what + '|' + a.source) })) } };
   }
   function list(q = '') {
     const w = String(q || '').trim().slice(0, 100);

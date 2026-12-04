@@ -860,7 +860,8 @@ export class CrmStore {
   mailLinks(companyId) { return this.db.all('SELECT * FROM m_sales_mail_links WHERE company_id = ? ORDER BY date DESC, created DESC', companyId).map(r => this.mailLinkOut(r)); }
   /** The company whose own site has the domain of this mail address, or null. */
   companyForMail(address) {
-    const dom = String(address || '').trim().toLowerCase().split('@')[1] || ''; const host = dom.replace(/^www\./, '');
+    const parts = String(address || '').trim().toLowerCase().split('@');   // an address with more than one '@' matches no company
+    const dom = parts.length === 2 ? parts[1] : ''; const host = dom.replace(/^www\./, '');
     const row = host ? this.db.get('SELECT id FROM m_sales_companies WHERE host = ? LIMIT 1', host) : null;
     return row ? this.getCompany(row.id) : null;
   }

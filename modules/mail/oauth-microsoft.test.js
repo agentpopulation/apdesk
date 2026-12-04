@@ -218,3 +218,69 @@ test('on a desk: Sign in with Microsoft adds the account; IMAP and SMTP use the 
     assert.equal(t.core.storage.all("SELECT label FROM secrets WHERE kind = 'module:mail' AND label LIKE ?", '%' + acct.id).length, 0);
   } finally { globalThis.fetch = realFetch; imap.Client = null; t.core.log = coreLog; await t.close(); await new Promise((r) => srv.close(r)); }
 });
+
+// ---- Offline and Panic hand out no token; a removed account's tokens never come back ----
+test('while everything is stopped or offline, token() hands out no token, not even a fresh cached one', async () => {
+  for (const which of ['halted', 'offline']) {
+    const m = fakeMicrosoft([]); const st = store();
+    const sign = microsoftSignIn({ fetch: m.fetch, secrets: st.secrets, kv: st.kv, isOffline: () => which === 'offline', isHalted: () => which === 'halted', now: () => 1_000_000 });
+    sign.keep('ma_1', CLIENT, { access: 'SECRET-ACCESS', refresh: 'R', exp: 1_000_000 + 3_000_000 });
+    await assert.rejects(sign.token('ma_1'), (e) => e.code === which && !/SECRET/.test(e.message), which);
+    assert.equal(m.calls.length, 0, `${which}: nothing asked of Microsoft`);
+  }
+});
+
+test('removing the account while a renewal is waiting for Microsoft: the renewed tokens are not kept', async () => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const x = setup([async () => { await gate; return reply(200, { expires_in: 3599, access_token: 'NEW_ACCESS', refresh_token: 'NEW_REFRESH' }); }]);
+  x.sign.keep('ma_1', CLIENT, { access: 'OLD', refresh: 'R', exp: 0 });
+  const renewing = x.sign.token('ma_1', 'me@contoso.example', { force: true });
+  await new Promise((r) => setImmediate(r));
+  x.sign.forget('ma_1');
+  release();
+  await assert.rejects(renewing, (e) => e.code === 'sign_in_again' && !/NEW_/.test(e.message));
+  assert.equal(x.secrets.get('ms_access_ma_1'), null); assert.equal(x.secrets.get('ms_refresh_ma_1'), null);
+  assert.equal(x.sign.signedIn('ma_1'), false);
+});
+
+test('on a desk: Test reaches no mail server while everything is stopped or offline', async () => {
+  const { SMTPServer } = createRequire(import.meta.url)('smtp-server');
+  const seen = [];
+  const srv = new SMTPServer({ authOptional: true, disabledCommands: ['STARTTLS'], allowInsecureAuth: true, logger: false, onConnect(s, cb) { seen.push('connect'); cb(); }, onAuth(auth, s, cb) { cb(null, { user: auth.username }); } });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const t = await testDesk({ modules: ['mail'] });
+  try {
+    await t.call('/api/modules/mail/on', { method: 'POST' });
+    const a = (await t.call('/api/m/mail/accounts', { body: { provider: 'other', email: 'me@desk.example', password: 'x', smtp: { host: '127.0.0.1', port: srv.server.address().port, tls: 'none' } } })).json.account;
+    let r = await t.call(`/api/m/mail/accounts/${a.id}/test`, { method: 'POST' });
+    assert.equal(r.json.ok, true, r.text); assert.equal(seen.length, 1, 'control: the stand-in is reached when nothing stops it');
+    await t.call('/api/panic', { body: {} });
+    r = await t.call(`/api/m/mail/accounts/${a.id}/test`, { method: 'POST' });
+    assert.equal(r.status, 409); assert.equal(r.json.code, 'halted'); assert.equal(seen.length, 1, 'Panic: no connection');
+    await t.call('/api/panic/resume', { method: 'POST' });
+    t.core.settings.set('online', false);
+    const far = (await t.call('/api/m/mail/accounts', { body: { provider: 'other', email: 'you@desk.example', password: 'x', smtp: { host: 'smtp.desk.example', port: 465, tls: 'ssl' } } })).json.account;
+    r = await t.call(`/api/m/mail/accounts/${far.id}/test`, { method: 'POST' });
+    assert.equal(r.status, 409); assert.equal(r.json.code, 'offline'); assert.match(r.json.text, /offline/);
+  } finally { await t.close(); await new Promise((r) => srv.close(r)); }
+});
+
+test('on a desk: an account removed while its "Sign in again" waits is not brought back, and its tokens are not kept', async () => {
+  const realFetch = globalThis.fetch;
+  const answers = []; const ms = fakeMicrosoft(answers, { ...DEVICE, interval: 0 });
+  globalThis.fetch = (u, i) => (String(u).startsWith(`https://${PROVIDERS.outlook.signIn.host}/`) ? ms.fetch(u, i) : realFetch(u, i));
+  const t = await testDesk({ modules: ['mail'] });
+  try {
+    await t.call('/api/modules/mail/on', { method: 'POST' });
+    t.core.storage.run("INSERT INTO m_mail_accounts (id, label, email, provider, smtp_host, smtp_port, smtp_tls, imap_host, imap_port, imap_tls, username, created) VALUES ('ma_gone', 'x', 'me@contoso.example', 'outlook', 'smtp.office365.com', 587, 'starttls', 'outlook.office365.com', 993, 'ssl', 'me@contoso.example', '2026-12-01')");
+    const r = await t.call('/api/m/mail/accounts/microsoft/start', { body: { accountId: 'ma_gone', clientId: CLIENT } });
+    assert.equal(r.status, 200, r.text);
+    await t.call('/api/m/mail/accounts/ma_gone', { method: 'DELETE' });
+    answers.push(reply(200, { expires_in: 3599, access_token: 'GONE-ACCESS', refresh_token: 'GONE-REFRESH' }));
+    let s = r.json.signIn;
+    for (let i = 0; i < 200 && s.state === 'waiting'; i++) { await new Promise((ok) => setTimeout(ok, 20)); s = (await t.call(`/api/m/mail/accounts/microsoft/${s.id}`)).json.signIn; }
+    assert.equal(s.state, 'failed'); assert.match(s.text, /removed/);
+    assert.equal(t.core.storage.all("SELECT label FROM secrets WHERE kind = 'module:mail' AND label LIKE '%ma_gone'").length, 0, 'no token kept for the removed account');
+    assert.equal(t.core.storage.all("SELECT id FROM m_mail_accounts WHERE id = 'ma_gone'").length, 0);
+  } finally { globalThis.fetch = realFetch; await t.close(); }
+});

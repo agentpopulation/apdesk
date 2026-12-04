@@ -22,14 +22,26 @@ const BLANK = /\{\{\s*([A-Za-z][A-Za-z0-9_ ]{0,40}?)\s*\}\}/g;
 const MAX_TEMPLATE = 200_000;
 const fail = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
 
+/** The longest value put into one blank. */
+export const VALUE_MAX = 200;
+/**
+ * A value as plain words in the paper: control and direction-changing characters out, one line, at most VALUE_MAX
+ * characters, and every Markdown sign (ASCII punctuation, braces aside) escaped, so a name such as
+ * "Ravi [(sign here)](https://x.example)" is printed as written and never becomes a link, a heading, a list or bold text.
+ */
+export function plainValue(v) {
+  const t = String(v ?? '').replace(/[\p{Cc}\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(t).slice(0, VALUE_MAX).join('').trim().replace(/[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`|~]/g, '\\$&');
+}
+
 /** Fill every {{blank}} once, left to right; a value is never read again for blanks. Returns { text, blanks, filled }. */
 export function fillTemplate(text, values = {}) {
   const blanks = new Set(); const filled = new Set();
   const out = String(text ?? '').replace(BLANK, (m, k) => {
     const key = k.trim().toLowerCase().replace(/\s+/g, '_');
-    const v = values[key];
-    if (v == null || String(v).trim() === '') { blanks.add(key); return TO_FILL; }
-    filled.add(key); return String(v).replace(/\s+/g, ' ').trim();
+    const v = plainValue(values[key]);
+    if (!v) { blanks.add(key); return TO_FILL; }
+    filled.add(key); return v;
   });
   return { text: out, blanks: [...blanks], filled: [...filled] };
 }

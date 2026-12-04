@@ -53,6 +53,15 @@ export const pages = {
             ...(s.allowed.length ? s.allowed.map(a => ui.line(a.address, `Added ${fmt.date(a.created)}`, btn('Remove', { kind: 'ghost sm', onClick: (e) => busy(e, async () => { await api(`m/mail/allowed/${a.id}`, { method: 'DELETE' }); toast(`${a.address} removed. Agents now get only a summary of its mail.`, 'ok'); await load(); }) }))) : [ui.empty('No allowed senders yet.')]));
         }
       }
+      // one plain line when some account has no server whose check confirms its senders, and what to do about it
+      function senderCheckLine() {
+        const open = s.accounts.filter(a => !a.senderCheck?.server);
+        if (!open.length) return [];
+        const ms = open.filter(a => a.senderCheck?.microsoft).map(a => a.email); const rest = open.filter(a => !a.senderCheck?.microsoft).map(a => a.email);
+        const text = [rest.length ? `Senders on ${rest.join(', ')} show as not confirmed until you say which server checks your mail: Settings › Mail accounts › Sender check.` : '',
+          ms.length ? `Microsoft's check names no server, so senders on ${ms.join(', ')} stay not confirmed and agents get only summaries.` : ''].filter(Boolean).join(' ');
+        return [h('div', { class: 'row', style: { flexWrap: 'wrap' } }, h('span', { class: 'sub grow' }, text), rest.length ? btn('Mail accounts', { kind: 'ghost sm', onClick: () => ui.go('settings', 'mail') }) : null)];
+      }
       // ---- Inbox: search, the kept mail, Load older ----
       function paintInbox() {
         const rows = list || s.inbox;
@@ -61,7 +70,7 @@ export const pages = {
         const items = rows.map(m => ui.line(m.subject || '(no subject)', [m.name || m.from, fmt.when(m.date), m.tooLarge ? 'too large to read here' : '', m.hasAttachments ? 'has attachments' : '', !m.confirmed ? 'could not confirm the sender' : !m.allowed ? 'agents get a summary only' : ''].filter(Boolean).join(' · '),
           btn('Open', { kind: 'ghost sm', onClick: () => openMsg(m.id) })));
         const server = found ? [h('h3', null, 'Found on the mail server'), ...(found.length ? found.map(f => ui.line(f.subject || '(no subject)', `${f.name || f.from} · ${fmt.when(f.date)}${f.tooLarge ? ' · too large to read here' : ''}`, f.here ? h('span', { class: 'sub' }, 'Already here') : btn('Bring in', { kind: 'ghost sm', onClick: (e) => busy(e, async () => { const r = await api('m/mail/fetch', { body: { uids: [f.uid] } }); toast(r.text || 'Done.', 'ok'); f.here = true; await load(); }) }))) : [ui.empty('Nothing found on the server.')])] : [];
-        body.replaceChildren(bar, ...server, ...(items.length ? items : [ui.empty(q ? 'No kept mail matches. Try Search the mailbox to look on the mail server.' : 'Press Check mail to bring in recent mail. Every message is kept here as text.')]),
+        body.replaceChildren(...senderCheckLine(), bar, ...server, ...(items.length ? items : [ui.empty(q ? 'No kept mail matches. Try Search the mailbox to look on the mail server.' : 'Press Check mail to bring in recent mail. Every message is kept here as text.')]),
           !q && rows.length ? h('div', { class: 'row', style: { justifyContent: 'center' } }, btn('Load older', { kind: 'ghost', onClick: loadOlder })) : null);
       }
       async function search(e, text) { await busy(e, async () => { q = String(text || '').trim(); found = null; list = q ? (await api(`m/mail/messages?q=${encodeURIComponent(q)}&limit=50`)).messages : null; paint(); if (q) toast(list.length ? `${list.length} found in kept mail.` : 'No kept mail matches.', list.length ? 'ok' : ''); }); }
@@ -167,6 +176,22 @@ function microsoftBox(ui, start, onEnd) {
   return box;
 }
 
+/** Which server's check confirms senders on an account: the owner types or keeps the name once. */
+function senderCheck(ui, a, after) {
+  const { h, api, toast } = ui;
+  const c = a.senderCheck || {};
+  const inp = h('input', { type: 'text', value: c.server || c.suggested?.server || '', placeholder: 'for example mx.example.com', style: { width: '100%' } });
+  inp.autocomplete = 'off'; inp.spellcheck = false;
+  ui.modal({ title: `Sender check for ${a.email}`, wide: true, body: h('div', { class: 'stack' },
+    h('p', null, 'A sender counts as confirmed only when your own mail provider\'s server checked it. A sender can write a check of his own into a mail, so the desk needs the name of your provider\'s server: the first word of the "Authentication-Results" line it adds to your mail.'),
+    c.how === 'provider' ? h('p', { class: 'sub' }, `${c.server} is the server your provider uses. Change it only if you know it is different.`) : null,
+    !c.server && c.suggested ? h('p', { class: 'sub' }, `Your last ${c.suggested.messages} messages, from ${c.suggested.senders} senders, were all checked by ${c.suggested.server}. If that is your mail provider's server, press Save.`) : null,
+    c.microsoft ? h('p', { class: 'sub' }, 'Microsoft\'s check names no server, so the desk cannot tell it from one a sender wrote. Senders on this account stay not confirmed, and agents get only summaries of their mail.') : null,
+    h('label', { class: 'f' }, 'Your provider\'s server', inp),
+    h('span', { class: 'sub' }, 'Leave it empty and no sender on this account counts as confirmed.')),
+    actions: [{ label: 'Cancel' }, { label: 'Save', kind: '', onClick: async () => { try { const r = await api(`m/mail/accounts/${a.id}/sender-check`, { body: { server: inp.value.trim() } }); toast(r.text, 'ok'); after?.(); } catch (e) { toast(e.message, 'err'); return false; } } }] });
+}
+
 export const settings = {
   mail: {
     title: 'Mail accounts',
@@ -176,8 +201,9 @@ export const settings = {
       const again = h('div');
       const signWord = { ok: 'signed in with Microsoft', again: 'sign in again', none: 'not signed in yet' };
       const list = h('div', { class: 'card' }, h('h3', null, 'Mail accounts'), h('p', { class: 'sub' }, 'Passwords and sign-ins are kept in the desk\'s key store and never shown again. Gmail, Zoho and other mailboxes use an app password. Outlook / Microsoft 365 uses Sign in with Microsoft.'),
-        ...(s.accounts.length ? s.accounts.map(a => ui.line(a.email, `${s.providers[a.provider]?.label || 'Mailbox'}${a.signIn ? ' · ' + signWord[a.signIn] : ''} · sends via ${a.smtp.host}${a.imap.host ? ' · reads via ' + a.imap.host : ''}`,
+        ...(s.accounts.length ? s.accounts.map(a => ui.line(a.email, `${s.providers[a.provider]?.label || 'Mailbox'}${a.signIn ? ' · ' + signWord[a.signIn] : ''} · sends via ${a.smtp.host}${a.imap.host ? ' · reads via ' + a.imap.host : ''} · ${a.senderCheck?.server ? 'senders confirmed by ' + a.senderCheck.server : 'senders not confirmed yet'}`,
           a.signIn && a.signIn !== 'ok' ? btn('Sign in again', { kind: 'ghost sm', onClick: () => again.replaceChildren(microsoftBox(ui, { accountId: a.id }, (r) => { if (r.state === 'done') settings.mail.render(el, ui); })) }) : null,
+          btn('Sender check', { kind: 'ghost sm', onClick: () => senderCheck(ui, a, () => settings.mail.render(el, ui)) }),
           btn('Test', { kind: 'ghost sm', onClick: async (e) => { const b = e.currentTarget; b.disabled = true; toast('Testing the sign-in…'); try { const r = await api(`m/mail/accounts/${a.id}/test`, { method: 'POST' }); toast(r.text, r.ok ? 'ok' : 'err'); } catch (x) { toast(x.message, 'err'); } finally { b.disabled = false; } } }),
           btn('Remove', { kind: 'ghost sm', onClick: async () => { if (await ui.confirm(`Remove ${a.email}?`, { ok: 'Remove', kind: 'stop' })) { try { await api(`m/mail/accounts/${a.id}`, { method: 'DELETE' }); toast(`${a.email} removed. Its kept mail stays on this PC.`, 'ok'); settings.mail.render(el, ui); } catch (x) { toast(x.message, 'err'); } } } }))) : [ui.empty('No account yet.')]), again);
       const prov = h('select', null, Object.entries(s.providers).map(([k, p]) => h('option', { value: k }, p.label)));

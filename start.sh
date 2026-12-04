@@ -35,10 +35,14 @@ PORT="$(node setup/check.mjs port)" || exit 1
 export APD_PORT="$PORT"
 URL="http://127.0.0.1:$PORT"
 
+# The desk's one-time link the first time (check.mjs link gives it only once the desk proved it is this desk): the
+# browser opened here is the one paired. Then the plain address.
 open_desk() {
-  if command -v open >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then open "$URL"
-  elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1
-  else echo "Open $URL in your browser."
+  LINK="$(node setup/check.mjs link)" || LINK="$URL"
+  case "$LINK" in "$URL"/*) ;; *) LINK="$URL/" ;; esac
+  if command -v open >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then open "$LINK"
+  elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$LINK" >/dev/null 2>&1
+  else echo "Open $LINK in your browser."
   fi
 }
 

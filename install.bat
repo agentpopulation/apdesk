@@ -19,7 +19,7 @@ set "APD_UTF8="
 chcp 65001 >nul 2>nul && set "APD_UTF8=1"
 if not exist "%~dp0app\server.js" goto :notapp
 set "PATH=%~dp0runtime\node;%PATH%;%ProgramFiles%\nodejs"
-if not exist "%~dp0runtime\node\node.exe" call "%~dp0setup\get-node.bat"
+if not exist "%~dp0runtime\node\node.exe" call setup\get-node.bat
 node "%~dp0setup\check.mjs" node >nul 2>nul
 if errorlevel 1 goto :nonode
 node "%~dp0setup\install.mjs" %*

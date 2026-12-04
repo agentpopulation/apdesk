@@ -327,9 +327,9 @@ test('pairing: only a paired browser gets the page, the session and the data; Pa
   const t = await testDesk({ pairing: true });
   try {
     const get = (p, cookie, extra = {}) => fetch(t.base + p, { headers: { ...(cookie ? { cookie } : {}), ...extra }, redirect: 'manual' });
-    // the first browser on a fresh desk is remembered
-    const first = await get('/'); const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
-    assert.match(cookie, /^apd_owner=/); assert.ok((await first.text()).includes(t.desk.session));
+    // the owner's browser is paired by the launcher's one-time link (not by asking first for "/")
+    const first = await get(t.desk.firstOpenPath()); const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
+    assert.match(cookie, /^apd_owner=/); assert.ok((await (await get('/', cookie)).text()).includes(t.desk.session));
     // another program on this PC: no session in the page, no data, no writes even with a guessed header
     const other = await get('/'); const body = await other.text();
     assert.ok(!body.includes(t.desk.session) && /six-digit code/.test(body)); assert.equal(other.headers.get('set-cookie'), null);

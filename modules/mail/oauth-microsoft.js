@@ -127,6 +127,12 @@ export function microsoftSignIn({ fetch, secrets, kv, log = () => {}, isOffline 
     let r;
     try { r = await post('token', { grant_type: 'refresh_token', client_id: cid, refresh_token: refresh, scope: MS.scopes.join(' ') }); }
     catch (e) { if (e.code === 'offline' || e.code === 'halted') throw fail(e.code === 'offline' ? SAY.offline : SAY.halted, { code: e.code, status: 409 }); throw fail(SAY.renewFailed, { code: 'renew_failed', status: 502 }); }
+    // the account was removed (or signed in again) while Microsoft answered: nothing from this renewal is kept
+    if (secrets.get(R(id)) !== refresh) {
+      let cur = null; try { cur = JSON.parse(secrets.get(A(id)) || 'null'); } catch {}
+      if (secrets.get(R(id)) && cur?.token) return cur;
+      throw fail(SAY.again(email), { code: 'sign_in_again', status: 409 });
+    }
     if (r.ok && r.j.access_token) {
       const t = { token: String(r.j.access_token), exp: now() + Math.max(60, Number(r.j.expires_in) || 3600) * 1000 };
       secrets.set(A(id), JSON.stringify(t));
@@ -140,6 +146,7 @@ export function microsoftSignIn({ fetch, secrets, kv, log = () => {}, isOffline 
   async function token(accountId, email = '', { force = false } = {}) {
     const id = String(accountId);
     if (needsSignIn(id)) throw fail(SAY.again(email), { code: 'sign_in_again', status: 409 });
+    ready();   // Offline and Panic: no token is handed out, kept or renewed, so nothing can use it
     let cur = null; try { cur = JSON.parse(secrets.get(A(id)) || 'null'); } catch {}
     if (!force && cur?.token && cur.exp - now() > RENEW_BEFORE) return cur;
     if (!renewing.has(id)) renewing.set(id, renew(id, email).finally(() => renewing.delete(id)));

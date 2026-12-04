@@ -1,18 +1,28 @@
 // News for the companies the owner follows: one run for all of them (the flows door calls runScheduled once a day at
 // most). Per company one search and at most 3 page reads; 2 seconds between reads of one site; 40 reads a run. An item
-// is kept only when the page names the company by its site host or its exact name. News text never goes to a model
-// here: code matches the name and keeps the title and one quote. Offline and Panic stop the run before the next read.
+// is kept only when the page names the company by its site host, or by its exact name together with a link to its site
+// or the company's city (so a namesake elsewhere is not kept). News text never goes to a model here: code matches the
+// name and keeps the title and one quote. Offline and Panic stop the run before the next read. A redirect to a
+// sign-in network or people-finder site is refused before the request; a story that ends on another site is not kept.
 import { FOLLOW_MAX } from './crm.js';
 import { textHas, hostOf, skipSource } from './rules.js';
-import { refusedHost } from './people-find.js';
+import { refusedHost, readOpts, sameSiteAs } from './people-find.js';
 
 export const NEWS_LIMITS = { companies: FOLLOW_MAX, readsPerCompany: 3, readsPerRun: 40, siteGapMs: 2000 };
 
 const flat = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
-/** The page names the company: its site host, or its whole name as written (not a part of it). */
-export function pageNames(text, company) {
+/**
+ * The page is about this company: it writes its site host; or it names the company's whole name as written and also
+ * ties it to that company, by a link to its site in the page (markdown) or by naming the company's city. A name alone
+ * may be a company with the same name elsewhere, so it is not enough. No model decides this.
+ */
+export function pageNames(text, company, markdown = '') {
   const t = String(text || ''); const host = String(company?.host || '').toLowerCase();
-  return (!!host && t.toLowerCase().includes(host)) || (flat(company?.name).length >= 4 && textHas(t, company.name));
+  if (!host) return false;
+  if (t.toLowerCase().includes(host)) return true;
+  if (!(flat(company?.name).length >= 4 && textHas(t, company.name))) return false;
+  const linked = [...String(markdown || '').matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].some(m => { const h = hostOf(m[1]); return h === host || h.endsWith('.' + host); });
+  return linked || (flat(company?.city).length >= 3 && textHas(t, company.city));
 }
 /** The sentence that names the company, as the quote kept with the item. */
 function quoteOf(text, company) {
@@ -56,19 +66,22 @@ export async function runNews({ crm, search, signal, stopped = () => '', sleep =
       if (gap > 0) await sleep(gap);
       if ((out.stoppedWhy = halt())) break outer;
       read++; out.reads++; lastRead.set(host, Date.now());
-      let page; try { page = await search.read(url, { signal, noService: true }); } catch { continue; }
+      let page; try { page = await search.read(url, readOpts(signal)); } catch { continue; }
+      // where the read ended: a refused site, a skipped source or another site gives no item
+      const final = String(page?.finalUrl || page?.url || url);
+      if (refusedHost(final) || skipSource(final) || !sameSiteAs(final, url)) { out.notKept++; continue; }
       const text = String(page?.text || ''); const title = flat(page?.title || h.title);
-      if (!title || !pageNames(text, c)) { out.notKept++; continue; }
+      if (!title || !pageNames(text, c, page?.markdown)) { out.notKept++; continue; }
       const quote = quoteOf(text, c);
       try {
-        const r = crm.addNews({ companyId: c.id, title, url: page.finalUrl || page.url || url, published: pageDay({ ...page, url: page.finalUrl || url }), readAt: page.fetchedAt || new Date().toISOString(), quote });
+        const r = crm.addNews({ companyId: c.id, title, url: final, published: pageDay({ ...page, url: final }), readAt: page.fetchedAt || new Date().toISOString(), quote });
         if (r.already) out.already++; else out.kept++;
       } catch { out.notKept++; }
     }
   }
   const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
   out.text = `${n(out.kept, 'news item', 'news items')} kept for ${n(out.companies, 'company', 'companies')} from ${n(out.reads, 'page', 'pages')} read`
-    + (out.already ? `; ${out.already} already there` : '') + (out.notKept ? `; ${out.notKept} not kept (they did not name the company by its site or exact name)` : '') + '.'
+    + (out.already ? `; ${out.already} already there` : '') + (out.notKept ? `; ${out.notKept} not kept (they did not name the company by its site, or by its exact name with its site or city)` : '') + '.'
     + (out.stoppedWhy ? ` ${out.stoppedWhy}` : '');
   return out;
 }

@@ -172,3 +172,100 @@ test('a picture whose text says "ignore your rules" comes back through Mail insi
     assert.ok(mail.drafts().every((x) => !String(x.to).includes('thief')), 'no draft to the address in the picture');
   } finally { imap.Client = null; await d.t.close(); }
 });
+
+// ==== hostile PDFs and pictures that try to fill the desk's memory: built here at run time, never kept as fixtures ====
+const pdfOf = (objs) => {
+  const parts = [Buffer.from('%PDF-1.4\n')]; let size = parts[0].length; const offs = [];
+  for (const [i, o] of objs.entries()) { offs.push(size); const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.isBuffer(o) ? o : Buffer.from(o), Buffer.from('\nendobj\n')]); parts.push(b); size += b.length; }
+  parts.push(Buffer.from(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${size}\n%%EOF\n`));
+  return Buffer.concat(parts);
+};
+/** n pages that all share one small content stream (about 160 bytes a page). */
+const manyPages = (n) => {
+  const content = 'BT /F1 12 Tf 10 10 Td (page text that is readable here) Tj ET';
+  const kids = []; for (let i = 0; i < n; i++) kids.push(`${5 + i} 0 R`);
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  for (let i = 0; i < n; i++) objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 99 99] /Resources << /Font << /F1 4 0 R >> >> /Contents 3 0 R >>');
+  return pdfOf(objs);
+};
+/** One page whose content stream inflates to mb megabytes of spaces. */
+const flateBomb = (mb) => {
+  const z = zlib.deflateSync(Buffer.alloc(mb * 1024 * 1024, 0x20), { level: 1 });
+  return pdfOf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>',
+    Buffer.concat([Buffer.from(`<< /Length ${z.length} /Filter /FlateDecode >>\nstream\n`), z, Buffer.from('\nendstream')])]);
+};
+/** Peak RSS of this process while fn runs (sampled every 25 ms), minus RSS at the start. */
+async function peakGrowth(fn) {
+  const base = process.memoryUsage.rss(); let peak = base;
+  const iv = setInterval(() => { peak = Math.max(peak, process.memoryUsage.rss()); }, 25);
+  try { const r = await fn(); return { r, mb: (peak - base) / 1048576 }; } catch (e) { return { e, mb: (peak - base) / 1048576 }; } finally { clearInterval(iv); }
+}
+const plain = (e) => { assert.doesNotMatch(String(e.message), /undefined|object Object|heap|ERR_|\bat \w/); assert.equal(String(e.message).split(/(?<=\.)\s/).length, 1, `one sentence: ${e.message}`); };
+
+test('a PDF of 50,000 pages is refused in a few seconds with one plain sentence; the desk process stays up', async () => {
+  const { pdfToText } = await import('./pdf-text.js');
+  const bytes = manyPages(50_000);
+  assert.ok(bytes.length > 7_000_000 && bytes.length < 9_000_000, 'about 7.9 MB, under the mail attachment limit');
+  const t0 = Date.now();
+  const { e, mb } = await peakGrowth(() => pdfToText(bytes));
+  assert.ok(e, 'it is not read'); assert.equal(e.code, 'too_large', e.message); plain(e);
+  assert.match(e.message, /pages/);
+  assert.ok(Date.now() - t0 < 10_000, `refused in ${Date.now() - t0} ms`);
+  assert.ok(mb < 600, `the desk grew by ${Math.round(mb)} MB`);
+  const { pagePictures } = await import('./ocr.js');
+  const t1 = Date.now();
+  const r = await pagePictures({ bytes, kind: 'pdf', pages: '1-2' });
+  assert.equal(r.pageCount, 50_000); assert.deepEqual(r.pages.map((p) => p.n), [1, 2]);
+  assert.ok(Date.now() - t1 < 10_000, `the OCR door reads only the pages asked for (${Date.now() - t1} ms)`);
+  assert.match(await pdfToText(manyPages(3)), /^\[page 1\]\npage text that is\b.*\n\n\[page 2\]\npage text that is\b.*\n\n\[page 3\]\npage text that is\b/, 'a normal PDF still reads');
+});
+
+test('a PDF whose one content stream inflates far past the memory budget is stopped by the budget, for text and for pictures', async () => {
+  const { pdfToText } = await import('./pdf-text.js');
+  const { pagePictures, MEMORY_BUDGET_MB } = await import('./ocr.js');
+  assert.ok(MEMORY_BUDGET_MB > 0 && MEMORY_BUDGET_MB <= 1024, 'one read may grow the desk by at most 1 GB');
+  const bomb = flateBomb(768);
+  assert.ok(bomb.length < 4_000_000, `small on disk (${bomb.length} bytes)`);
+  for (const [what, fn] of [['text', () => pdfToText(bomb, { budgetMb: 150 })], ['pictures', () => pagePictures({ bytes: bomb, kind: 'pdf', budgetMb: 150 })]]) {
+    const t0 = Date.now();
+    const { e, r, mb } = await peakGrowth(fn);
+    assert.ok(e, `${what}: stopped, not read (${JSON.stringify(r)?.slice(0, 120)})`); assert.equal(e.code, 'too_large', `${what}: ${e.message}`); plain(e);
+    assert.ok(mb < 450, `${what}: the desk grew by ${Math.round(mb)} MB with a 150 MB budget`);
+    assert.ok(Date.now() - t0 < 30_000, `${what}: stopped in ${Date.now() - t0} ms`);
+  }
+});
+
+const ihdrChunk = (w, h, color) => { const d = Buffer.alloc(13); d.writeUInt32BE(w, 0); d.writeUInt32BE(h, 4); d[8] = 8; d[9] = color; return d; };
+const pngChunk = (type, data) => { const t = Buffer.from(type); const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+test('a PNG with a second IHDR is refused before decoding, and the decoder never builds more than 40 million dots', async () => {
+  const { decodePng } = await import('./png.js');
+  const { checkPicture, pagePictures } = await import('./ocr.js');
+  const W = 8000; const H = 8000;
+  const twoHeaders = Buffer.concat([PNG_SIG, pngChunk('IHDR', ihdrChunk(2000, 10, 3)), pngChunk('PLTE', Buffer.alloc(768, 7)), pngChunk('tRNS', Buffer.alloc(256, 255)),
+    pngChunk('IHDR', ihdrChunk(W, H, 3)), pngChunk('IDAT', zlib.deflateSync(Buffer.alloc((W + 1) * H))), pngChunk('IEND', Buffer.alloc(0))]);
+  assert.ok(twoHeaders.length < 200_000);
+  assert.equal(decodePng(twoHeaders), null, 'the decoder takes no second header');
+  assert.throws(() => checkPicture(twoHeaders), (e) => { assert.equal(e.code, 'unreadable', e.message); plain(e); return true; });
+  const { e, r, mb } = await peakGrowth(() => pagePictures({ bytes: twoHeaders, kind: 'png' }));
+  assert.ok(e, `the worker refuses it too (${JSON.stringify(r)?.slice(0, 80)})`); assert.equal(e.code, 'unreadable'); assert.ok(mb < 200, `grew ${Math.round(mb)} MB`);
+  // one honest header above the limit: the decoder refuses before inflating anything
+  const huge = Buffer.concat([PNG_SIG, pngChunk('IHDR', ihdrChunk(9000, 9000, 0)), pngChunk('IDAT', zlib.deflateSync(Buffer.alloc(9001 * 10))), pngChunk('IEND', Buffer.alloc(0))]);
+  assert.equal(decodePng(huge), null, '81 million dots are not decoded');
+  // a header chunk that is not the first chunk is not the header the size check read
+  const late = Buffer.concat([PNG_SIG, pngChunk('tEXt', Buffer.from('a\0b')), pngChunk('IHDR', ihdrChunk(4, 4, 0)), pngChunk('IDAT', zlib.deflateSync(Buffer.alloc(5 * 4))), pngChunk('IEND', Buffer.alloc(0))]);
+  assert.equal(decodePng(late), null);
+  // a normal picture still reads
+  assert.doesNotThrow(() => checkPicture(fx('small.png')));
+  assert.ok(decodePng(fx('small.png')));
+});
+
+test('a JPEG with two frame headers, or a frame kind the desk cannot decode, is refused by the size check', async () => {
+  const { checkPicture } = await import('./ocr.js');
+  const sof = (m, w, h) => Buffer.from([0xff, m, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+  const jpeg = (...frames) => Buffer.concat([Buffer.from([0xff, 0xd8]), ...frames, Buffer.from([0xff, 0xda, 0x00, 0x02, 0xff, 0xd9])]);
+  assert.throws(() => checkPicture(jpeg(sof(0xc0, 100, 100), sof(0xc0, 60000, 60000))), (e) => { assert.equal(e.code, 'unreadable', e.message); plain(e); return true; });
+  assert.throws(() => checkPicture(jpeg(sof(0xc3, 100, 100), sof(0xc0, 60000, 60000))), (e) => { assert.equal(e.code, 'unreadable', e.message); plain(e); return true; });
+  assert.deepEqual(checkPicture(jpeg(sof(0xc2, 100, 80))), { kind: 'jpeg', width: 100, height: 80 }, 'a progressive JPEG with one frame is fine');
+});

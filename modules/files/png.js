@@ -24,21 +24,26 @@ export function encodePng({ width, height, channels, data }) {
 
 const paeth = (a, b, c) => { const p = a + b - c; const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; };
 
-/** PNG bytes -> { width, height, channels, data }, or null for a kind this reader does not take (16-bit, interlaced, 1-4 bit). */
-export function decodePng(bytes, { maxBytes = 512 * 1024 * 1024 } = {}) {
+/**
+ * PNG bytes -> { width, height, channels, data }, or null for a kind this reader does not take (16-bit, interlaced, 1-4 bit),
+ * for a header that is not the one a size check reads (IHDR not the first chunk, or a second IHDR), and for more than
+ * maxPixels dots. Every limit is checked before anything is inflated or allocated.
+ */
+export function decodePng(bytes, { maxPixels = 40_000_000 } = {}) {
   const b = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
   if (b.length < 33 || !b.subarray(0, 8).equals(SIG)) return null;
   let off = 8; let ihdr = null; let plte = null; let trns = null; const idat = [];
   while (off + 8 <= b.length) {
     const len = b.readUInt32BE(off); const type = b.toString('ascii', off + 4, off + 8); const data = b.subarray(off + 8, off + 8 + len);
-    if (type === 'IHDR') ihdr = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], color: data[9], interlace: data[12] };
+    if ((off === 8) !== (type === 'IHDR')) return null;   // the header is the first chunk, and there is only one
+    if (type === 'IHDR') { if (len !== 13) return null; ihdr = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], color: data[9], interlace: data[12] }; }
     else if (type === 'PLTE') plte = data; else if (type === 'tRNS') trns = data; else if (type === 'IDAT') idat.push(data); else if (type === 'IEND') break;
     off += 12 + len;
   }
   if (!ihdr || ihdr.depth !== 8 || ihdr.interlace) return null;
   const inCh = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ihdr.color]; if (!inCh) return null;
   const { width, height } = ihdr; const row = width * inCh;
-  if ((row + 1) * height > maxBytes) return null;
+  if (!(width > 0 && height > 0) || width * height > maxPixels) return null;
   const raw = zlib.inflateSync(Buffer.concat(idat), { maxOutputLength: (row + 1) * height });
   const out = Buffer.alloc(row * height);
   for (let y = 0; y < height; y++) {

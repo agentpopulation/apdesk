@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache_2.0-6a1fd0"></a>
-  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-e0308c">
+  <img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-e0308c">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/node-22.13%2B-22c58b">
   <img alt="No build step" src="https://img.shields.io/badge/build_step-none-ff8a3d">
   <img alt="Runs on your PC" src="https://img.shields.io/badge/runs-on_your_PC-4f9dff">
@@ -173,7 +173,7 @@ Keys found in the environment when the desk starts are used for that run and are
 - **Spending follows your limits.** Per item, per day and per month. The desk never pays by itself.
 - **Panic** sits at the top right of every screen. One click stops every agent, job and browser. Nothing runs again until you press Resume.
 - **Offline means offline.** Switch Online off and the desk itself refuses every outside call: search, browsing, mail and every online model. Only Ollama and model servers on your own network are used.
-- **Your browser only.** The first browser that opens a fresh desk is remembered. Any other browser must type a six-digit code shown in the desk's own window.
+- **Your browser only.** A browser is paired by the AP Desk icon you click (a one-time link kept in the data folder, readable only by your account) or by the six-digit code shown in the desk's own window or in Settings › Security. Another program that asks for the desk first gets only the pairing page.
 - **A guard for hidden instructions.** Text from web pages and files is marked as untrusted before a model sees it, so a page cannot quietly give orders to your agents.
 
 ## 🧩 The 38 modules
@@ -229,13 +229,14 @@ Keys found in the environment when the desk starts are used for that run and are
 
 ## 📏 Honest status
 
-This is version **0.3.0**. We only state what was measured, with the date.
+This is version **0.3.1**. We only state what was measured, with the date.
 
 | What was measured | Result | When |
 |---|---|---|
-| Automated tests (`npm test`), Linux x64, Node 22 | 1,556 of 1,557 passed in the full run; the one that failed still expected the old list of Windows shortcuts, was corrected, and its file then passed when run again (20 of 20) | 4 Dec 2026 |
+| Automated tests (`npm test`), Linux x64, Node 22 | 1,597 of 1,599 passed in the full run; the two that failed were Network tests built on the old, looser address check, were corrected, and the Network and Search tests then passed when run again (124 of 124) | 4 Dec 2026 |
 | Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 47 places opened, 0 with problems | 4 Dec 2026 |
 | New in 0.3.0, one real ask each on a free model: a company brief of a small company site, a people search on test pages with a planted false name, and the tool-less summary of a hostile mail from a sender not on the allowed list | The brief and the people search kept only what the pages said and left the planted name out; the mail summary gave who wrote, dates, amounts and files, reported the planted instruction as something the mail asks, and passed no raw text on. Scored by the builders, not by an independent tester | 4 Dec 2026 |
+| Hostile review of the new parts of 0.3.0 (mail, attachments and scans, contacts from mail, people search and news, Sign in with Microsoft, installer and save folder): six reviewers, every finding checked by a second reader | 22 weak spots stood (2 serious, 12 medium, 8 small), 2 refuted; closed in 0.3.1 except the parts listed in the changelog. The corrections were checked by the builders, not yet tried again by the reviewers | 4 Dec 2026 |
 | New features of 20–21 Nov, tried on a real desk with free models (first chat, Bench, Finder, APIs, Tables, CRM, advisors, Doctor, Network) | 9 passed, 8 partial, 1 failed of 19, then corrected and re-checked | 21 Nov 2026 |
 | Independent test of the desk on real free models, as a first-time small business owner (version 0.2.0) | 21 passed, 18 partial, 4 failed, 1 not checked of 44; the 4 failures and several partials were corrected in 0.2.1, not yet re-tested | 24 and 25 Nov 2026 |
 | Independent test of the CRM through the screen (version 0.2.0; the same test scored 18 passed, 19 partial, 13 failed on 0.1.1) | 47 passed, 3 partial, 0 failed of 50; the 3 partials were corrected in 0.2.1, not yet re-tested | 24 and 25 Nov 2026 |
@@ -255,7 +256,9 @@ The ask that was not checked needs a local model through Ollama, which the test 
 **Known limits today**
 
 - **New in 0.3.0 and not yet tried for real.** Mail was checked against stand-in mail servers, not a real Gmail, Zoho or Outlook mailbox, and Sign in with Microsoft against a stand-in for Microsoft. Reading a scan was not tried with a real picture model. The new installer screen, the Desktop icons and the icon by the clock were not run on Windows, and the Linux launcher was not tried on a real desktop. The company brief, the people search and the mail tools had one real ask each on a free model.
-- **Outlook / Microsoft 365 needs your own free Microsoft app registration.** The Mail accounts form shows the steps. A work account's admin may have switched off the mail access it needs.
+- **Outlook / Microsoft 365 needs your own free Microsoft app registration.** The Mail accounts form shows the steps. A work account's admin may have switched off the mail access it needs. Senders on these accounts always show as "not confirmed", because Microsoft's check line does not name its server: agents get summaries of that mail only, and no contact is added from it.
+- **A sender is "confirmed" only after the Sender check is set.** Gmail is known already. For other mailboxes, save the server name the desk suggests under Settings › Mail accounts › Sender check.
+- **Opening the desk the first time goes through the AP Desk icon.** The icon carries a one-time link; a browser that just types the address gets a page that says which icon to click or where the code is. This was not run on Windows.
 - **Papers (NDA, MoU, proposal, contract) come only from your own templates.** The desk fills in names and dates, saves a DRAFT, offers no legal text and gives no legal advice.
 - **The models in Models › Downloads are listed, not tried.** Sizes, licences and dates are from their makers' pages as read on the date shown on each row.
 - **No run has passed all 17 asks yet.** See the three above.
@@ -269,7 +272,7 @@ The ask that was not checked needs a local model through Ollama, which the test 
 - **The code sandbox is not isolation** unless Docker is installed. Code you approve can read files on your PC, including the desk's own database. Its approval card says so, and the Code module is off until you switch it on.
 - **A lead search lists some leads as "not checked".** Checked leads come first: a page it read places the company in your country and says it sells what you asked about. The rest are labelled "Country: not checked" or "What it sells: not checked". Some of those will be real fits.
 - **After Panic, a module's own timer keeps ticking.** Everything it tries through the desk's doors is refused while halted.
-- **Behind a proxy, the desk may not reach the internet.** The desk's own web calls (updates, downloads, model calls) do not read a proxy setting, and the Windows step that fetches Node.js does not read the Windows proxy. The failure message can then point at your internet, which works in your browser. Seen in a code review on 22 Nov 2026; not tried on a proxied network.
+- **Behind a proxy, the desk may not reach the internet.** The desk's own web calls (updates, downloads, model calls) do not read a proxy setting, and the Windows step that fetches Node.js does not read the Windows proxy. The failure message can then point at your internet, which works in your browser. Seen in a code review on 22 Nov 2026; not tried on a proxied network. From 0.3.1, pages read for agents are refused with "the address could not be checked" on a PC that reaches the internet only through a proxy.
 - **Approving from your phone was not tried on a real phone.** It was checked with tests and a probe on one computer on 24 Nov 2026. It is off until you switch it on.
 - **A module you add runs with the desk's own powers.** The check reads its files and refuses what it can see; it cannot prove code is harmless. Add a module only from someone you would run a program from. "Write the rest with a model" in Build your own module has not yet produced an accepted module on a free model in our runs.
 - **A plain fact an agent chooses to remember is kept without asking.** Standing instructions, repeating schedules and changes to customer records always ask.

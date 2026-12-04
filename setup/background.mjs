@@ -83,9 +83,9 @@ export async function runDesk({ log = rollingLog(path.join(DATA, 'desk.log')), m
   }
 }
 
-// cmd.exe /s /c ""file" args": the outer quotes are taken off as they are, so a folder name with spaces or
-// brackets in it reaches the .bat file whole.
-const batLine = (file, args) => ['/d', '/s', '/c', `""${file}" ${args}"`];
+// cmd.exe runs the .bat file by a short path from the AP Desk folder (its working folder): the folder's own name is
+// never in the command line, where cmd would read its signs (and, percent, caret, brackets) as part of the command.
+const batLine = (rel, args) => ['/d', '/c', `call ${rel} ${args}`];
 const SELF = fileURLToPath(import.meta.url);
 const CHECK = path.join(ROOT, 'setup', 'check.mjs');
 const has = (t) => onPath(t);
@@ -96,24 +96,28 @@ export const realShell = {
   claim: () => claimStart(DATA),
   release: () => releaseStart(DATA),
   tray: (env) => startTray({ env }),
-  // Windows: the desk's own window (open.bat). Linux and macOS: the default browser, once the desk answers.
+  // Windows: the desk's own window (open.bat). Linux and macOS: the default browser, once the desk answers, with the
+  // desk's one-time link when it has one (check.mjs link), so the browser the owner clicked open is the one paired.
   open: (what, env) => {
-    if (process.platform === 'win32') { spawnSync('cmd.exe', batLine(path.join(ROOT, 'setup', 'open.bat'), what), { cwd: ROOT, env, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }); return; }
+    if (process.platform === 'win32') { spawnSync('cmd.exe', batLine('setup\\open.bat', what), { cwd: ROOT, env, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }); return; }
     if (what !== 'desk') { say('AP Desk is starting. It opens in your browser in a moment.'); return; }
     const opener = process.platform === 'darwin' ? 'open' : 'xdg-open';
-    spawn(opener, [`http://127.0.0.1:${env.APD_PORT}/`], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+    const link = String(realShell.check('link', env).stdout || '').trim();
+    const url = link.startsWith(`http://127.0.0.1:${env.APD_PORT}/`) ? link : `http://127.0.0.1:${env.APD_PORT}/`;
+    spawn(opener, [url], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
   },
   runner: (env) => { spawn(process.execPath, [SELF, 'run'], { cwd: ROOT, env, detached: true, stdio: 'ignore', windowsHide: true }).unref(); },
   // Windows: start.bat in its own window that says what it does, and why it stopped. Linux and macOS have no window
   // to give from a launcher, so a desktop notice says where to look.
   visible: (args) => {
-    if (process.platform === 'win32') { spawn('cmd.exe', batLine(path.join(ROOT, 'start.bat'), args), { cwd: ROOT, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref(); return; }
+    if (process.platform === 'win32') { spawn('cmd.exe', batLine('.\\start.bat', args), { cwd: ROOT, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref(); return; }
     say('AP Desk could not start from here. Run start.sh in its folder: its window says why.');
   },
 };
 
 // One start at a time: a second click while the first start is under way does not start a second desk. The claim is
-// a file in data that names when it was made; one older than two minutes is from a start that died, and is taken over.
+// a file in data that names when it was made; one older than two minutes is from a start that died, and is taken over,
+// and so is one dated later than now (the clock was set back since), so it can never block starts for good.
 export const CLAIM_MAX = 120000;
 export function claimStart(data = DATA, { now = Date.now() } = {}) {
   const f = path.join(data, 'start.claim');
@@ -121,7 +125,7 @@ export function claimStart(data = DATA, { now = Date.now() } = {}) {
   catch (e) {
     if (e.code !== 'EEXIST') return true;                                     // no data folder to hold a claim in: start
     let at = 0; try { at = Number(fs.readFileSync(f, 'utf8')) || 0; } catch {}
-    if (now - at < CLAIM_MAX) return false;
+    if (at <= now && now - at < CLAIM_MAX) return false;                       // one dated in the future (a clock set back) is stale too
     try { fs.writeFileSync(f, String(now)); } catch {}
     return true;
   }

@@ -56,7 +56,7 @@ test('Unix start files keep Unix line endings', () => {
 
 test('start files: the port comes from check.mjs, the update runs only when present, and 75 restarts', () => {
   const bat = read('start.bat'); const sh = read('start.sh');
-  assert.match(bat, /for \/f %%p in \('node "%~dp0setup\\check\.mjs" port'\) do set "APD_PORT=%%p"/);
+  assert.match(bat, /for \/f %%p in \('node setup\\check\.mjs port'\) do set "APD_PORT=%%p"/);
   assert.match(sh, /PORT="\$\(node setup\/check\.mjs port\)" \|\| exit 1/);
   assert.match(sh, /\[ -f setup\/apply-update\.mjs \] && node (--no-warnings )?setup\/apply-update\.mjs/);
   assert.match(bat, /if "%RC%"=="75" goto :run/); assert.match(sh, /\[ "\$code" = 75 \]/);
@@ -293,7 +293,7 @@ test('no stray console window: start.bat hands off to the hidden runner and prom
   const bat = read('start.bat');
   assert.equal(/closes when/i.test(bat), false, 'no message promises to close a window the script does not own');
   assert.match(bat, /node "%~dp0setup\\background\.mjs" %BG%/);
-  assert.ok(bat.indexOf('if "%MODE%"=="background" goto :background') < bat.indexOf('call "%~dp0setup\\open.bat" starting'), 'background mode does not open a second start page');
+  assert.ok(bat.indexOf('if "%MODE%"=="background" goto :background') < bat.indexOf('call setup\\open.bat starting'), 'background mode does not open a second start page');
   for (const rel of BATS) assert.equal(/closes when/i.test(read(rel)), false, `${rel}: no window-closing promise`);
   const bg = read('setup/background.mjs');
   assert.match(bg, /cmd === 'open'[\s\S]*?'launch'[\s\S]*?detached: true, stdio: 'ignore', windowsHide: true/);
@@ -351,4 +351,32 @@ test('console fallback: /console, answers on the command line, or no browser; th
   const viaPage = await main([], { page: async () => ({ ok: true, dir: 'x' }) }); assert.deepEqual(viaPage, { ok: true, dir: 'x' });
   for (const l of BANNER) assert.equal(/[^\x20-\x7e]/.test(l), false);
   assert.match(read('install.bat'), /install\.bat \/console/); assert.match(read('install.bat'), /node "%~dp0setup\\install\.mjs" %\*/);
+});
+
+test('a folder or user name with & % ^ ! brackets or spaces never runs a command or breaks the start (read here, not run on Windows)', () => {
+  // cmd reads a line in two passes: %...% first, then quotes switch the special signs (& | < > ^) off and on. So a path
+  // from %~dp0 must begin inside quotes. And a line that is read a second time (call, for /f, cmd /c) must not hold
+  // the path at all: the second read takes a percent sign away and doubles a caret, and cmd /c may take the quotes off.
+  const quotedAt = (line, i) => { let q = false; for (let k = 0; k < i; k++) if (line[k] === '"') q = !q; return q; };
+  for (const rel of BATS) {
+    for (const line of codeLines(read(rel))) {
+      for (const m of line.matchAll(/%~[a-z]*[0-9]/gi)) assert.ok(quotedAt(line, m.index), `${rel}: ${m[0]} begins inside quotes in: ${line}`);
+    }
+  }
+  // the files the owner clicks: no path in a line that is read twice, and every file named by a short path is there
+  for (const [rel, base] of [['start.bat', ''], ['stop.bat', ''], ['setup/open.bat', ''], ['install.bat', ''], ['uninstall.bat', ''], ['setup/setup.bat', ''], ['setup/reinstall.bat', '']]) {
+    for (const line of codeLines(read(rel))) {
+      const twice = /(^|\s)(call|for \/f|cmd(\.exe)? [^"]*\/c)\s/i.exec(line); if (!twice) continue;
+      const again = line.slice(twice.index);                                   // what is read the second time
+      assert.equal(/%~[a-z]*[0-9]/i.test(again), false, `${rel}: no folder path in a line read twice: ${line}`);
+      for (const m of line.matchAll(/(?:^|[\s'])((?:\.\\)?(?:setup\\)?[\w-]+\.(?:bat|mjs))\b/gi)) assert.ok(fs.existsSync(path.join(ROOT, base, ...m[1].split('\\'))), `${rel}: ${m[1]} is there`);
+    }
+    // a line that runs from a short path needs the folder to be the AP Desk folder first
+    const raw = read(rel); const cd = raw.search(/^cd \/d "%~dp0(\.\.)?"\r$/m);
+    const first = raw.search(/^.*(call|for \/f) .*setup\\/m);
+    if (first >= 0) assert.ok(cd >= 0 && cd < first, `${rel}: cd to the AP Desk folder before a short path is used`);
+  }
+  // the one line from before: the path closed the quote and an & in it ran the rest as a command
+  assert.equal(read('start.bat').includes('cmd /c "node "'), false);
+  assert.match(read('start.bat'), /^if "%OPEN%"=="yes" start "" \/min cmd \/d \/c call setup\\open\.bat desk wait\r$/m);
 });

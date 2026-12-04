@@ -56,7 +56,7 @@ export async function activate(ctx) {
         const trusted = ours || !!trustAll;
         const db = restoreDatabase(ctx.db, opened.dbFile, { trusted, withKeys: !!opened.manifest.includeKeys });
         const files = restoreWorkspace({ fromDir: opened.workspaceDir, workspace: ctx.workspace, wipeExtra: !!wipeExtra, binDir: path.join(ctx.dataDir, 'bin') });
-        ctx.db.run('INSERT INTO activity (at, agent_id, action, title, how, detail) VALUES (?, ?, ?, ?, ?, ?)', new Date().toISOString(), null, 'backup.restore', `Restored the backup ${path.basename(zipPath)}${ours ? '' : ' (from elsewhere)'}`, 'owner', `${Object.keys(db.tables).length} tables, ${files.copied} files${db.heldBack.length ? '; held back: ' + db.heldBack.join('; ') : trusted && !ours ? '; everything brought in: you trusted where it came from' : ''}`);
+        ctx.db.run('INSERT INTO activity (at, agent_id, action, title, how, detail) VALUES (?, ?, ?, ?, ?, ?)', new Date().toISOString(), null, 'backup.restore', `Restored the backup ${path.basename(zipPath)}${ours ? '' : ' (from elsewhere)'}`, 'owner', `${Object.keys(db.tables).length} tables, ${files.copied} files${files.skippedLinks ? ` (${files.skippedLinks} not written: a link stands in their place)` : ''}${db.heldBack.length ? '; held back: ' + db.heldBack.join('; ') : trusted && !ours ? '; everything brought in: you trusted where it came from' : ''}`);
         ctx.events.emit('backup', { restored: path.basename(zipPath) });
         ctx.log('restored', path.basename(zipPath));
         ctx.requestRestart('restore');
@@ -159,7 +159,7 @@ export async function activate(ctx) {
     }));
     if (r.unchanged) return ctx.json(res, { ...r, restarting: false });
     ctx.db.run('INSERT INTO activity (at, agent_id, action, title, how, detail) VALUES (?, ?, ?, ?, ?, ?)', new Date().toISOString(), null, 'backup.folder', 'The folder for your files was changed', 'owner',
-      r.copied ? `${r.copied.files} files copied and compared; the old folder was left as it was` : 'Switched without copying; the old folder was left as it was');
+      r.copied ? `${r.copied.files} files copied and compared${r.copied.links ? `; ${r.copied.links} links not copied (links are never followed)` : ''}; the old folder was left as it was` : 'Switched without copying; the old folder was left as it was');
     ctx.events.emit('backup', { folder: true });
     ctx.log('files folder changed', r.copied ? r.copied.files + ' files copied' : 'no copy');
     ctx.requestRestart('folder');

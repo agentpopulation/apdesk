@@ -9,7 +9,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawnSync } from 'node:child_process';
 import { look, detect, deskFacts, intro, heading, stepLine, stopLine, endPanel, endMenu } from './visual.mjs';
 import { quietRun, consoleAsk } from './install.mjs';
-import { stopDesk, deskStatus } from './check.mjs';
+import { stopDesk, deskStatus, deskLink } from './check.mjs';
 import { onPath } from './tray.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const FILE = 'apdesk.desktop';
@@ -136,7 +136,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await endMenu({ ask: consoleAsk, say: console.log, st, url,
       launch: () => spawnSync(process.execPath, [path.join(ROOT, 'setup', 'background.mjs'), 'open'], { cwd: ROOT, stdio: 'ignore' }),
       running: async () => (await deskStatus()).running,
-      openUi: () => !spawnSync(opener, [url], { stdio: 'ignore', timeout: 15000 }).error });
+      openUi: async () => !spawnSync(opener, [await deskLink()], { stdio: 'ignore', timeout: 15000 }).error });   // the one-time link the first time: this browser is paired
   }
   process.exit(0);
 }

@@ -86,3 +86,21 @@ test('a step whose file was moved or deleted is marked, so the page says so inst
     assert.deepEqual(out.map(s => s.fileGone), [false, true, undefined]);
   } finally { d.close(); }
 });
+
+test('a value from records or mail is put in as plain words: no link, no heading, no bold, cut to length, no control signs', async () => {
+  const { blocksOf, docDocx } = await import('../office/make.js');
+  const JSZip = (await import('jszip')).default;
+  const evil = 'Ravi Kumar [(review and e-sign here)](https://evil.example/sign) <https://evil.example/a> www.evil.example ravi@evil.example **now**';
+  const r = fillTemplate('This NDA is between us and {{their_contact}}.\n\n{{their_company}}', { their_contact: evil, their_company: '# Acme‮\u0007 Tools\n- one' });
+  const blocks = blocksOf(r.text);
+  const runs = blocks.flatMap(b => b.runs || []);
+  assert.ok(runs.length && runs.every(x => !x.link && !x.bold && !x.italic), 'no run is a link or a mark');
+  assert.ok(blocks.every(b => b.type === 'p'), 'a value never makes a heading or a list');
+  const words = runs.map(x => x.text).join('');
+  assert.ok(words.includes('Ravi Kumar [(review and e-sign here)](https://evil.example/sign)'), 'printed as written');
+  assert.ok(words.includes('# Acme Tools - one') && !/[‮\u0007]/.test(words), 'control signs out, one line');
+  const zip = await JSZip.loadAsync(await docDocx({ title: 'NDA', markdown: r.text }));
+  assert.ok(!(await zip.file('word/_rels/document.xml.rels').async('string')).includes('evil.example'), 'the Word file holds no link out');
+  assert.equal(fillTemplate('{{x}}', { x: 'a'.repeat(5000) }).text.length, 200, 'cut to a sane length');
+  assert.deepEqual(fillTemplate('{{x}}', { x: '\u0000\u0007 ' }).blanks, ['x'], 'a value of control signs only is a blank');
+});

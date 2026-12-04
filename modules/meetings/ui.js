@@ -297,8 +297,8 @@ export const pages = {
           return h('label', { class: 'mt-it' }, c, h('div', null, h('span', { class: 'w' }, d.text), ...fromLines(d)));
         })) : h('p', { class: 'sub' }, emptyText));
         const dTicks = []; const qTicks = [];
-        out.push(list('Decisions', n.decisions, 'No decisions are listed. Either the model listed none or the check left them out: read the meeting text below.', dTicks, kept.d));
-        out.push(list('Open questions', n.questions, 'No open questions are listed. Either the model listed none or the check left them out: read the meeting text below.', qTicks, kept.q));
+        out.push(list('Decisions', n.decisions, n.none?.decisions || 'No decisions are listed.', dTicks, kept.d));
+        out.push(list('Open questions', n.questions, n.none?.questions || 'No open questions are listed.', qTicks, kept.q));
         const picked = (arr) => arr.filter(([, c]) => c.checked).map(([i]) => i);
         // people and firms; the follow-up goes to the people he ticks
         const pTicks = n.people.map(p => { const c = tickBox(kept.p, p, 'Tick ' + p); return [p, c]; });

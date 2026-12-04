@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { now } from './storage.js';
 import { inSpace, boundToSpace } from './space-context.js';
 import { plainFailure } from './model-door.js';
+import { publicFetch } from '../../modules/search/pinned.js';
 
 // Modules that ship with the desk and need the plain database door: Backup copies and restores every table, Vault
 // shows the owner his saved keys and logins. Named here, in the core, so a manifest cannot claim it.
@@ -268,7 +269,8 @@ export class Modules {
       activity: (title, detail) => core.approval.activity({ action: 'module.' + id, title: String(title || '').slice(0, 300), how: id, detail: detail ? String(detail).slice(0, 1000) : null }),
       /** After a restore: stop cleanly and start again (start.bat restarts the desk on exit code 75). Owner actions only. */
       requestRestart: (reason) => core.restart?.(reason || id),
-      async fetch(url, init = {}) {
+      /** init.publicOnly: a page read for an agent; it connects only to a public address, the one it checked (search/pinned.js). */
+      async fetch(url, { publicOnly = false, ...init } = {}) {
         const u = new URL(String(url));
         const local = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(u.hostname);
         if (local && String(u.port || (u.protocol === 'https:' ? 443 : 80)) === String(core.port)) throw Object.assign(new Error('Agents cannot call the desk itself.'), { code: 'forbidden' });
@@ -277,7 +279,7 @@ export class Modules {
         if (core.panic.halted) throw Object.assign(new Error('Everything is stopped. Press Resume first.'), { code: 'halted' });
         // a custom module reaches only the hosts its module.json names ("*" for addresses the owner types in)
         if (m.custom && !hostDeclared(m.hosts, u.hostname)) throw Object.assign(new Error(`${m.name} may reach only the addresses its module.json names; ${u.hostname} is not one of them.`), { code: 'host_not_listed' });
-        return fetch(u, { ...init, signal: core.panic.child(init.signal) });
+        return (publicOnly ? publicFetch : fetch)(u, { ...init, signal: core.panic.child(init.signal) });
       },
     };
     // The Module Store's own door to the module folder (contracts/MODULES.md, "Custom modules"). Only the built-in Store.
