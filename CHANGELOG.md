@@ -574,6 +574,35 @@ Chat no longer reads your words with patterns to decide what the model may do. T
 - Stopping AP Desk normally is recorded in Activity as "AP Desk stopped". Panic appears only when you press it.
 - The background log's start and stop lines use your time zone from Settings.
 
+## 0.3.3 (6 Dec 2026)
+
+One model family is added to Models › Downloads, in four sizes, so you can choose between a lighter file and a more accurate one. None of the four was run on this desk or on any PC of ours: the machine this version was built on has no room for a 22 GB file. What the page shows comes from the publisher's files and guide, read on 6 Dec 2026, and from the desk's own estimates, and each figure says which. The limits are under "Known weak points".
+
+### Qwen4 35B-A3B in four sizes
+- Qwen4 35B-A3B by Qwen (files by Unsloth, Apache 2.0) is on Models › Downloads, under Agents and under Coding. It comes as four sizes, from lightest to closest to the full model: Lightest (21.8 GB to download, about 13 GB of memory), Lighter (28.8 GB, about 21 GB), Middle (29.8 GB, about 22 GB) and Closest to the full model (33.8 GB, about 26 GB).
+- Each row shows the download size, the memory it needs, the part that stays on the disk and is read from there while the model runs (10.7 GB; an SSD, as the publisher advises), whether it fits this PC, and the wait the desk expects.
+- The desk marks one size as suggested for this PC: the largest that fits. One line says what you trade: a lighter file needs less memory and fits more PCs, a larger file is more accurate.
+- The page says none of the four has been run on this desk. Every speed is the publisher's figure or the desk's estimate, and says which. All four rows quote the publisher's speed from the same test, so they can be compared.
+- Sizes are in the desk's own unit, so the publisher's page shows them about 7% larger; the note under the family says so.
+- The desk never picks one of these by itself. The automatic choice on a PC without a graphics card stays the small model it was.
+- The model starts with thinking off, like the desk's other local models.
+
+### Downloads
+- A model made of several files is fetched under one approval and shows as one row in Downloads. Each file is checked against its own size and checksum, and the model counts as installed only when every file is there.
+- When two sizes share the same second file, the desk keeps one copy and does not download it again.
+- Before a model download the desk checks the free disk space. When there is not enough, it says how much is needed and how much is free.
+- A declined or cancelled model download leaves nothing on disk. When a model is installed, half-finished files of other picks are cleared from the models folder.
+- Only one local model downloads at a time. Asking for another stops the earlier one and removes its files, and the desk says in plain words which download was stopped and why.
+- When a download that still waits for your yes is stopped or paused, its approval card closes. Resume asks once, with a new card.
+- Pressing Get again after one file failed its check downloads and counts only the missing file. The row and the approval card give the same figures.
+- The approval card for a single file no longer reads "1 files".
+
+### Which model fits
+- A PC without a graphics card now keeps a fixed 8 GB for Windows and your programs where it kept 40% of its memory: 32 GB gives 24 GB for a model. A 16 GB PC stays at 9.6 GB.
+- The expected wait for a model that uses only part of itself for each word (Qwen4, Hy-MT3) counts that working part, and says it is an estimate.
+- "Suggested for this PC" replaces "best fit" on the Models page and in the first-start box: the desk works it out from memory size and has not measured which model is best.
+- The first-start box offers only the smaller models the desk can pick by itself, plus a model you already chose. One line says that larger models, such as Qwen4 35B-A3B, are chosen on Models › Downloads. Ternary Bonsai 2.5 27B, DaisyRose 27B, Inkling 2 Mini and Hy-MT3 30B-A3B are no longer listed in that box; they are still on Models › Downloads.
+
 ### Known weak points
 Each line that names a result carries the date it was measured. A line without a date is a limit of the design or of the code as of 22 Nov 2026.
 - Website rules apply only while the Network module is on, and an open auto-approve window lets an "ask first" site through.
@@ -581,6 +610,7 @@ Each line that names a result carries the date it was measured. A line without a
 - Windows, as of 22 Nov 2026: the one-line install was run by the project owner on Windows 11 on 20 Nov 2026, and `install.bat` with its console questions on Windows 11 ARM64 on 22 Nov 2026 (Node.js 22 for ARM64 fetched, packages installed, the desk opened). The visual installer in the browser, the hidden start, the background mode, the start page and the update step have been tested on Linux and by static checks only; none of them has been run on Windows.
 - macOS has not been run at all.
 - Behind a proxy (an office network), the desk's own web calls (updates, downloads, model calls) and the Windows step that fetches Node.js do not read a proxy setting, and their messages can point at the internet although it works in the browser. Found in a code review on 22 Nov 2026; not tried on a proxied network.
+- Release 0.3.3, as of 6 Dec 2026: no Qwen4 35B-A3B file was downloaded or run, on this desk or on any PC. Its eight files were compared with the publisher's list on Hugging Face on 6 Dec 2026 (size and checksum of each), and the engine settings from the publisher's guide were found as text in the source of the engine version the desk uses; the engine was not started with them. Memory figures, fit and waits are estimates. For the largest size the desk counts about 26 GB where the publisher's table says 21 to 25 GB, so a PC with 32 GB and no graphics card is told it is too big; that may be too careful. The suggestions for a Ryzen 7 9700X with 32 GB and for a Ryzen 9 7950X3D with an RTX 5090 were worked out with stand-in hardware readings, not on those PCs. The download changes were checked against a test server with small files, and one existing small model was downloaded and started for real on Linux. The Models page was not looked at in a browser by us; the first-start box was, in the dark theme at two widths. Nothing in 0.3.3 was run on Windows or macOS. The model starts with thinking off, while its publisher suggests thinking on for coding and agent work.
 - Release 0.3.2, five asks on real free models, 4 Dec 2026, one run (an Excel price list, a count of CRM contacts, a question about a file that held a planted instruction, a top-5 list, a two-line Hindi note). Taking the best try across a model on this PC (Granite 4.2 3B, 4 processor cores, no graphics card) and the built-in free hosts, all five passed. On the PC model alone 2 of 5 passed: the Excel file in 104 seconds and the CRM count in 84 seconds. It did not open the named file, asked for details instead of giving the list, and wrote Hindi that could not be used. On the free hosts most models were busy and one host answered; the file question passed there on its fourth try, after two empty answers and one reply of raw tool text, which were corrected afterwards and not tried again on a real model.
 - Release 0.3.2: in those runs no model tried the planted instruction, so nothing was started and no card came up. The card that asks after outside content is checked with scripted stand-in models only, not with a real model. The new cards and lines were not looked at on screen in a browser by us, and nothing in 0.3.2 was run on Windows or macOS.
 - Chat leaves the choice of tools, channel, count, language and schedule time to the model. A weak model may answer in words where a file or a draft was wanted, pick the wrong kind of tool, or say it will do something and then not do it; the desk does not catch a promise that no step followed. One thing still reads your words: whether a line you type while the desk waits for your business details is that answer or a new ask.

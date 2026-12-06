@@ -352,7 +352,7 @@ export async function activate(ctx) {
     const currency = rates[want] ? want : 'USD';   // a currency without a known rate: the list price as it was written
     const files = ctx.modules.api('files');
     const names = (o.models || []).map(m => m.name);
-    const joined = joinFit(loadCategories(), { budgetGb: h.budgetGb, ocrDoor: typeof files?.ocr === 'function', installed: names, rate: rates[currency] || 1, wait: (gb) => hw.answerWait(gb, h) });
+    const joined = joinFit(loadCategories(), { budgetGb: h.budgetGb, ocrDoor: typeof files?.ocr === 'function', installed: names, rate: rates[currency] || 1, wait: (gb, moe) => hw.answerWait(gb, h, moe ? { moe } : undefined) });
     return { ...joined, currency, online: S('online') !== false, hardware: { line: h.line, budgetGb: h.budgetGb }, ollama: { ok: !!o.ok, models: names }, ocr: { door: typeof files?.ocr === 'function', model: S('ocr.model') || '' } };
   }
 

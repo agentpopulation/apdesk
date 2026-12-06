@@ -1,11 +1,12 @@
 // Downloads by category: loads categories.json, drops any pick that breaks the rules (with a log line), and joins in what
 // this PC can hold, whether the desk can fetch it, and prices in the owner's currency. No pick here was tried on this desk.
 import fs from 'node:fs';
-import { fitsGb } from './hardware.js';
+import { fitsGb, workingGb } from './hardware.js';
 import { UNSAFE_NAME } from './catalog.js';
 import PINS from './local-engine.json' with { type: 'json' };
 /** The files the desk's own engine (llama.cpp) can fetch: a pick's "engine" names one. A file not pinned there stays link-only. */
 const ENGINE_IDS = new Set(PINS.models.list.map(m => m.id));
+const PIN = new Map(PINS.models.list.map(m => [m.id, m]));
 
 export const USES = ['works', 'after-build', 'download-only', 'link-only'];
 /** Words the desk never prints about a model without a test of its own. */
@@ -58,7 +59,8 @@ function price(p, rate) {
 }
 
 /** What this PC and this desk make of each pick: fits, installed, the use today and whether a Download button is right.
- *  wait: (gb) => { usable, line }, the expected wait per answer on this PC (hardware.js answerWait). */
+ *  wait: (gb, moe) => { usable, line }, the expected wait per answer on this PC (hardware.js answerWait). A pick from the
+ *  built-in engine whose pin is a mixture-of-experts model (activeB, totalB) is timed by the share that works for each word. */
 export function joinFit(data, { budgetGb = null, ocrDoor = false, installed = [], rate = 1, wait = null } = {}) {
   const have = new Set([...installed].map(norm));
   const lost = (p) => p.engine && !ENGINE_IDS.has(p.engine);
@@ -73,7 +75,8 @@ export function joinFit(data, { budgetGb = null, ocrDoor = false, installed = []
         const engineId = p.engine && !lost(p) ? p.engine : null;
         // the licence is shown, never a reason to hide or refuse a download: the owner decides
         // fitting in memory is not being usable: the expected wait per answer on this PC (wait(gb), from the hardware scan)
-        const w = fits && typeof wait === 'function' && p.gb != null ? wait(p.gb) : null;
+        const pin = engineId ? PIN.get(engineId) : null; const moe = pin?.activeB && pin?.totalB ? { activeB: pin.activeB, totalB: pin.totalB } : null;
+        const w = fits && typeof wait === 'function' && p.gb != null ? (moe ? wait(workingGb(pin), moe) : wait(p.gb)) : null;
         return { ...p, use: u, fits, installed: isIn, usable: w ? w.usable : null, waitLine: w?.line || null, canDownload: p.kind === 'ollama' && u !== 'link-only' && fits !== false && !isIn,
           engineId, canEngine: !!engineId && u !== 'link-only' && fits !== false };
       }),

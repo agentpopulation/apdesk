@@ -41,6 +41,7 @@ export class Downloads {
     this.live = new Map();      // id -> { ac, speed: [{ t, n }] } for the transfers running in this process
     this.blocks = new Map();    // kind -> reason: downloads of this kind may not run (the local engine is switched off)
     this.waiters = new Map();   // id -> [resolve]
+    this.asking = new Map();    // id -> AbortController of the approval card a waiting download has open
     this.lastEmit = new Map();
     // After a restart: a transfer that was running is queued again (its half file is resumed or restarted cleanly);
     // an approval that was still waiting ended with the old process, so the owner is asked again when he resumes it.
@@ -127,26 +128,38 @@ export class Downloads {
     const y = Object.values(STANDING).find(x => x.marker === d.approvalId);
     return d.kind === y.kind && this.settings.get(y.setting) === true;
   }
+  /** One file, or files: [{ url, size, sha256, to }] for one thing made of several files (a model in two parts): one
+   *  approval and one row for all of them, each file checked against its own size and SHA-256. */
   check(spec) {
     const fail = (m) => { throw Object.assign(new Error(m), { status: 400, code: 'bad_download' }); };
     const title = String(spec?.title || '').trim(); if (!title) fail('A download needs a title that says what it is.');
-    let u; try { u = new URL(String(spec.url)); } catch { fail('That is not a web address.'); }
     const allowHosts = Array.isArray(spec.allowHosts) ? spec.allowHosts.map(String) : [];
-    if (!hostAllowed(u.hostname, allowHosts)) fail('The address is not on the list of hosts allowed for this download.');
-    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && LOOP.has(u.hostname))) fail('Downloads use https.');
-    const size = Number(spec.size); if (!Number.isSafeInteger(size) || size <= 0) fail('A download needs its exact size in bytes.');
-    const sha256 = String(spec.sha256 || '').toLowerCase(); if (!/^[0-9a-f]{64}$/.test(sha256)) fail('A download needs its SHA-256.');
-    const to = path.resolve(String(spec.to || ''));
-    if (!this.roots.some(r => insideFolder(to, r) && to !== r)) fail('A download is saved only inside the desk\'s own folder.');
-    return { id: spec.id ? String(spec.id).replace(/[^\w.-]/g, '').slice(0, 60) || null : null, title: title.slice(0, 200), url: u.href, allowHosts, size, sha256, to, kind: String(spec.kind || 'file').replace(/[^\w.-]/g, '').slice(0, 40) || 'file' };
+    const one = (f) => {
+      let u; try { u = new URL(String(f?.url)); } catch { fail('That is not a web address.'); }
+      if (!hostAllowed(u.hostname, allowHosts)) fail('The address is not on the list of hosts allowed for this download.');
+      if (u.protocol !== 'https:' && !(u.protocol === 'http:' && LOOP.has(u.hostname))) fail('Downloads use https.');
+      const size = Number(f.size); if (!Number.isSafeInteger(size) || size <= 0) fail('A download needs its exact size in bytes.');
+      const sha256 = String(f.sha256 || '').toLowerCase(); if (!/^[0-9a-f]{64}$/.test(sha256)) fail('A download needs its SHA-256.');
+      const to = path.resolve(String(f.to || ''));
+      if (!this.roots.some(r => insideFolder(to, r) && to !== r)) fail('A download is saved only inside the desk\'s own folder.');
+      return { url: u.href, size, sha256, to };
+    };
+    const many = Array.isArray(spec.files);
+    if (many && (spec.files.length < 1 || spec.files.length > 16)) fail('A download of several files needs 1 to 16 of them.');
+    const files = (many ? spec.files : [spec]).map(one);
+    if (new Set(files.map(f => f.to)).size !== files.length) fail('Two files of one download cannot be saved in the same place.');
+    const first = files[0];
+    return { id: spec.id ? String(spec.id).replace(/[^\w.-]/g, '').slice(0, 60) || null : null, title: title.slice(0, 200), url: first.url, allowHosts, size: files.reduce((n, f) => n + f.size, 0), sha256: first.sha256, to: first.to, kind: String(spec.kind || 'file').replace(/[^\w.-]/g, '').slice(0, 40) || 'file', ...(many ? { files } : {}) };
   }
   async ask(id) {
     const d = this.get(id); if (!d) return;
-    const r = await this.approval.request({ action: 'install', agentId: d.agentId || null, chatId: d.chatId || null,
-      title: `${d.title} (${sizeText(d.size)})`.slice(0, 300), from: hostOf(d.url), detail: `From ${hostOf(d.url)}. The desk checks the file is the one published before it is used.`,
+    // the card's own stop: cancel() aborts it, so the door closes the card of a download that is no longer wanted
+    const ac = new AbortController(); this.asking.set(id, ac);
+    const r = await this.approval.request({ action: 'install', agentId: d.agentId || null, chatId: d.chatId || null, signal: ac.signal,
+      title: `${d.title} (${sizeText(d.size)})`.slice(0, 300), from: hostOf(d.url), detail: d.files?.length > 1 ? `From ${hostOf(d.url)}, ${d.files.length} files. The desk checks each file is the one published before it is used.` : `From ${hostOf(d.url)}. The desk checks the file is the one published before it is used.`,
       // plain words: the exact size and the SHA-256 are checked by the desk, not read by the owner. The address is kept in
       // the download's own record and fetched from there; what a screen is given names the host only (the detail line)
-      payload: { file: path.basename(d.to), size: sizeText(d.size) } });
+      payload: { file: (d.files || [d]).map(f => path.basename(f.to)).join(', '), size: sizeText(d.size) } }).finally(() => { if (this.asking.get(id) === ac) this.asking.delete(id); });
     const cur = this.get(id); if (!cur || cur.state !== 'waiting') return;      // cancelled meanwhile
     if (r.ok) { this.patch(id, { state: 'queued', approvalId: r.id, reason: null }); this.pump(); return; }
     if (r.reason === 'halted') this.patch(id, { state: 'paused', pausedBy: 'panic', reason: 'Panic stopped this before you allowed it. Press Resume to be asked again.' });
@@ -158,6 +171,7 @@ export class Downloads {
     const d = this.get(id); if (!d) throw notFound();
     if (!['queued', 'running', 'waiting'].includes(d.state)) return this.out(d);
     this.live.get(id)?.ac.abort('paused');
+    if (d.state === 'waiting') this.asking.get(id)?.abort('paused');   // Resume asks again with a new card, so this one closes
     return this.out(this.patch(id, { state: 'paused', pausedBy: 'owner', reason }));
   }
   resume(id) {
@@ -175,8 +189,8 @@ export class Downloads {
     const d = this.get(id); if (!d) throw notFound();
     if (!OPEN.has(d.state)) return this.out(d);
     this.live.get(id)?.ac.abort('cancelled');
-    if (d.state === 'waiting' && d.approvalId == null) { /* the door's card stays; when it is answered, ask() sees the download is gone */ }
-    rmQuiet(d.to + '.part');
+    if (d.state === 'waiting') this.asking.get(id)?.abort('cancelled');   // its card is closed (recorded as stopped), so no dead card stays
+    leftovers(d);
     return this.out(this.finish(id, 'cancelled', 'Cancelled.'));
   }
   /** Stop every download of a kind and keep them from running until unblocked (null). */
@@ -229,42 +243,51 @@ export class Downloads {
     const signal = this.panic.child(ac.signal);
     const live = { ac, speed: [] }; this.live.set(id, live);
     let d = this.patch(id, { state: 'running', reason: null });
-    const part = d.to + '.part';
+    let part = d.to + '.part';
     try {
-      fs.mkdirSync(path.dirname(d.to), { recursive: true });
-      let have = 0; try { have = fs.statSync(part).size; } catch {}
-      if (have > d.size) { rmQuiet(part); have = 0; }
-      const hash = crypto.createHash('sha256');
-      if (have > 0) await hashFile(part, hash, have);                // the half file from before counts toward the checksum
-      const res = await this.open(d, have, signal);
-      let append = have > 0 && res.status === 206;
-      if (append) {
-        const m = /bytes\s+(\d+)-(\d+)?\/(\d+|\*)/i.exec(res.headers.get('content-range') || '');
-        if (!m || Number(m[1]) !== have || (m[3] !== '*' && Number(m[3]) !== d.size)) { try { await res.body?.cancel(); } catch {} throw Object.assign(new Error('The host sent a part that does not fit what is already here.'), { code: 'bad_range' }); }
-      }
-      if (!append) have = 0;                                          // a full answer: start the file again cleanly
-      const h = append ? hash : crypto.createHash('sha256');
-      const len = Number(res.headers.get('content-length'));
-      if (Number.isFinite(len) && len > 0 && have + len > d.size) { try { await res.body?.cancel(); } catch {} throw Object.assign(new Error(`The file is larger than stated (${sizeText(have + len)} instead of ${sizeText(d.size)}), so it was stopped and deleted.`), { code: 'too_large' }); }
-      const out = fs.openSync(part, append ? 'a' : 'w');
-      let done = have; let saved = 0;
-      try {
-        d = this.patch(id, { done, total: d.size });
-        for await (const chunk of res.body) {
-          if (signal.aborted) break;
-          const b = Buffer.from(chunk);
-          if (done + b.length > d.size) throw Object.assign(new Error(`The file grew past its stated size (${sizeText(d.size)}), so it was stopped and deleted.`), { code: 'too_large' });
-          fs.writeSync(out, b); h.update(b); done += b.length;
-          live.speed.push({ t: Date.now(), n: b.length }); if (live.speed.length > 400) live.speed.splice(0, 200);
-          if (Date.now() - saved > 1000) { saved = Date.now(); const cur = { ...d, done }; this.s.kvSet(NS, id, { ...cur, updated: now() }); this.emit(cur, true); }
+      // one file, or each of several in turn: a file already checked in an earlier run of this download is not fetched again
+      const files = d.files || [{ url: d.url, size: d.size, sha256: d.sha256, to: d.to }];
+      let base = 0;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i]; part = f.to + '.part';
+        if (d.files && sizeIs(f.to, f.size) && (i < (d.filesDone || 0) || await sha256Of(f.to) === f.sha256)) { base += f.size; continue; }
+        fs.mkdirSync(path.dirname(f.to), { recursive: true });
+        let have = 0; try { have = fs.statSync(part).size; } catch {}
+        if (have > f.size) { rmQuiet(part); have = 0; }
+        const hash = crypto.createHash('sha256');
+        if (have > 0) await hashFile(part, hash, have);                // the half file from before counts toward the checksum
+        const res = await this.open(d, have, signal, f);
+        let append = have > 0 && res.status === 206;
+        if (append) {
+          const m = /bytes\s+(\d+)-(\d+)?\/(\d+|\*)/i.exec(res.headers.get('content-range') || '');
+          if (!m || Number(m[1]) !== have || (m[3] !== '*' && Number(m[3]) !== f.size)) { try { await res.body?.cancel(); } catch {} throw Object.assign(new Error('The host sent a part that does not fit what is already here.'), { code: 'bad_range' }); }
         }
-      } finally { fs.closeSync(out); }
-      if (signal.aborted) throw Object.assign(new Error('Stopped'), { code: 'aborted' });
-      if (done !== d.size) throw Object.assign(new Error(`The download ended early (${sizeText(done)} of ${sizeText(d.size)}).`), { code: 'short' });
-      const got = h.digest('hex');
-      if (got !== d.sha256) throw Object.assign(new Error('The file did not match its SHA-256, so it was deleted and never used.'), { code: 'bad_checksum' });
-      fs.renameSync(part, d.to);
-      this.finish(id, 'done', null, { done });
+        if (!append) have = 0;                                          // a full answer: start the file again cleanly
+        const h = append ? hash : crypto.createHash('sha256');
+        const len = Number(res.headers.get('content-length'));
+        if (Number.isFinite(len) && len > 0 && have + len > f.size) { try { await res.body?.cancel(); } catch {} throw Object.assign(new Error(`The file is larger than stated (${sizeText(have + len)} instead of ${sizeText(f.size)}), so it was stopped and deleted.`), { code: 'too_large' }); }
+        const out = fs.openSync(part, append ? 'a' : 'w');
+        let done = have; let saved = 0;
+        try {
+          d = this.patch(id, { done: base + done, total: d.size });
+          for await (const chunk of res.body) {
+            if (signal.aborted) break;
+            const b = Buffer.from(chunk);
+            if (done + b.length > f.size) throw Object.assign(new Error(`The file grew past its stated size (${sizeText(f.size)}), so it was stopped and deleted.`), { code: 'too_large' });
+            fs.writeSync(out, b); h.update(b); done += b.length;
+            live.speed.push({ t: Date.now(), n: b.length }); if (live.speed.length > 400) live.speed.splice(0, 200);
+            if (Date.now() - saved > 1000) { saved = Date.now(); const cur = { ...d, done: base + done }; this.s.kvSet(NS, id, { ...cur, updated: now() }); this.emit(cur, true); }
+          }
+        } finally { fs.closeSync(out); }
+        if (signal.aborted) throw Object.assign(new Error('Stopped'), { code: 'aborted' });
+        if (done !== f.size) throw Object.assign(new Error(`The download ended early (${sizeText(done)} of ${sizeText(f.size)}).`), { code: 'short' });
+        const got = h.digest('hex');
+        if (got !== f.sha256) throw Object.assign(new Error('The file did not match its SHA-256, so it was deleted and never used.'), { code: 'bad_checksum' });
+        fs.renameSync(part, f.to);
+        base += f.size;
+        if (d.files) d = this.patch(id, { filesDone: i + 1, done: base });
+      }
+      this.finish(id, 'done', null, { done: base });
       this.log('downloads', 'done', d.title);
     } catch (e) {
       const why = signal.aborted ? String(ac.signal.reason || (this.panic.halted ? 'panic' : 'aborted')) : null;
@@ -282,13 +305,13 @@ export class Downloads {
     } finally {
       signal.release?.();   // the transfer is over: Panic lets go of it
       this.live.delete(id);
-      if (this.get(id)?.state === 'cancelled') rmQuiet(part);
+      if (this.get(id)?.state === 'cancelled') leftovers(d);
       setImmediate(() => this.pump());
     }
   }
   /** GET with redirects followed by hand, each hop checked against the allowed hosts. */
-  async open(d, from, signal) {
-    let url = d.url;
+  async open(d, from, signal, f = d) {
+    let url = f.url;
     const fetcher = this.fetchImpl || globalThis.fetch;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const u = new URL(url);
@@ -300,7 +323,7 @@ export class Downloads {
         if (!loc) throw Object.assign(new Error('The host sent the download on without saying where.'), { code: 'http' });
         url = new URL(loc, u).href; continue;
       }
-      if (res.status === 416 && from > 0) { try { await res.body?.cancel(); } catch {} rmQuiet(d.to + '.part'); return this.open(d, 0, signal); }
+      if (res.status === 416 && from > 0) { try { await res.body?.cancel(); } catch {} rmQuiet(f.to + '.part'); return this.open(d, 0, signal, f); }
       if (!res.ok) { try { await res.body?.cancel(); } catch {} throw Object.assign(new Error(`The host answered HTTP ${res.status}.`), { code: 'http' }); }
       return res;
     }
@@ -337,6 +360,10 @@ export class Downloads {
 function rate(samples) { const t = Date.now(); const recent = samples.filter(s => t - s.t < 5000); if (!recent.length) return 0; const span = Math.max(1, t - recent[0].t) / 1000; return recent.reduce((a, s) => a + s.n, 0) / span; }
 function hostOf(u) { try { return new URL(u).hostname; } catch { return null; } }
 function rmQuiet(f) { try { fs.rmSync(f, { force: true }); } catch {} }
+/** What a cancelled download leaves: its half file; for one of several files, also the files of it already checked. */
+function leftovers(d) { for (const f of d.files || [d]) { rmQuiet(f.to + '.part'); if (d.files) rmQuiet(f.to); } }
+function sizeIs(file, size) { try { return fs.statSync(file).size === size; } catch { return false; } }
+async function sha256Of(file) { const h = crypto.createHash('sha256'); try { await hashFile(file, h, fs.statSync(file).size); } catch { return null; } return h.digest('hex'); }
 function notFound() { return Object.assign(new Error('No such download.'), { status: 404 }); }
 /** Why a download stopped part way, and what to do next: the real reason (not online, no answer, a broken connection). */
 function pausedWhy(e) {

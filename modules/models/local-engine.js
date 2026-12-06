@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { unpack } from './unpack.js';
 import { allowLocalEngine } from '../../app/core/offline.js';
 import { sizeText } from '../../app/core/downloads.js';
-import { answerWait } from './hardware.js';
+import { answerWait, residentGb, workingGb, cpuRoomGb } from './hardware.js';
 import PINS from './local-engine.json' with { type: 'json' };
 
 const NS = 'core.localEngine';
@@ -22,8 +22,8 @@ const DEFAULTS = Object.freeze({ on: true, keepLoaded: false, idleMinutes: 15, c
 const HEALTH_MS = 150000;
 
 export class LocalEngine {
-  constructor({ storage, panic, events, downloads, dataDir, log = () => {}, pins = PINS, hardware = null, platform = process.platform, arch = process.arch }) {
-    this.s = storage; this.panic = panic; this.events = events; this.downloads = downloads; this.log = log;
+  constructor({ storage, panic, events, downloads, dataDir, log = () => {}, pins = PINS, hardware = null, platform = process.platform, arch = process.arch, statfs = null }) {
+    this.s = storage; this.panic = panic; this.events = events; this.downloads = downloads; this.log = log; this.statfs = statfs;
     this.pins = pins; this.platform = platform; this.arch = arch;
     this.root = path.resolve(dataDir);
     this.dir = path.join(this.root, 'llama');
@@ -56,20 +56,23 @@ export class LocalEngine {
     const gpuSure = this.platform === 'win32' && hw?.gpu && hw.gpu.dedicated !== false && Number(hw.gpu.vramGb) >= 4;
     return (gpuSure && mine.find(b => b.gpu === 'vulkan')) || mine.find(b => b.gpu === 'cpu' || b.gpu === 'metal') || null;
   }
-  /** Memory the model may use: 90% of graphics memory for a graphics build, else 60% of the PC's whole memory.
+  /** Memory the model may use: 90% of graphics memory for a graphics build, else the larger of 60% of the PC's whole memory
+   *  and the whole memory less 8 GB (hardware.js cpuRoomGb; the lead's ruling of 6 Dec 2026: a PC with a lot of memory keeps a
+   *  fixed 8 GB for the system and programs, not 40%).
    *  Cause of the empty first-start box (Windows on ARM, 22 Nov 2026): this was the smaller of 60% of all memory and 85% of
    *  the memory free at that very moment. At first start the installer has just run and a browser is open, so free memory
    *  is low and a PC with plenty of memory was told nothing fits, with nothing to choose. The model is fetched to disk and
    *  used later, so memory free now is only a note (freeNote in plan), never a reason to refuse. */
   budget(hw, build) {
     if (build?.gpu === 'vulkan' && hw?.gpu) return Number(hw.gpu.vramGb) * 0.9;
-    return (Number(hw?.ramGb) || 0) * (hw?.unified ? 0.75 : 0.6);   // a Mac with Apple silicon: shared memory, as in hardware.js
+    const ram = Number(hw?.ramGb) || 0;
+    return hw?.unified ? ram * 0.75 : cpuRoomGb(ram);   // a Mac with Apple silicon: shared memory, as in hardware.js
   }
   /** The context the engine starts the model with, from the memory left after its file: in steps of 8192 tokens, from the
    *  model's own ctx up to CTX_CEILING, never above the context its page or file gives (ctxMax). The memory per 8192 tokens
    *  is the pin's own estimate (needsGb less the file), so a model without room keeps its 8192. A rule of thumb, not a test. */
   ctxFor(m, hw, build) {
-    const floor = Number(m?.ctx) || 8192; const fileGb = Number(m?.size) / 1e9 || 0;
+    const floor = Number(m?.ctx) || 8192; const fileGb = residentGb(m);   // the part held in memory (an engram stays on disk)
     const per8k = Math.max(0.25, (Number(m?.needsGb) || fileGb) - fileGb);
     const room = this.budget(hw, build) - fileGb;
     const top = Math.min(CTX_CEILING, Number(m?.ctxMax) || CTX_CEILING);
@@ -99,8 +102,8 @@ export class LocalEngine {
     const want = modelId ? this.pin(modelId) : (this.pin(c.choice) || rec);
     if (modelId && !want) throw Object.assign(new Error('That model is not on the list.'), { status: 400 });
     const engineHere = !!(c.engine && build && c.engine.build === build.id && fs.existsSync(this.serverPath(c.engine)));
-    const modelHere = !!(want && c.model && c.model.id === want.id && fs.existsSync(this.modelPath(c.model)));
-    const engineBytes = build && !engineHere ? build.size : 0; const modelBytes = want && !modelHere ? want.size : 0;
+    const modelHere = !!(want && this.modelHere(want.id, c));
+    const engineBytes = build && !engineHere ? build.size : 0; const modelBytes = want && !modelHere ? this.toFetch(want, c).reduce((n, f) => n + f.size, 0) : 0;
     const smallest = Math.min(...this.pins.models.list.map(m => m.needsGb)); const room = build ? round1(this.budget(hw, build)) : null;
     const reason = !build ? `There is no ready-made llama.cpp build for this PC (${this.platform} ${this.arch}).`
       : !rec && !want ? (build.gpu === 'vulkan' ? `The graphics card has too little memory for the smallest model (it needs about ${smallest} GB, about ${room} GB can go to a model), so none is recommended.`
@@ -114,8 +117,10 @@ export class LocalEngine {
       engine: build ? { id: build.id, name: `llama.cpp ${this.pins.engine.release}`, label: build.label, gpu: build.gpu, size: build.size, sizeText: sizeText(build.size), here: engineHere, licence: this.pins.engine.licence } : null,
       model: want ? this.modelOut(want, hw, build, modelHere) : null,
       recommended: rec?.id || null, note, lowMemory: !!freeNote,
-      choices: this.pins.models.list.map(m => this.modelOut(m, hw, build, !!(c.model && c.model.id === m.id && fs.existsSync(this.modelPath(c.model))))),
+      choices: this.pins.models.list.map(m => this.modelOut(m, hw, build, this.modelHere(m.id, c))),
+      families: (this.pins.models.families || []).map(f => this.familyOut(f, hw, build, c)),
       engineBytes, modelBytes, totalBytes: engineBytes + modelBytes, totalText: sizeText(engineBytes + modelBytes),
+      disk: this.disk(engineBytes + modelBytes),
       licences: [`llama.cpp ${this.pins.engine.release} (${this.pins.engine.licence}) from github.com/ggml-org/llama.cpp`, ...(want ? [`${want.name} by ${want.publisher} (${want.licence}) from huggingface.co/${want.repo}`] : [])],
       hardware: { line: hw?.line || null, ramGb: hw?.ramGb ?? null, ramFreeGb: hw?.ramFreeGb ?? null, gpu: hw?.gpu ? { name: hw.gpu.name, vramGb: hw.gpu.vramGb } : null, budgetGb: room, memoryFrom: hw?.memoryFrom || null, memoryLine: hw?.memoryLine || null },
     };
@@ -124,8 +129,57 @@ export class LocalEngine {
     const fits = !!build && this.fits(m, hw, build);
     const notFit = build && !fits ? `Needs about ${m.needsGb} GB, more than this PC has for a model (about ${round1(this.budget(hw, build))} GB${build.gpu === 'vulkan' ? ' of graphics memory' : ''}).` : null;
     // fitting in memory is not being usable: the expected wait per answer, from the hardware the desk scanned
-    const w = build ? answerWait(m.size / 1e9, hw, { onGpu: build.gpu !== 'cpu' }) : null;
-    return { id: m.id, name: m.name, size: m.size, sizeText: sizeText(m.size), licence: m.licence, publisher: m.publisher, tools: !!m.tools, needsGb: m.needsGb, fits, notFit, usable: fits && w ? w.usable : null, wait: w?.line || null, why: m.why, here };
+    // a mixture-of-experts model is timed by the share of it that works for each word (its card's activeB of totalB)
+    const w = build ? answerWait(workingGb(m), hw, { onGpu: build.gpu !== 'cpu', moe: m.activeB && m.totalB ? { activeB: m.activeB, totalB: m.totalB } : null }) : null;
+    return { id: m.id, name: m.name, size: m.size, sizeText: sizeText(m.size), files: filesOf(m).length, licence: m.licence, publisher: m.publisher, tools: !!m.tools, auto: m.auto !== false, needsGb: m.needsGb, fits, notFit, usable: fits && w ? w.usable : null, wait: w?.line || null, waitSeconds: w?.seconds ?? null, why: m.why, here };
+  }
+  /** One family (Qwen4 35B-A3B): its picks from lightest to closest to the full model, each in plain words, and ONE suggested
+   *  for this PC: the largest that fits. Never picked by itself; nothing here was run on this desk (notRun says so). */
+  familyOut(f, hw, build, c = this.cfg()) {
+    const picks = this.pins.models.list.filter(m => m.family === f.id).sort((a, b) => a.size - b.size);
+    const rows = picks.map(m => {
+      const o = this.modelOut(m, hw, build, this.modelHere(m.id, c)); const files = filesOf(m); const disk = files.filter(x => x.onDisk).reduce((n, x) => n + x.size, 0);
+      // the same figure as the approval card: only the files still to fetch (a file shared with the model here is kept once;
+      // a file already here from an earlier try is checked again, not fetched)
+      const fetch = o.here ? [] : this.toFetch(m, c); const left = files.length - fetch.length;
+      const why = !left ? '' : files.some(f => this.reusable(f, c)) ? `; the other file is already here and is kept once` : `; the other file is already here and is checked again before use`;
+      // the approval card adds the size of every file it lists, a file checked again included: the row gives that figure too
+      const listed = o.here ? 0 : files.filter(f => !this.reusable(f, c)).reduce((n, f) => n + f.size, 0); const fetchBytes = fetch.reduce((n, f) => n + f.size, 0);
+      const inAll = listed > fetchBytes ? `, ${sizeText(listed)} in all` : '';
+      return { ...o, label: m.step, short: m.quant,
+        downloadText: o.here ? `${sizeText(m.size)} on this PC (${files.length} files)` : !fetch.length ? `Nothing to download: its ${files.length} files are already here` : `${sizeText(fetchBytes)} to download (${left ? `${fetch.length} of ${files.length} files${inAll}${why}` : `${files.length} files`})`,
+        memoryText: `About ${m.needsGb} GB of memory while it runs (the desk's estimate${m.publisherMemory ? `; its publisher says ${m.publisherMemory}` : ''}).`,
+        diskText: disk ? `The other ${sizeText(disk)} stays on the disk (an SSD, as its publisher advises) and is read from there while it runs.` : null,
+        speedSaid: m.publisherSpeed || null, said: m.publisherSaid || null };
+    });
+    const top = [...rows].reverse().find(r => r.fits) || null;
+    for (const r of rows) r.suggested = !!top && r.id === top.id;
+    return { id: f.id, name: f.name, maker: f.maker, filesBy: f.filesBy, licence: f.licence, repo: f.repo, about: f.about, trade: f.trade, notRun: f.notRun, suggested: top?.id || null, picks: rows };
+  }
+  /** Free space on the drive that holds the desk's data, against what a download needs plus room to spare. null: not checked. */
+  disk(bytes) {
+    if (!bytes) return null;
+    let free = null;
+    try { const st = (this.statfs || fs.statfsSync)(this.root); free = Number(st.bavail) * Number(st.bsize); } catch {}
+    if (!Number.isFinite(free)) return { enough: null, needBytes: null, freeBytes: null, line: 'The free disk space was not checked.' };
+    const need = bytes + Math.max(512 * 1024 ** 2, Math.round(bytes * 0.05));   // room to spare: 5%, at least 512 MB
+    const enough = free >= need;
+    return { enough, needBytes: need, freeBytes: free, line: enough ? null : `Not enough free disk space: this download needs about ${sizeText(need)} (its files and some room to spare) and about ${sizeText(free)} is free on the drive that holds the desk's data. Free some space, then try again.` };
+  }
+  /** Is this model here: every one of its files, at the size it had when it was checked. */
+  modelHere(id, c = this.cfg()) {
+    if (!c.model || c.model.id !== id) return false;
+    return modelFiles(c.model).every(f => { try { return fs.statSync(path.join(this.dir, 'models', f.file)).size === f.size; } catch { return false; } });
+  }
+  /** The files of a model still to fetch, for the plan, the row and the disk check: a file byte-for-byte the same (same
+   *  sha256) as one of the model here already is reused, not fetched (installed() links it under the new name once the
+   *  approved download is done), and a file already at its own path with its pinned size (the checked first file of a try
+   *  whose second file failed) is not fetched again. The download itself still lists that file, so its sha256 is checked. */
+  toFetch(m, c = this.cfg()) { return filesOf(m).filter(f => !this.reusable(f, c) && !sizeIs(path.join(this.dir, 'models', f.file), f.size)); }
+  reusable(f, c = this.cfg()) {
+    const have = c.model ? this.pin(c.model.id) : null; if (!have || !this.modelHere(have.id, c)) return null;
+    const same = filesOf(have).find(x => x.sha256 === f.sha256 && x.size === f.size);
+    return same ? path.join(this.dir, 'models', same.file) : null;
   }
 
   // ---------- getting (the owner's click only)
@@ -136,20 +190,55 @@ export class LocalEngine {
     if (!this.cfg().on) throw Object.assign(new Error('The local engine is switched off. Switch it on first.'), { status: 409, code: 'off' });
     const p = await this.plan(modelId);
     if (!p.ok) throw Object.assign(new Error(p.reason || 'Nothing to download for this PC.'), { status: 409 });
+    if (p.disk?.enough === false) throw Object.assign(new Error(p.disk.line), { status: 409, code: 'disk' });   // before the owner is asked
     const c = this.save({ choice: p.model.id });
     const build = this.pins.engine.builds.find(b => b.id === p.engine.id); const m = this.pin(p.model.id);
     const ids = { ...c.downloads };
+    // one model download at a time (review of 6 Dec 2026): a pick whose shared file is linked from the model here when it is
+    // done could not be completed once another model had replaced that one first, and its checked first file stayed behind.
+    // The owner's newer ask wins; the earlier one is cancelled (its files go with it) and he is told so.
+    let stopped = null; const prev = c.downloads?.model; const pd = prev ? this.downloads.get(prev.id) : null;
+    if (prev && prev.model !== m.id && pd && OPEN.has(pd.state)) {
+      try { this.downloads.cancel(prev.id); stopped = `The download of ${this.nameOf(prev.model)} was stopped: the desk keeps one local model, and you asked for ${m.name}.`; } catch (e) { this.log('local engine', 'could not stop', e.message); }
+      delete ids.model;
+    }
     if (!p.engine.here) {
       const d = await this.downloads.start({ title: `Download llama.cpp ${this.pins.engine.release} for ${build.label}`, url: build.url, allowHosts: this.pins.engine.allowHosts, size: build.size, sha256: build.sha256, to: path.join(this.dir, 'incoming', build.file), kind: KIND }, { agentId });
       ids.engine = { id: d.id, build: build.id };
     }
     if (!p.model.here) {
-      const d = await this.downloads.start({ title: `Download the local model ${m.name}`, url: m.url, allowHosts: this.pins.models.allowHosts, size: m.size, sha256: m.sha256, to: path.join(this.dir, 'models', m.file), kind: KIND }, { agentId });
-      ids.model = { id: d.id, model: m.id };
+      // a model of several files: one download (one approval) for its files; a file the same as one of the model here now
+      // is left out and linked under its new name by installed(), after the approved download is done (one copy on disk;
+      // a declined or cancelled card changes nothing on disk). A file already here is listed, so its sha256 is checked.
+      const fetch = filesOf(m).filter(f => !this.reusable(f, c));
+      const to = (f) => path.join(this.dir, 'models', f.file);
+      const spec = m.files ? { files: fetch.map(f => ({ url: f.url, size: f.size, sha256: f.sha256, to: to(f) })) } : { url: m.url, size: m.size, sha256: m.sha256, to: to(m) };
+      const kept = fetch.filter(f => sizeIs(to(f), f.size)); const still = sizeText(fetch.filter(f => !kept.includes(f)).reduce((n, f) => n + f.size, 0));
+      if (fetch.length) {
+        // the card adds the size of all the files listed; with a file checked again, it also gives what is fetched, as the row does
+        const d = await this.downloads.start({ title: `Download the local model ${m.name}${fetch.length > 1 ? ` (${fetch.length} files${kept.length ? `; ${kept.length} already here, checked again; ${still} to download` : ''})` : ''}`, allowHosts: this.pins.models.allowHosts, kind: KIND, ...spec }, { agentId });
+        ids.model = { id: d.id, model: m.id };
+      } else await this.installed('model', { model: m.id }, { state: 'done' });   // every file was here already under another name
     }
     this.save({ downloads: ids, failed: null });
     this.rewatch(); this.changed();
-    return this.status();
+    return stopped ? { ...this.status(), stopped } : this.status();
+  }
+  /** Put a reusable file under the new model's name as a hard link (no second copy); a copy when the drive cannot link.
+   *  Called by installed() only, once the owner approved and the other files are done. */
+  reuse(f, c = this.cfg()) {
+    const src = this.reusable(f, c); if (!src) return false;
+    const dst = path.join(this.dir, 'models', f.file); if (src === dst) return true;
+    try { fs.rmSync(dst, { force: true }); fs.linkSync(src, dst); return true; }
+    catch (e) { this.log('local engine', 'could not link, copying', f.file, e.message); try { fs.copyFileSync(src, dst); return true; } catch (e2) { this.log('local engine', 'could not reuse', f.file, e2.message); return false; } }
+  }
+  /** One model is kept: every name in the models folder that is not a file of the model now installed goes, except the files
+   *  (and half files) of a model download still open. Cause of the orphan engram (review of 6 Dec 2026): only the old
+   *  record's own files were deleted, so a link or a checked first file left by a declined, failed or cancelled pick stayed. */
+  sweep(keep) {
+    const open = new Set(this.downloads.all().filter(x => x.kind === KIND && OPEN.has(x.state)).flatMap(x => (x.files || [x]).map(f => path.basename(f.to))));
+    const dir = path.join(this.dir, 'models');
+    for (const n of safeList(dir)) if (!keep.has(n) && !open.has(n.replace(/\.part$/, ''))) { this.inside(path.join(dir, n)); fs.rmSync(path.join(dir, n), { force: true }); this.log('local engine', 'removed', n); }
   }
   /** Follow the downloads this engine started (again after a restart), and install each when it is verified. */
   rewatch() {
@@ -161,7 +250,8 @@ export class LocalEngine {
     }
   }
   async installed(part, w, d) {
-    const c = this.cfg(); const ids = { ...c.downloads }; delete ids[part];
+    // only this download's own entry goes: a download cancelled by a newer ask must not drop the newer one's
+    const c = this.cfg(); const ids = { ...c.downloads }; if (!ids[part] || ids[part].id === w.id) delete ids[part];
     if (!d || d.state !== 'done') { this.save({ downloads: ids, failed: d?.state === 'failed' ? d.reason : c.failed }); this.changed(); return; }
     try {
       if (part === 'engine') {
@@ -180,10 +270,15 @@ export class LocalEngine {
         for (const old of safeList(path.join(this.dir, 'engine'))) if (old !== build.id) fs.rmSync(path.join(this.dir, 'engine', old), { recursive: true, force: true });
         this.save({ engine: { build: build.id, server: build.server, release: this.pins.engine.release, at: new Date().toISOString() }, downloads: ids });
       } else {
-        const m = this.pin(w.model);
+        const m = this.pin(w.model); const files = filesOf(m).map(f => ({ file: f.file, size: f.size }));
+        for (const f of filesOf(m)) if (!sizeIs(path.join(this.dir, 'models', f.file), f.size)) this.reuse(f, c);   // the shared file, now that the owner said yes
+        const missing = files.find(f => { try { return fs.statSync(path.join(this.dir, 'models', f.file)).size !== f.size; } catch { return true; } });
+        if (missing) throw new Error(`${m.name} is not complete: ${missing.file} is missing. Press Get again to fetch it.`);
         const old = c.model && c.model.id !== m.id ? c.model : null;
-        if (old) { await this.stop('change'); fs.rmSync(this.modelPath(old), { force: true }); }   // one model kept: the space of the old one is freed
-        this.save({ model: { id: m.id, file: m.file, size: m.size, at: new Date().toISOString() }, downloads: ids });
+        const keep = new Set(files.map(f => f.file));
+        if (old) await this.stop('change');
+        this.save({ model: { id: m.id, file: m.file, size: m.size, ...(m.files ? { files } : {}), at: new Date().toISOString() }, downloads: ids });
+        this.sweep(keep);   // one model kept: the space of the old one, and of any pick left half-way, is freed
       }
       this.log('local engine', part, 'installed');
     } catch (e) { this.save({ downloads: ids, failed: e.message }); this.log('local engine', 'install failed', e.message); }
@@ -226,7 +321,7 @@ export class LocalEngine {
   // ---------- what the screen and the door see
   serverPath(e = this.cfg().engine) { return e ? path.join(this.dir, 'engine', e.build, e.server) : null; }
   modelPath(m = this.cfg().model) { return m ? path.join(this.dir, 'models', m.file) : null; }
-  installedNow() { const c = this.cfg(); return !!(c.engine && c.model && fs.existsSync(this.serverPath(c.engine)) && fs.existsSync(this.modelPath(c.model))); }
+  installedNow() { const c = this.cfg(); return !!(c.engine && c.model && fs.existsSync(this.serverPath(c.engine)) && modelFiles(c.model).every(f => fs.existsSync(path.join(this.dir, 'models', f.file)))); }
   usable() { return this.cfg().on && !this.closed && this.installedNow(); }
   toolsOk() { return !!this.pin(this.cfg().model?.id)?.tools; }
   /** Pictures need a picture projector (mmproj) loaded with the model. The engine loads none yet, so it never says it can see. */
@@ -267,7 +362,7 @@ export class LocalEngine {
     const c = this.cfg(); const m = this.pin(c.model.id);
     const hw = await this.hardware(); const ctx = this.ctxFor(m || {}, hw, this.pickBuild(hw));
     const server = this.serverPath(c.engine); const model = this.modelPath(c.model);
-    if (fs.statSync(model).size !== c.model.size) throw new Error('The model file is not the size it was when it was checked. Remove it and get it again.');
+    for (const f of modelFiles(c.model)) if (fs.statSync(path.join(this.dir, 'models', f.file)).size !== f.size) throw new Error('The model file is not the size it was when it was checked. Remove it and get it again.');
     this.stoppedBy = null; this.lastError = null; this.phase = 'starting'; this.changed();
     const port = await freePort(); const key = crypto.randomBytes(24).toString('hex');
     const run = path.join(this.dir, 'run'); fs.mkdirSync(run, { recursive: true });
@@ -356,6 +451,12 @@ function withMemory(v) {
 }
 function freePort() { return new Promise((res, rej) => { const s = net.createServer(); s.unref(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }); }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+/** A pin's files: its files list (a model in several parts; the first is the one the engine opens), or its one file. */
+export const filesOf = (m) => m?.files || (m ? [{ file: m.file, size: m.size, sha256: m.sha256, url: m.url }] : []);
+/** The files of the model saved as installed (a record from before files were listed has its one file). */
+const modelFiles = (rec) => rec?.files || (rec ? [{ file: rec.file, size: rec.size }] : []);
 const round1 = (x) => Math.round(x * 10) / 10;
+const OPEN = new Set(['waiting', 'queued', 'running', 'paused']);
+function sizeIs(p, n) { try { return fs.statSync(p).size === n; } catch { return false; } }
 function safeList(d) { try { return fs.readdirSync(d); } catch { return []; } }
 function dirSize(d) { let n = 0; const walk = (p) => { let st; try { st = fs.lstatSync(p); } catch { return; } if (st.isDirectory()) for (const e of safeList(p)) walk(path.join(p, e)); else n += st.size; }; walk(d); return n; }

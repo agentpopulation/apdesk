@@ -80,7 +80,8 @@ test('the context size is worked out from the PC\'s memory, within the model\'s 
 test('the engine\'s budget on a Mac with Apple silicon, and pictures: no projector is loaded, so it cannot see', () => {
   const e = Object.create(LocalEngine.prototype);
   assert.equal(e.budget({ ramGb: 32, unified: true }, { gpu: 'metal' }), 24);
-  assert.equal(e.budget({ ramGb: 32 }, { gpu: 'cpu' }), 32 * 0.6);
+  assert.equal(e.budget({ ramGb: 32 }, { gpu: 'cpu' }), 24, 'the lead\'s ruling of 6 Dec 2026: 32 GB keeps 8 GB for the system, not 40%');
+  assert.equal(e.budget({ ramGb: 16 }, { gpu: 'cpu' }), 16 * 0.6);
   assert.equal(typeof e.visionOk, 'function'); assert.equal(e.visionOk(), false);
 });
 

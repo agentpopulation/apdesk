@@ -5,7 +5,7 @@ import { OLLAMA_PICKS, UNSAFE_NAME } from './catalog.js';
 const GiB = 1024 ** 3;
 
 /** The version of the fit and speed wording: a scan saved with older wording is taken again (models/server.js). */
-export const RULES = 2;
+export const RULES = 3;
 export async function scan() {
   // each part may fail on its own (a processor or graphics query on Windows on ARM, say) without losing the memory figures
   const [cpu, mem, gfx, osi] = await Promise.all([si.cpu().catch(() => ({})), si.mem().catch(() => null), si.graphics().catch(() => ({ controllers: [] })), si.osInfo().catch(() => ({}))]);
@@ -47,15 +47,17 @@ export const minutesWords = (s) => s < 60 ? 'under a minute' : `about ${Math.rou
 /** The expected wait for one answer with the desk's tools, for a model file of `gb` GB on this PC: { seconds, usable, line }.
  *  Only for a model that runs on the processor; with a graphics card or Apple silicon the desk has measured nothing, so
  *  seconds and usable are null and the line says so. */
-export function answerWait(gb, hw = {}, { onGpu = !!hw?.gpu || !!hw?.unified } = {}) {
+export function answerWait(gb, hw = {}, { onGpu = !!hw?.gpu || !!hw?.unified, moe = null } = {}) {
   if (onGpu) return { seconds: null, usable: null, line: 'Runs on the graphics card, which is much faster than the processor; the desk has not measured its speed here.' };
   const threads = Math.max(1, Number(hw?.cpu?.cores) || Number(hw?.cpu?.threads) || os.availableParallelism?.() || os.cpus().length || 1);
   const file = Math.max(0.1, Number(gb) || 0); const C = CPU_SPEED;
   const seconds = Math.round(C.askTokens / (C.readPerGbThread * threads / file) + C.answerTokens / (C.writePerGbThread * threads / file));
   const usable = seconds <= C.usableS;
-  const line = usable
+  // a mixture-of-experts model: gb is the share of it that works for each word (workingGb), and the line says so
+  const share = moe ? ` This is the desk's estimate: only about ${moe.activeB}B of its ${moe.totalB}B parameters work for each word, so it is counted as about ${Math.round(file * 10) / 10} GB.` : '';
+  const line = (usable
     ? `On this PC's processor (${threads} cores) an ask with the desk's tools takes ${minutesWords(seconds)} per answer: the model first reads the desk's instructions and tools. A short chat is faster.`
-    : `Fits in memory, but too slow to use on this PC's processor (${threads} cores): an ask with the desk's tools would take ${minutesWords(seconds)} per answer.`;
+    : `Fits in memory, but too slow to use on this PC's processor (${threads} cores): an ask with the desk's tools would take ${minutesWords(seconds)} per answer.`) + share;
   return { seconds, usable, line };
 }
 /** The no-graphics line's waits: a 3B model (about 2.2 GB) and an 8B model (about 5.3 GB) on this processor. */
@@ -63,13 +65,20 @@ function cpuWaits(cpu) {
   const three = answerWait(2.2, { cpu }, { onGpu: false }); const eight = answerWait(5.3, { cpu }, { onGpu: false });
   return `with the desk's tools, a 3B model takes ${minutesWords(three.seconds)} per answer here and an 8B model ${minutesWords(eight.seconds)}, because the model reads the desk's instructions and tools before its first word`;
 }
+/** The GB of a pinned model held in memory while it runs (files marked onDisk, such as an engram table, are read from the disk). */
+export const residentGb = (m) => (Array.isArray(m?.files) ? m.files.filter(f => !f.onDisk).reduce((n, f) => n + Number(f.size), 0) : Number(m?.size) || 0) / 1e9;
+/** The GB that work for each word: for a mixture-of-experts pin (activeB and totalB from its card) only that share; else all of it. */
+export const workingGb = (m) => m?.activeB && m?.totalB ? residentGb(m) * m.activeB / m.totalB : residentGb(m);
+/** Memory for a model on the processor: 60% of RAM, but on a PC with a lot of RAM a fixed 8 GB is kept for the system and
+ *  programs instead of 40% (16 GB: 9.6 GB; 32 GB: 24 GB). */
+export const cpuRoomGb = (ramGb) => Math.max(Number(ramGb) * 0.6, Number(ramGb) - 8);
 /** Whether a model of this download size fits the budget: leave room for the context. */
 export const fitsGb = (gb, budgetGb) => Number(gb) * 1.15 <= Number(budgetGb);
 /** Which local model sizes fit. Budget: 90% of graphics memory with a GPU; on a Mac with Apple silicon 75% of the shared
- *  memory (macOS lets the graphics use about that much by default); else 60% of RAM (slow on CPU). A rule of thumb, not a test. */
+ *  memory (macOS lets the graphics use about that much by default); else cpuRoomGb (slow on CPU). A rule of thumb, not a test. */
 export function recommend({ ramGb, gpu, unified = false, cpu = null }) {
   const onGpu = !!gpu && !unified;
-  const budget = onGpu ? gpu.vramGb * 0.9 : ramGb * (unified ? 0.75 : 0.6);
+  const budget = onGpu ? gpu.vramGb * 0.9 : unified ? ramGb * 0.75 : cpuRoomGb(ramGb);
   const fits = (gb) => fitsGb(gb, budget);
   const picks = OLLAMA_PICKS.filter(p => !UNSAFE_NAME.test(p.tag)).map((p, rank) => ({ ...p, rank, fits: fits(p.gb) }));
   const rawB = budget / 1.15 / 0.62;          // a 4-bit model takes about 0.62 GB per billion parameters

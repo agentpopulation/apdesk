@@ -65,3 +65,7 @@
 .mdl-small{display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:640px}
 .mdl-small select{width:100%;max-width:420px;min-width:0}
 @media (max-width:600px){.mdl-dlrow{flex-wrap:wrap}.mdl-dlrow>div:first-child{flex:1 1 100%}.mdl-dlbtns{flex-direction:row;flex-wrap:wrap;align-items:flex-start}}
+/* one model in several sizes: its picks under it, lightest first */
+.mdl-fampick { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0 8px 12px; border-left: 2px solid var(--line, #ddd); margin: 6px 0; }
+.mdl-fampick[data-suggested="true"] { border-left-color: var(--ok, #2a7); }
+.mdl-famlabel { font-weight: 500; }

@@ -668,21 +668,26 @@ function localModelBox({ openModels } = {}) {
   const note = h('span', { class: 'd', 'data-apd': 'local-model-note', hidden: true });
   const free = h('span', { class: 'd', 'data-apd': 'local-model-free', hidden: true });   // plan.freeNote: "Close some programs before you use it: …"
   const warn = h('span', { class: 'd', 'data-apd': 'local-model-warn', role: 'status', hidden: true });
+  const more = h('span', { class: 'd', 'data-apd': 'local-model-more', hidden: true });   // where the models this box does not offer are
   const list = h('div', { class: 'choices', hidden: true, role: 'radiogroup', 'aria-label': 'Local model' });
   const box = h('div', { class: 'localbox', 'data-apd': 'local-model' },
     h('label', { class: 'tick' }, cb, h('span', null, h('b', null, 'Download a local model in the background'), what,
-      h('span', { class: 'd' }, 'It runs on this PC and works without the internet.'), note, free, warn)), h('div', { class: 'row', style: { paddingLeft: '22px' } }, choose, again, models), list);
+      h('span', { class: 'd' }, 'It runs on this PC and works without the internet.'), note, free, warn, more)), h('div', { class: 'row', style: { paddingLeft: '22px' } }, choose, again, models), list);
   const pick = { id: null, ok: false };
-  const off = (why, retry = false) => { again.hidden = !retry; models.hidden = true; note.hidden = free.hidden = warn.hidden = true; cb.checked = false; cb.disabled = true; pick.ok = false; what.textContent = why; choose.hidden = true; list.hidden = true; box.classList.add('off'); };
+  const off = (why, retry = false) => { again.hidden = !retry; models.hidden = true; note.hidden = free.hidden = warn.hidden = more.hidden = true; cb.checked = false; cb.disabled = true; pick.ok = false; what.textContent = why; choose.hidden = true; list.hidden = true; box.classList.add('off'); };
   const line = (c) => c.fits ? `${c.sizeText} download, needs about ${c.needsGb} GB of memory.${c.why ? ' ' + c.why[0].toUpperCase() + c.why.slice(1) + '.' : ''}` : `${c.sizeText} download. ${c.notFit || `Needs about ${c.needsGb} GB, more than this PC has.`}`;
   const show = (plan, picked = false) => {
     if (state.settings.online === false) return off('Not now: the desk is Offline. Switch it online first, then get it on the Models page.');
     if (state.panic.halted) return off('Not now: everything is stopped. Press Resume first.');
-    const choices = plan.choices || [];
+    // only the models the desk may pick by itself, plus the one already chosen (it must show as the checked radio); the larger ones are chosen on Models, Downloads
+    const choices = (plan.choices || []).filter(c => c.auto !== false || c.id === plan.model?.id);
+    const fams = (plan.families || []).map(f => f.name).filter(Boolean);
+    more.textContent = `Larger models${fams.length ? ', such as ' + fams.join(' and ') : ''}, are chosen on Models, Downloads.`;
+    more.hidden = !(plan.choices || []).some(c => c.auto === false);
     if ((!plan.ok || !plan.model) && !choices.length) return off(plan.reason || 'No local model fits this PC.');
     if (plan.model && !plan.totalBytes) return off(`${plan.model.name} is already on this PC.`);
     list.replaceChildren(...choices.map(c => h('label', { class: 'tick' }, h('input', { type: 'radio', name: 'onb-model', value: c.id, checked: c.id === plan.model?.id, 'data-fits': String(!!c.fits), onchange: () => choice(c.id) }),
-      h('span', null, h('b', null, c.name + (c.id === plan.recommended ? ' (best fit)' : '')), h('span', { class: 'd' }, line(c))))));
+      h('span', null, h('b', null, c.name + (c.id === plan.recommended ? ' (suggested for this PC)' : '')), h('span', { class: 'd' }, line(c))))));
     choose.hidden = choices.length < 2; box.classList.remove('off');
     if (!plan.ok || !plan.model) {
       // nothing recommended: unticked, why in one line, the list open, and Models one press away

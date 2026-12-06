@@ -129,6 +129,7 @@ test('a Mac with Apple silicon shares its memory with the graphics: 32 GB fits a
   assert.ok(!mac.picks.find(p => p.tag === 'llama3.3:70b').fits);
   assert.equal(mac.maxParamsB, 32);
   assert.match(mac.line, /shared/i); assert.match(mac.line, /rule of thumb/i);
-  assert.ok(fitsGb(20, mac.budgetGb)); assert.ok(!fitsGb(20, recommend({ ramGb: 32, gpu: null }).budgetGb), 'a PC without shared memory keeps the old rule');
+  assert.ok(fitsGb(20, mac.budgetGb)); assert.equal(recommend({ ramGb: 32, gpu: null }).budgetGb, 24, 'a PC without shared memory: 32 GB less 8 GB (ruling of 6 Dec 2026)');
+  assert.ok(fitsGb(10, recommend({ ramGb: 16, gpu: null, unified: true }).budgetGb)); assert.ok(!fitsGb(10, recommend({ ramGb: 16, gpu: null }).budgetGb), 'a 16 GB PC without shared memory keeps 60%');
   assert.match(recommend({ ramGb: 16, gpu: null }).line, /rule of thumb/i);
 });

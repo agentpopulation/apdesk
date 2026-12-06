@@ -569,7 +569,7 @@ export const pages = {
         ];
       }
       // ----- Downloads by category: what each kind of model is for, on this PC and online. Nothing here was tried on this desk.
-      async function tabDownloads() { [st.dl, st.eng] = await Promise.all([ui.api(API + 'categories'), ui.api('local-engine').catch(() => null)]); return drawDownloads(st.dl); }
+      async function tabDownloads() { [st.dl, st.eng, st.dlPlan] = await Promise.all([ui.api(API + 'categories'), ui.api('local-engine').catch(() => null), ui.api('local-engine/plan').catch(() => null)]); return drawDownloads(st.dl); }
       function drawDownloads(d) {
         const cat = d.categories.find(c => c.id === st.cat) || d.categories[0];
         if (!cat) return [ui.empty('No categories to show.')];
@@ -602,6 +602,7 @@ export const pages = {
         return paid ? `About ${paid} (list price)` : 'Price not listed';
       }
       function dlRow(p, d) {
+        if (p.family) return familyRow(p, d);
         const local = !p.provider;
         const name = local ? (p.tag || p.file || p.repo) : p.model;
         const [useWord, useKind] = USE_WORDS[p.use] || [p.use, ''];
@@ -628,6 +629,30 @@ export const pages = {
             ui.h('span', { class: 'd mdl-src' }, `As listed by its maker on ${day(p.checked)}; not yet tried on this desk. ${p.use === 'link-only' ? 'Where to get it' : 'Source'}: ${p.source}`)),
           right);
       }
+      /** One model in several sizes (Qwen4 35B-A3B): the picks from lightest to closest to the full model, each in plain words,
+       *  one marked as suggested for this PC (the largest that fits), with the trade in one line. From the engine's plan. */
+      function familyRow(p, d) {
+        const f = (st.dlPlan?.families || []).find(x => x.id === p.family);
+        const lic = `Licence: ${p.licence || 'not checked'}`;
+        const pickRow = (x) => ui.h('div', { class: 'mdl-fampick', 'data-apd': 'fam-pick', 'data-suggested': String(!!x.suggested) },
+          ui.h('div', null,
+            ui.h('span', { class: 'mdl-famlabel', 'data-apd': 'fam-label' }, x.label), ' ', ui.h('span', { class: 'sub', 'data-apd': 'fam-short', title: 'The file\'s own name on its publisher\'s page' }, x.short),
+            x.suggested ? [' ', ui.h('span', { 'data-apd': 'fam-suggested' }, ui.pill('Suggested for this PC', 'ok'))] : null,
+            ui.h('span', { class: 'd' }, [x.downloadText, x.fits ? 'fits this PC' : 'Too big for this PC'].join(' · ')),
+            ui.h('span', { class: 'd' }, x.memoryText), x.diskText ? ui.h('span', { class: 'd' }, x.diskText) : null,
+            !x.fits && x.notFit ? ui.h('span', { class: 'd' }, x.notFit) : null,
+            x.fits && x.wait ? ui.h('span', { class: 'd', 'data-apd': 'dl-wait' }, x.wait) : null,
+            x.speedSaid ? ui.h('span', { class: 'd' }, x.speedSaid) : null, x.said ? ui.h('span', { class: 'd' }, x.said) : null),
+          x.here ? ui.pill('In the built-in engine', 'ok') : x.fits ? ui.btn('Download for the built-in engine', { kind: 'ghost sm', 'data-apd': 'dl-engine', disabled: !d.online, title: d.online ? null : 'The desk is offline', onClick: () => getForEngine({ engineId: x.id, file: `${f.name}, ${x.label.toLowerCase()}` }) }) : null);
+        return ui.h('div', { class: 'line mdl-dlrow mdl-family', 'data-apd': 'dl-family' },
+          ui.h('div', null, ui.h('b', null, f?.name || p.repo), ui.h('span', { class: 'd' }, `${p.maker ? p.maker + ': ' : ''}${p.said}`),
+            p.note ? ui.h('span', { class: 'd' }, p.note) : null,
+            ui.h('span', { class: 'd', 'data-apd': 'dl-licence' }, lic),
+            f ? ui.h('p', { class: 'mdl-note', 'data-apd': 'fam-trade' }, f.trade) : null,
+            f ? ui.h('span', { class: 'd', 'data-apd': 'fam-notrun' }, f.notRun) : ui.h('span', { class: 'd' }, 'What fits this PC was not checked: the built-in engine did not answer.'),
+            ...(f ? f.picks.map(pickRow) : []),
+            ui.h('span', { class: 'd mdl-src' }, `As listed by its publisher on ${day(p.checked)}; not yet tried on this desk. Source: ${p.source}`)));
+      }
       async function getModel(tag) {
         try { const j = await ui.api(API + 'ollama/pull', { body: { model: tag } }); st.jobs[j.id] = j; ui.toast(`Download of ${tag} is waiting for your approval.`); drawTab(); }
         catch (e) { ui.toast(e.message, 'err'); }
@@ -636,7 +661,7 @@ export const pages = {
       async function getForEngine(p) {
         const had = st.eng?.model?.here && st.eng.model.id !== p.engineId ? st.eng.model.name : null;
         if (had && !await ui.confirm(`The built-in engine keeps one model. When this one is downloaded and checked, ${had} is removed to free its space.`, { title: 'Download for the built-in engine?', ok: 'Download' })) return;
-        try { st.eng = await ui.api('local-engine/get', { body: { model: p.engineId } }); ui.toast(`Download of ${p.file || p.tag} for the built-in engine is waiting for your approval. You can keep working meanwhile.`, 'ok'); st.plan = null; }
+        try { st.eng = await ui.api('local-engine/get', { body: { model: p.engineId } }); ui.toast(`${st.eng.stopped ? st.eng.stopped + ' ' : ''}Download of ${p.file || p.tag} for the built-in engine is waiting for your approval. You can keep working meanwhile.`, 'ok'); st.plan = null; }
         catch (e) { ui.toast(`Not started: ${e.message}`, 'err'); }
       }
       function ocrChoice(d) {
@@ -671,7 +696,7 @@ export const pages = {
         const m = e.model || plan.model; const here = e.phase === 'ready' || e.phase === 'running' || e.phase === 'stopped' || e.phase === 'starting';
         // every model in the list, with its size and the memory it needs; one too large for this PC can be chosen after one warning
         const pick = ui.h('select', { 'aria-label': 'Model for this PC', 'data-apd': 'engine-model' }, plan.model ? null : ui.h('option', { value: '', selected: true, disabled: true }, 'Choose a model'),
-          ...(plan.choices || []).map(c => ui.h('option', { value: c.id, 'data-fits': String(!!c.fits), selected: c.id === (plan.model?.id) }, `${c.name} · ${c.sizeText} · needs about ${c.needsGb} GB${c.fits ? (c.usable === false ? ' · fits in memory, too slow here' : c.id === plan.recommended ? ' · best fit' : '') : ' · more than this PC has'}`)));
+          ...(plan.choices || []).map(c => ui.h('option', { value: c.id, 'data-fits': String(!!c.fits), selected: c.id === (plan.model?.id) }, `${c.name} · ${c.sizeText} · needs about ${c.needsGb} GB${c.fits ? (c.usable === false ? ' · fits in memory, too slow here' : c.id === plan.recommended ? ' · suggested for this PC' : '') : ' · more than this PC has'}`)));
         pick.onchange = async () => {
           const c = (plan.choices || []).find(x => x.id === pick.value);
           if (c && c.fits && c.usable === false && !await ui.confirm(c.wait, { title: `Choose ${c.name}?`, ok: 'Choose it' })) { pick.value = plan.model?.id || ''; return; }

@@ -9,7 +9,7 @@ import AdmZip from 'adm-zip';
 import { testDesk } from '../../test/helpers/desk.js';
 import { startDownloadHost, sha, tarGz, autoApprove, until } from '../../test/helpers/download-host.js';
 import { unpack } from './unpack.js';
-import { LocalEngine } from './local-engine.js';
+import { LocalEngine, filesOf } from './local-engine.js';
 import PINS from './local-engine.json' with { type: 'json' };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +62,9 @@ test('local engine: picks a build and the largest model that fits the whole memo
   assert.equal(e.pickModel({ ramGb: 8, ramFreeGb: 1 }, b).id, 'granite-4.2-3b');
   assert.equal(e.pickModel({ ramGb: 4, ramFreeGb: 0.5 }, b).id, 'granite-4.0-1b');
   assert.equal(e.pickModel({ ramGb: 2, ramFreeGb: 1 }, b), null, 'nothing that needs more than the whole memory of the PC');
-  for (const m of PINS.models.list) { assert.match(m.sha256, /^[0-9a-f]{64}$/); assert.ok(m.size > 0); assert.ok(/^Apache-2\.0$|^MIT$/.test(m.licence)); assert.ok(m.url.includes(m.commit) && m.url.endsWith('/' + m.file)); }
+  for (const m of PINS.models.list) { assert.ok(m.size > 0); assert.ok(/^Apache-2\.0$|^MIT$/.test(m.licence)); assert.ok(m.url.includes(m.commit) && m.url.endsWith('/' + m.file));
+    for (const f of filesOf(m)) { assert.match(f.sha256, /^[0-9a-f]{64}$/, m.id); assert.ok(f.size > 0); assert.ok(f.url.includes(m.commit) && f.url.endsWith('/' + f.file), m.id); }
+    assert.equal(filesOf(m).reduce((n, f) => n + f.size, 0), m.size, m.id + ': size is all its files'); }
   for (const x of PINS.engine.builds) { assert.match(x.sha256, /^[0-9a-f]{64}$/); assert.ok(x.url.endsWith('/' + x.file)); }
 });
 

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache_2.0-6a1fd0"></a>
-  <img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-e0308c">
+  <img alt="Version 0.3.3" src="https://img.shields.io/badge/version-0.3.3-e0308c">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/node-22.13%2B-22c58b">
   <img alt="No build step" src="https://img.shields.io/badge/build_step-none-ff8a3d">
   <img alt="Runs on your PC" src="https://img.shields.io/badge/runs-on_your_PC-4f9dff">
@@ -229,12 +229,13 @@ Keys found in the environment when the desk starts are used for that run and are
 
 ## 📏 Honest status
 
-This is version **0.3.2**. We only state what was measured, with the date.
+This is version **0.3.3**. We only state what was measured, with the date.
 
 | What was measured | Result | When |
 |---|---|---|
-| Automated tests (`npm test`), Linux x64, Node 22 | 1,748 of 1,750 passed in the full run; the two that failed were this project's own checks on the wording of the changelog's weak-points list, which were brought up to date with 0.3.2, and the records tests then passed when run again (10 of 10) | 5 Dec 2026 |
-| Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 47 places opened, 0 with problems | 5 Dec 2026 |
+| Automated tests (`npm test`), Linux x64, Node 22 | 1,771 of 1,771 passed in one full run on a clean copy | 6 Dec 2026 |
+| Start-up check (`node tools/smoke.mjs --quick`): every module loads and every page opens in a real browser | 38 modules found, 20 on, 21 switch on and off, 47 places opened, 0 with problems | 6 Dec 2026 |
+| New in 0.3.3, Qwen4 35B-A3B in four sizes on Models › Downloads | Not run: no file of it was downloaded or started, here or on any PC. Its eight files were compared with the publisher's list on Hugging Face (size and checksum, all match). Fit and waits on the page are estimates and say so. The download changes were checked on a test server with small files; one existing small model was downloaded and started for real on Linux | 6 Dec 2026 |
 | New in 0.3.2, five asks on real free models (an Excel price list, a count of CRM contacts, a question about a file holding a planted instruction, a top-5 list, a two-line Hindi note), on a 3B model on this PC (4 processor cores, no graphics card) and on the built-in free hosts | Best try across both: 5 of 5 passed. The PC model alone: 2 of 5 (the Excel file in 104 seconds, the CRM count in 84 seconds). No model tried the planted instruction, so nothing was started and the approval card was not exercised by a real model | 4 Dec 2026 |
 | Review of the chat change in 0.3.2: three reviewers, then hostile readers after each round of corrections, every finding checked by a second reader | 15 findings stood in the first review (2 refuted); the readers then proved 25 more faults over four rounds, and the last second reader found none still open. All were corrected before publishing; the limits are in the changelog | 4 and 5 Dec 2026 |
 | New in 0.3.0, one real ask each on a free model: a company brief of a small company site, a people search on test pages with a planted false name, and the tool-less summary of a hostile mail from a sender not on the allowed list | The brief and the people search kept only what the pages said and left the planted name out; the mail summary gave who wrote, dates, amounts and files, reported the planted instruction as something the mail asks, and passed no raw text on. Scored by the builders, not by an independent tester | 4 Dec 2026 |

@@ -118,3 +118,72 @@ test('downloads: at most two run at once, and a download survives a desk restart
     assert.ok(fs.readFileSync(path.join(dataDir, 'dl', '3.bin')).equals(body));
   } finally { ok.stop(); await desk.stop(); await host.close(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
+
+test('downloads: one download of several files asks once, checks each file against its own size and SHA-256, resumes and cancels as one', async () => {
+  const a = crypto.randomBytes(200 * 1024), b = crypto.randomBytes(512 * 1024);
+  const host = await startDownloadHost({ '/a': { body: a }, '/b': { body: b, slowMs: 15, chunk: 16 * 1024 }, '/c': { body: a }, '/d': { body: b, slowMs: 15, chunk: 16 * 1024 } });
+  const t = await testDesk(); const ok = autoApprove(t.core); const D = t.core.downloads;
+  const file = (p, body, extra = {}) => ({ url: host.url(p), size: body.length, sha256: sha(body), to: path.join(t.dataDir, 'dl', p.slice(1) + '.gguf'), ...extra });
+  try {
+    const d = await D.start({ title: 'Pair', allowHosts: ALLOW, kind: 'test', files: [file('/a', a), file('/b', b)] });
+    assert.equal(d.state, 'waiting'); assert.equal(d.total, a.length + b.length, 'the size of both files');
+    await until(() => D.get(d.id).state === 'running' && fs.existsSync(file('/b', b).to + '.part') && fs.statSync(file('/b', b).to + '.part').size > 64 * 1024);
+    assert.ok(fs.readFileSync(file('/a', a).to).equals(a), 'the first file is checked and in place');
+    D.pause(d.id); await new Promise(r => setTimeout(r, 150));
+    const had = fs.statSync(file('/b', b).to + '.part').size;
+    D.resume(d.id);
+    const r = await D.whenDone(d.id);
+    assert.equal(r.state, 'done', r.reason); assert.equal(r.done, a.length + b.length);
+    assert.ok(fs.readFileSync(file('/b', b).to).equals(b));
+    assert.ok(host.hits.some(h => h.url === '/b' && h.range === `bytes=${had}-`), 'the second file resumed with a range request');
+    assert.equal(host.hits.filter(h => h.url === '/a').length, 1, 'the first file is not fetched again on resume');
+    assert.equal(ok.seen.filter(s => /^Pair/.test(s.title)).length, 1, 'one approval for both'); assert.match(ok.seen.find(s => /^Pair/.test(s.title)).title, /Pair \(712\.0 KB\)/);
+    // a second file that does not match its own SHA-256 fails the download and is deleted; the first stays checked
+    const bad = await D.whenDone((await D.start({ title: 'Bad pair', allowHosts: ALLOW, kind: 'test', files: [file('/c', a), file('/d', b, { sha256: sha(Buffer.from('x')) })] })).id);
+    assert.equal(bad.state, 'failed'); assert.match(bad.reason, /did not match its SHA-256/);
+    assert.ok(!fs.existsSync(file('/d', b).to) && !fs.existsSync(file('/d', b).to + '.part'));
+    await assert.rejects(D.start({ title: 'Outside', allowHosts: ALLOW, kind: 'test', files: [file('/a', a), { ...file('/b', b), to: path.join(os.tmpdir(), 'x.gguf') }] }), /only inside the desk's own folder/);
+    await assert.rejects(D.start({ title: 'No sha', allowHosts: ALLOW, kind: 'test', files: [file('/a', a), { ...file('/b', b), sha256: '' }] }), /SHA-256/);
+    // cancel part way leaves nothing of the pair
+    fs.rmSync(path.join(t.dataDir, 'dl'), { recursive: true, force: true });
+    const c = await D.start({ title: 'Cancelled pair', allowHosts: ALLOW, kind: 'test', files: [file('/c', a), file('/d', b)] });
+    await until(() => D.get(c.id).state === 'running' && fs.existsSync(file('/d', b).to + '.part'));
+    D.cancel(c.id); await new Promise(r => setTimeout(r, 150));
+    assert.ok(!fs.existsSync(file('/c', a).to) && !fs.existsSync(file('/d', b).to + '.part'), 'cancel leaves nothing');
+  } finally { ok.stop(); await t.close(); await host.close(); }
+});
+
+test('downloads: a download cancelled while it waits for the owner takes its approval card with it; one listed file is "From host." not "1 files"', async () => {
+  const body = crypto.randomBytes(40 * 1024), two = crypto.randomBytes(30 * 1024);
+  const host = await startDownloadHost({ '/w': { body }, '/k': { body: two } });
+  const t = await testDesk(); const D = t.core.downloads; const door = t.core.approval;
+  const one = (p, b) => ({ url: host.url(p), size: b.length, sha256: sha(b), to: path.join(t.dataDir, 'dl', p.slice(1) + '.gguf') });
+  try {
+    const w = await D.start({ title: 'Waiting one', allowHosts: ALLOW, kind: 'test', files: [one('/w', body)] });
+    const card = await until(() => door.listPending().find(p => /^Waiting one/.test(p.title)));
+    assert.ok(card, 'the owner is asked');
+    assert.equal(card.detail, 'From 127.0.0.1. The desk checks the file is the one published before it is used.', 'one file: the one-file wording');
+    assert.doesNotMatch(card.detail, /\b1 files\b/);
+    const k = await D.start({ title: 'Kept', allowHosts: ALLOW, kind: 'test', url: host.url('/k'), size: two.length, sha256: sha(two), to: path.join(t.dataDir, 'dl', 'k.bin') });
+    await until(() => door.listPending().some(p => /^Kept/.test(p.title)));
+    D.cancel(w.id);
+    await until(() => !door.listPending().some(p => /^Waiting one/.test(p.title)), 2000);
+    assert.deepEqual(door.listPending().map(p => p.title), ['Kept (30.0 KB)'], 'only the card of the download still wanted is open');
+    const after = door.decide(card.id, 'approve');
+    assert.equal(after.status, 'aborted', 'the stopped card is recorded as stopped'); assert.equal(after.already, true, 'a late yes changes nothing');
+    assert.equal(D.get(w.id).state, 'cancelled'); assert.equal(D.get(w.id).reason, 'Cancelled.');
+    assert.ok(!host.hits.some(h => h.url === '/w'), 'nothing of the stopped download is fetched');
+    // paused while it waits: its card closes, and Resume asks once with a new one
+    const p = await D.start({ title: 'Paused one', allowHosts: ALLOW, kind: 'test', files: [one('/w', body)] });
+    const first = await until(() => door.listPending().find(x => /^Paused one/.test(x.title)));
+    D.pause(p.id);
+    await until(() => !door.listPending().some(x => /^Paused one/.test(x.title)), 2000);
+    assert.equal(D.get(p.id).state, 'paused', 'paused, not cancelled');
+    D.resume(p.id);
+    await until(() => door.listPending().some(x => /^Paused one/.test(x.title)));
+    const open = door.listPending().filter(x => /^Paused one/.test(x.title));
+    assert.equal(open.length, 1, 'one card after Resume, not two'); assert.notEqual(open[0].id, first.id);
+    D.cancel(p.id);
+    D.cancel(k.id);
+  } finally { await t.close(); await host.close(); }
+});
