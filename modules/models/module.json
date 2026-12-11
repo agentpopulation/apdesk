@@ -1,0 +1,19 @@
+{
+  "id": "models",
+  "number": 2,
+  "name": "Models",
+  "description": "Which models answer right now, the Free API, keys, model per agent, local models, downloads by category, LAN nodes and the hardware scan.",
+  "short": "Choose which AI answers: online, or on this PC",
+  "sendsOut": { "line": "Online sees your asks", "kind": "leaves", "items": ["your asks to the online model you choose", "a short test ask to a model you check", "model searches to Hugging Face", "downloads you approve, from where the model is kept"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [{ "id": "models", "label": "Models", "order": 70 }],
+  "pages": ["models"],
+  "settings": [],
+  "agentTabs": ["model"],
+  "tools": ["model_test"],
+  "requires": [],
+  "npm": { "systeminformation": "^5.33.21" },
+  "attribution": ["systeminformation (MIT) https://github.com/sebhildebrandt/systeminformation", "Ollama (MIT) https://github.com/ollama/ollama, used over its local HTTP API"],
+  "status": "works"
+}

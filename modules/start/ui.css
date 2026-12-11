@@ -1,0 +1,58 @@
+/* Get more from your desk. Tokens only, so both themes follow; every rule of the page is under .gmv (the found rows
+   below are also drawn in the first-start greeting). Rows as the Downloads and Your kit rows: the name, then its signs
+   beside it on one line; the state, the action and the "i" at the right edge. */
+.gmv{display:flex;flex-direction:column;gap:28px;min-width:0}
+.gmv p{margin:0}
+.gmv .gmv-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:-14px}
+.gmv .gmv-back,.gmv .gmv-said{font-size:13.5px;color:var(--dim)}
+.gmv .gmv-said:empty{display:none}
+.gmv .gmv-g{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gmv .gmv-gh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:36px;min-width:0}
+.gmv .gmv-gh h3{margin:0 4px 0 0;font-size:17px}
+.gmv .gmv-gh .ti{width:30px;height:30px;border-radius:10px}
+.gmv .gmv-chat{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:13.5px;color:var(--dim);min-width:0}
+.gmv .gmv-ct{color:var(--fg)}
+.gmv .gmv-list{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gmv .gmv-list[hidden]{display:none}
+.gmv .gmv-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"i m e";align-items:center;gap:6px 12px;min-height:52px;padding:10px 10px 10px 12px;border-radius:14px;background:var(--g-thin);box-shadow:var(--g-thin-rim);min-width:0}
+.gmv .gmv-row>.ti{grid-area:i;width:32px;height:32px;border-radius:10px}
+.gmv .gmv-m{grid-area:m;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.gmv .gmv-l{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;min-width:0}
+.gmv .gmv-n{font-size:14.5px;font-weight:500;overflow-wrap:anywhere}
+.gmv .gmv-a{font-size:13px;color:var(--dim)}
+.gmv .gmv-row.done .gmv-a{color:var(--faint)}
+.gmv .gmv-s{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0}
+.gmv .gmv-e{grid-area:e;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.gmv .gmv-st{display:inline-flex}.gmv .gmv-st:empty{display:none}
+.gmv .gmv-pick{display:inline-flex;align-items:baseline;gap:6px}
+.gmv .gmv-pl{font-size:12.5px;color:var(--faint)}
+.gmv .gmv-mono{font-family:var(--mono);font-size:13px;color:var(--fg);overflow-wrap:anywhere}
+.gmv .gmv-sub{display:flex;flex-direction:column;gap:6px;margin-top:6px;min-width:0}
+.gmv .gmv-sh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:36px;padding:0 2px;min-width:0}
+.gmv .gmv-sl{font-size:13px;font-weight:500;color:var(--faint)}
+.gmv .gmv-sh .grow{flex:1}
+.gmv .gmv-stayw{display:inline-flex;align-items:center;gap:6px}
+.gmv .gmv-stay{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;min-height:36px}
+.gmv .gmv-none,.gmv .gmv-end{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:2px 12px;font-size:13.5px;color:var(--dim);min-width:0}
+.gmv .gmv-list>.gmv-said{padding:0 12px}
+.gmv .gmv-none>svg.ic{width:16px;height:16px}
+.gmv .gmv-sa{display:flex;flex-wrap:wrap;gap:8px}
+.gmv .gmv-fold .fold-b{display:flex;flex-direction:column;gap:6px;padding-top:6px}
+@media (max-width:560px){
+  .gmv .gmv-row{grid-template-columns:30px minmax(0,1fr) auto;gap:6px 8px;padding:8px 8px 8px 10px}
+  .gmv .gmv-row>.ti{width:30px;height:30px}
+  .gmv .gmv-e .btn .gmv-bt,.gmv .gmv-end .btn .gmv-bt{display:none}
+  .gmv .gmv-e .btn,.gmv .gmv-end .btn{width:36px;min-width:36px;padding:0;justify-content:center}
+  .gmv .gmv-sh .grow{display:none}
+}
+@media (max-width:420px){
+  .gmv .gmv-row{grid-template-areas:"i m m" ". e e"}
+  .gmv .gmv-e{justify-content:flex-end}
+}
+@media (prefers-reduced-transparency:reduce){.gmv .gmv-row{background:var(--surface)}}
+/* Found on this PC in the first-start greeting */
+.found-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.found-main{display:flex;flex-direction:column;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.found-main .d{font-size:12.5px;color:var(--dim)}
+.gmv .gmv-steps{flex-direction:row;flex-wrap:wrap}
+.gmv .gmv-steps a.btn{text-decoration:none}

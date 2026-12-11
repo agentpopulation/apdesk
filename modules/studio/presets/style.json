@@ -1,0 +1,144 @@
+{
+  "note": "Styles: a name on the chip and the words added after the person's own. Our own words; no product or company names, no real people.",
+  "items": [
+    {
+      "id": "style-photo",
+      "name": "Photo",
+      "kinds": [
+        "picture",
+        "edit",
+        "video"
+      ],
+      "words": "natural photograph, true colours, fine detail"
+    },
+    {
+      "id": "style-ink-wash",
+      "name": "Ink wash",
+      "kinds": [
+        "picture",
+        "edit"
+      ],
+      "words": "East Asian ink wash painting, soft black ink on rice paper, open space"
+    },
+    {
+      "id": "style-folk-mural",
+      "name": "Folk mural",
+      "kinds": [
+        "picture",
+        "edit"
+      ],
+      "words": "Indian folk painting, fine line borders, flat bright colours, nature motifs"
+    },
+    {
+      "id": "style-kente",
+      "name": "Woven colours",
+      "kinds": [
+        "picture",
+        "edit"
+      ],
+      "words": "West African woven cloth colours, bold gold, green and red stripes"
+    },
+    {
+      "id": "style-papel",
+      "name": "Cut paper",
+      "kinds": [
+        "picture",
+        "edit"
+      ],
+      "words": "Mexican cut paper banners, bright festive colours, lace-like patterns"
+    },
+    {
+      "id": "style-nordic",
+      "name": "Nordic calm",
+      "kinds": [
+        "picture",
+        "edit",
+        "video"
+      ],
+      "words": "Scandinavian minimal interior, pale wood, soft daylight, calm"
+    },
+    {
+      "id": "style-andean",
+      "name": "Andean textile",
+      "kinds": [
+        "picture",
+        "edit"
+      ],
+      "words": "Andean textile patterns, deep reds and blues, geometric shapes"
+    },
+    {
+      "id": "style-watercolour",
+      "name": "Watercolour",
+      "kinds": [
+        "picture",
+        "edit"
+      ],
+      "words": "loose watercolour, soft edges, paper texture"
+    },
+    {
+      "id": "style-clay",
+      "name": "Clay",
+      "kinds": [
+        "picture",
+        "video"
+      ],
+      "words": "handmade clay figures, stop-motion look, warm studio light"
+    },
+    {
+      "id": "style-documentary",
+      "name": "Documentary",
+      "kinds": [
+        "video"
+      ],
+      "words": "handheld documentary footage, natural sound, real places"
+    },
+    {
+      "id": "music-highlife",
+      "name": "Highlife",
+      "kinds": [
+        "music"
+      ],
+      "words": "highlife guitar, bright horns, easy dance groove"
+    },
+    {
+      "id": "music-bossa",
+      "name": "Bossa",
+      "kinds": [
+        "music"
+      ],
+      "words": "bossa nova, nylon guitar, soft brushes, relaxed"
+    },
+    {
+      "id": "music-carnatic",
+      "name": "Carnatic violin",
+      "kinds": [
+        "music"
+      ],
+      "words": "South Indian classical violin over mridangam rhythm"
+    },
+    {
+      "id": "music-oud",
+      "name": "Oud",
+      "kinds": [
+        "music"
+      ],
+      "words": "oud and frame drum, Middle Eastern scale, warm and slow"
+    },
+    {
+      "id": "music-celtic",
+      "name": "Celtic folk",
+      "kinds": [
+        "music"
+      ],
+      "words": "Celtic folk, tin whistle and fiddle, lively reel"
+    },
+    {
+      "id": "music-lofi",
+      "name": "Lo-fi",
+      "kinds": [
+        "music"
+      ],
+      "words": "lo-fi beat, soft piano, vinyl crackle, calm study mood"
+    }
+  ]
+}

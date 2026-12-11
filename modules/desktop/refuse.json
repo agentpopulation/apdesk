@@ -1,0 +1,117 @@
+{
+  "about": "Data for modules/desktop/guard.js. Programs are matched on the program's file name (Windows, without .exe, and also the file name it was built with) or the app name in its path (macOS), lower case; a name under appWords also matches as a whole word inside a macOS app name, and a name under apps is matched as a macOS app name only. Some rules also need a window class and a window title word; a name in any group is checked before any rule. Word lists are matched on the control's name as the system reports it. A click on a clipboard name and the keys under keys.paste and keys.never are refused.",
+  "groups": [
+    {
+      "id": "browser",
+      "words": "Browsers and chat apps stay with you.",
+      "exe": ["chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "floorp", "zen", "thorium", "whale", "maxthon", "ucbrowser", "arc", "duckduckgo",
+              "safari", "google chrome", "google chrome canary", "microsoft edge", "brave browser", "orion", "tor browser", "yandex", "yandex browser",
+              "chatgpt", "claude", "perplexity", "copilot", "m365copilot",
+              "comet", "atlas", "chatgpt atlas", "mullvadbrowser", "mullvad browser", "palemoon", "pale moon", "seamonkey", "epic", "torbrowser", "zen browser", "opera gx", "sidekick"],
+      "apps": ["dia"],
+      "appWords": ["firefox", "safari", "google chrome", "microsoft edge", "chatgpt", "brave browser", "vivaldi", "chromium", "perplexity"],
+      "rules": [
+        { "class": ["ieframe"] }
+      ]
+    },
+    {
+      "id": "signin",
+      "words": "Sign-in windows stay with you.",
+      "exe": ["microsoft.aad.brokerplugin", "credentialuibroker", "consent", "logonui", "msedgewebview2", "cefsharp.browsersubprocess", "securityagent", "coreautha", "authenticationservicesagent"],
+      "rules": [
+        { "class": ["chrome_widgetwin_0", "chrome_widgetwin_1", "wkwebview", "webview"],
+          "titleWords": ["sign in", "sign-in", "signin", "log in", "login", "iniciar sesión", "iniciar sessão", "entrar", "connexion", "se connecter", "anmelden", "einloggen", "ログイン", "サインイン", "登录", "登入", "साइन इन", "लॉग इन", "ingia", "تسجيل الدخول", "masuk"] }
+      ]
+    },
+    {
+      "id": "shell",
+      "words": "Terminals and system tools stay with you.",
+      "exe": ["cmd", "powershell", "powershell_ise", "pwsh", "windowsterminal", "wt", "conhost", "openconsole", "wsl", "wslhost", "bash", "mintty", "git-bash", "alacritty", "wezterm-gui", "wezterm", "hyper", "tabby", "warp", "ghostty", "kitty",
+              "taskmgr", "procexp", "procexp64", "processhacker", "systeminformer", "regedit", "regedt32", "mmc", "msconfig",
+              "terminal", "iterm2", "iterm", "script editor", "automator", "activity monitor", "disk utility", "osascript"],
+      "rules": [
+        { "exe": ["explorer"], "class": ["#32770"],
+          "titleWords": ["run", "ejecutar", "executar", "exécuter", "ausführen", "ファイル名を指定して実行", "运行", "चलाएँ", "endesha", "تشغيل", "jalankan"] },
+        { "exe": ["explorer"], "class": ["cabinetwclass"] },
+        { "exe": ["explorer"], "class": ["shell_traywnd", "shell_secondarytraywnd", "progman", "workerw"] }
+      ]
+    },
+    {
+      "id": "editor",
+      "words": "Code editors stay with you.",
+      "exe": ["code", "code - insiders", "codium", "vscodium", "cursor", "windsurf", "devenv", "idea", "idea64", "pycharm", "pycharm64", "webstorm", "webstorm64", "clion", "clion64", "goland", "goland64", "rider", "rider64", "phpstorm", "phpstorm64", "rubymine", "rubymine64", "datagrip", "datagrip64", "studio64", "zed", "fleet", "eclipse", "nova",
+              "visual studio code", "visual studio", "intellij idea", "android studio", "xcode"],
+      "appWords": ["visual studio code", "visual studio", "vscodium", "windsurf", "intellij idea", "pycharm", "webstorm", "phpstorm", "rubymine", "datagrip", "clion", "goland", "android studio", "xcode"],
+      "rules": [
+        { "exe": ["javaw", "java", "eclipse", "eclipsec"], "class": ["swt_window0"], "titleWords": ["eclipse"] }
+      ]
+    },
+    {
+      "id": "passwords",
+      "words": "Password managers stay with you.",
+      "exe": ["1password", "bitwarden", "keepass", "keepassxc", "dashlane", "lastpass", "nordpass", "enpass", "roboform", "keeperpasswordmanager", "keeper password manager", "proton pass", "passwords", "keychain access", "credwiz"],
+      "appWords": ["1password", "bitwarden", "keepassxc"]
+    },
+    {
+      "id": "money",
+      "words": "Banking and payment programs stay with you.",
+      "exe": ["paypal", "wise", "revolut", "alipay", "paytm", "phonepe", "m-pesa", "mercado pago", "nubank", "gcash", "kakaopay", "venmo", "cash app", "quicken", "exodus", "ledger live", "trezor suite", "electrum"],
+      "exeContains": ["bank", "wallet"]
+    },
+    {
+      "id": "mail",
+      "words": "Mail and chat programs stay with you.",
+      "exe": ["outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "mailclient", "mail", "spark", "spark desktop", "airmail", "canary mail",
+              "messages", "whatsapp", "whatsapp.root", "telegram", "signal", "signal beta", "discord", "slack", "teams", "ms-teams", "msteams", "skype", "zoom", "zoom.us", "wechat", "weixin", "line", "viber", "kakaotalk", "element", "messenger", "zalo", "feishu", "lark", "dingtalk", "mattermost", "rocket.chat", "facetime", "webex"],
+      "appWords": ["outlook", "thunderbird", "microsoft teams", "whatsapp", "telegram", "discord"]
+    },
+    {
+      "id": "phone",
+      "words": "Phone mirroring stays with you.",
+      "exe": ["phoneexperiencehost", "yourphone", "phone link", "iphone mirroring", "scrcpy", "vysor", "airdroid", "apowermirror", "samsungflow", "samsung flow", "kdeconnect-app"]
+    },
+    {
+      "id": "remote",
+      "words": "Remote desktops and virtual machines stay with you.",
+      "exe": ["mstsc", "msrdc", "windows app", "microsoft remote desktop", "teamviewer", "anydesk", "rustdesk", "vncviewer", "tvnviewer", "screen sharing", "parsecd", "parsec", "strwinclt", "rdcman", "mremoteng", "nxplayer", "nomachine", "jump desktop", "royal tsx", "wfica32", "selfservice", "citrix viewer", "vmware-view", "remotedesktopmanager",
+              "vmware", "vmplayer", "vmware-vmx", "vmconnect", "virtualbox", "virtualboxvm", "virtualbox vm", "parallels desktop", "prl_client_app", "utm", "qemu-system-x86_64", "qemu-system-aarch64", "vmware fusion"]
+    },
+    {
+      "id": "settings",
+      "words": "Settings stay with you.",
+      "exe": ["systemsettings", "control", "rundll32", "systempropertiesadvanced", "useraccountcontrolsettings", "netplwiz", "securityhealthui", "sechealthui", "system settings", "system preferences",
+              "applicationframehost"]
+    },
+    {
+      "id": "desk",
+      "words": "The desk's own window stays with you.",
+      "titles": ["ap desk"],
+      "ownPid": true
+    }
+  ],
+  "fieldWords": ["password", "passcode", "passphrase", "pin", "otp", "one-time", "one time code", "verification code", "security code", "2fa", "cvv", "cvc",
+                 "contraseña", "clave", "código de verificación", "senha", "código de segurança", "mot de passe", "code de vérification", "passwort", "kennwort", "bestätigungscode",
+                 "パスワード", "暗証番号", "認証コード", "确认码", "密码", "验证码", "पासवर्ड", "ओटीपी", "पिन", "nenosiri", "كلمة المرور", "رمز التحقق", "kata sandi", "kode verifikasi"],
+  "holdNames": {
+    "send": ["send", "send now", "resend", "reenviar", "renvoyer", "erneut senden", "再送信", "重新发送", "फिर से भेजें", "tuma tena", "إعادة الإرسال", "kirim ulang", "enviar", "envoyer", "senden", "absenden", "送信", "发送", "發送", "भेजें", "भेजना", "tuma", "إرسال", "ارسال", "kirim"],
+    "post": ["post", "publish", "share", "upload", "subir", "carregar", "téléverser", "hochladen", "アップロード", "上传", "अपलोड", "pakia", "رفع", "unggah", "publicar", "compartir", "partilhar", "publier", "partager", "veröffentlichen", "posten", "teilen", "投稿", "公開", "共有", "发布", "分享", "पोस्ट", "प्रकाशित", "शेयर", "chapisha", "shiriki", "نشر", "مشاركة", "bagikan", "terbitkan"],
+    "pay": ["pay", "pay now", "pagar", "payer", "bezahlen", "zahlen", "支払", "支付", "付款", "भुगतान", "lipa", "دفع", "bayar"],
+    "buy": ["buy", "buy now", "purchase", "checkout", "check out", "place order", "place your order", "realizar pedido", "fazer pedido", "passer la commande", "注文を確定", "提交订单", "weka oda", "تأكيد الطلب", "buat pesanan", "order now", "comprar", "finalizar compra", "acheter", "commander", "kaufen", "bestellen", "購入", "注文", "购买", "下单", "खरीदें", "ऑर्डर", "nunua", "agiza", "شراء", "اشتر", "beli", "pesan"],
+    "delete": ["delete", "remove", "erase", "discard", "uninstall", "empty trash", "trash", "move to trash", "bin", "move to bin", "papelera", "lixeira", "corbeille", "papierkorb", "ゴミ箱", "废纸篓", "回收站", "रीसायकल बिन", "سلة المهملات", "sampah", "eliminar", "borrar", "excluir", "apagar", "supprimer", "effacer", "löschen", "entfernen", "削除", "删除", "刪除", "हटाएं", "हटाएँ", "मिटाएं", "futa", "ondoa", "حذف", "إزالة", "hapus"],
+    "submit": ["submit", "confirm", "enviar formulario", "confirmar", "soumettre", "valider", "confirmer", "einreichen", "bestätigen", "提出", "確定", "提交", "确认", "सबमिट", "जमा करें", "पुष्टि", "wasilisha", "thibitisha", "تأكيد", "إرسال النموذج", "konfirmasi"],
+    "install": ["install", "instalar", "installer", "installieren", "インストール", "安装", "इंस्टॉल", "sakinisha", "تثبيت", "pasang"],
+    "change password": ["change password", "reset password", "new password", "cambiar contraseña", "alterar senha", "changer le mot de passe", "passwort ändern", "パスワード変更", "パスワードの変更", "修改密码", "更改密码", "पासवर्ड बदलें", "badilisha nenosiri", "تغيير كلمة المرور", "ubah kata sandi"],
+    "run": ["enable content", "enable all content", "enable editing", "enable macros", "enable all macros", "macro", "macros", "run script", "trust this document", "habilitar contenido", "habilitar edición", "habilitar macros", "habilitar conteúdo", "habilitar edição", "activer le contenu", "activer la modification", "activer les macros", "inhalt aktivieren", "bearbeitung aktivieren", "makros aktivieren", "makro", "makros", "コンテンツの有効化", "編集を有効にする", "マクロ", "启用内容", "启用编辑", "启用宏", "宏", "تمكين المحتوى", "تمكين التحرير", "aktifkan konten", "aktifkan pengeditan"]
+  },
+  "clipboard": ["paste", "paste special", "copy", "cut", "pegar", "copiar", "cortar", "pegado especial", "colar", "recortar", "coller", "copier", "couper", "collage spécial", "einfügen", "kopieren", "ausschneiden", "inhalte einfügen",
+                "貼り付け", "コピー", "切り取り", "粘贴", "复制", "剪切", "貼上", "複製", "पेस्ट", "कॉपी", "bandika", "nakili", "لصق", "نسخ", "tempel", "salin"],
+  "humanWords": ["captcha", "recaptcha", "hcaptcha", "i'm not a robot", "i am not a robot", "verify you are human", "verify you're human", "verify that you are human", "are you a robot", "are you human", "human verification",
+                 "no soy un robot", "não sou um robô", "je ne suis pas un robot", "ich bin kein roboter", "私はロボットではありません", "我不是机器人", "मैं रोबोट नहीं हूँ", "मैं रोबोट नहीं हूं", "mimi si roboti", "أنا لست برنامج روبوت", "لست روبوت", "saya bukan robot"],
+  "keys": {
+    "pass": ["tab", "left", "right", "up", "down", "esc", "backspace", "home", "end", "pgup", "pgdn"],
+    "names": { "escape": "esc", "arrowleft": "left", "arrowright": "right", "arrowup": "up", "arrowdown": "down", "pageup": "pgup", "pagedown": "pgdn", "page up": "pgup", "page down": "pgdn", "return": "enter", "del": "delete", "ins": "insert", "back": "backspace" },
+    "modifiers": { "ctrl": "ctrl", "control": "ctrl", "alt": "alt", "option": "alt", "opt": "alt", "shift": "shift", "cmd": "cmd", "command": "cmd", "win": "win", "windows": "win", "super": "win", "meta": "win" },
+    "paste": ["ctrl+v", "cmd+v", "shift+insert", "ctrl+c", "ctrl+x", "cmd+c", "cmd+x", "ctrl+insert", "shift+delete"],
+    "never": ["cmd+space", "ctrl+space", "alt+space", "ctrl+esc", "alt+esc", "cmd+tab", "alt+tab"]
+  }
+}

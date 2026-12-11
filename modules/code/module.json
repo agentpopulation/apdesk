@@ -1,0 +1,25 @@
+{
+  "id": "code",
+  "number": 25,
+  "name": "Code",
+  "description": "Run a short JavaScript or Python program in a sandbox folder, with a time limit and no keys, or let a coding app on this PC change a workspace folder. Always asks you first.",
+  "short": "Run short JavaScript or Python programs, with a time limit",
+  "sendsOut": { "line": "Programs may reach the internet", "kind": "leaves", "items": ["whatever a program you approve sends, in the process sandbox", "code to the Free API or your own router, through Aider", "a folder's code to the service a coding app you added is set up with", "the calls your own API client makes to your API, with its key from the Vault", "commits you push, to the remote shown on the card"],
+    "also": [{ "line": "Process sandbox: Python reads every file", "kind": "undo" }, { "line": "Always asks you first", "kind": "asks" }] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "code", "label": "Code", "order": 110 }],
+  "pages": ["code"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["code_run", "coding_app_run", "git_status", "git_diff"],
+  "requires": [],
+  "npm": {},
+  "attribution": [
+    "Docker Engine (Apache-2.0) https://github.com/moby/moby: optional container sandbox when Docker is running",
+    "Podman (Apache-2.0) https://github.com/containers/podman: the second container engine, when it is on this PC",
+    "Git (GPL-2.0) https://git-scm.com: the PC's own Git, run for repo status, diff, commit and push",
+    "Aider (Apache-2.0) https://github.com/Aider-AI/aider: optional sidecar pointed at the desk's router endpoint"
+  ],
+  "status": "works"
+}

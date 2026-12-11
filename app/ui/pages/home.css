@@ -1,0 +1,106 @@
+/* Home (template t1): greeting, the owner's line, the waiting tile, tiles, the recent list, the ask bar, more places.
+   Every rule sits under #view.hm: Home adds the class and removes it when left, so nothing here reaches another page.
+   Colours come from the tokens in shell.css only. Thin glass inside the pane; no blur here. */
+#view.hm>*{flex:none}   /* #view is a flex column: Home's blocks keep their own height and the page scrolls */
+#view.hm .hm-slot:empty{display:none}
+#view.hm .hm-hello{display:flex;flex-direction:column;gap:12px;margin:4px 0 24px}
+#view.hm .hm-title{display:flex;align-items:center;gap:12px;min-width:0}
+#view.hm .hm-greet{font-family:var(--display);font-weight:600;font-size:clamp(38px,4.45vw,64px);line-height:1.02;letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}
+#view.hm .hm-when{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--dim);font-size:16px;font-variant-numeric:tabular-nums}
+#view.hm .hm-when .it{display:inline-flex;align-items:center;gap:7px}
+#view.hm .hm-when svg.ic{width:18px;height:18px;color:var(--brand-2)}
+#view.hm .hm-when .sep{width:4px;height:4px;border-radius:50%;background:var(--faint);opacity:.6}
+
+/* the main grid: waiting tile | 2x2 tiles | recent. Nothing waiting: the calm tile joins the 2x2 and the tall tile goes. */
+#view.hm .hm-grid{display:grid;grid-template-columns:minmax(260px,1.15fr) minmax(0,2fr) minmax(300px,1.4fr);gap:16px;align-items:stretch}
+#view.hm .hm-grid.calm{grid-template-columns:minmax(0,2.4fr) minmax(320px,1.4fr)}
+#view.hm .hm-wait:empty{display:none}
+#view.hm .hm-wait{display:flex;min-width:0}
+#view.hm .hm-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(212px,1fr);gap:16px;min-width:0}
+#view.hm .hm-tiles .vtile{min-height:212px}
+#view.hm .hm-tiles .vtile .val{font-size:52px}
+#view.hm .vtile .lab{font-size:15px}
+/* the calm tile: the green reassurance where the label sits, on the same baseline as its neighbours */
+#view.hm .hm-calm .safe{font-size:15px;min-height:22px}
+#view.hm .hm-calm .safe svg.ic{width:18px;height:18px}
+/* the running steps: one bar per running task, filled as far as that task has got */
+#view.hm .hm-steps{display:flex;gap:6px;align-items:center}
+#view.hm .hm-step{width:30px;height:8px;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim);overflow:hidden}
+#view.hm .hm-step .fill{display:block;height:100%;min-width:8px;border-radius:999px;background:var(--brand)}
+
+/* the warm tile: one-line rows, the orange number at the foot */
+#view.hm .hm-waitt{flex:1;gap:0}
+#view.hm .vtile.warm .hm-wl .nrow{background:var(--g-sel)}
+#view.hm .hm-waitt .val{font-size:72px;margin-top:auto;padding-top:16px}
+#view.hm .hm-waitt .lab{font-size:16px;color:var(--fg);margin-top:10px}
+#view.hm .hm-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#view.hm .hm-waitt .btn{color:var(--slow);background:var(--g-sel);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--slow) 34%,transparent)}
+#view.hm .hm-waitt .btn:hover{background:var(--slow-soft)}
+#view.hm .hm-wl{margin-top:18px;max-height:260px;overflow:auto;padding:2px}
+#view.hm .hm-wl>*{flex:none}   /* a scrolling list: each row keeps its whole height */
+#view.hm .hm-wl .nrow{min-height:46px;font-size:14px;align-items:center}
+#view.hm .hm-wl .nrow>.nm{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;overflow-wrap:anywhere}   /* the whole title, on two lines when it needs them */
+#view.hm .hm-wl .nrow .ti{width:32px;height:32px;border-radius:10px}#view.hm .hm-wl .nrow .ti svg.ic{width:17px;height:17px}
+#view.hm .hm-wl .nrow>.st{color:var(--slow);font-weight:500}
+/* a narrow tile: the status sits under the title, so the title keeps the width */
+#view.hm .hm-wl .nrow:has(>.st){flex-wrap:wrap;row-gap:2px}
+#view.hm .hm-wl .nrow>.st{order:3;flex-basis:100%;padding-left:44px;font-size:12.5px}
+
+/* recent (or the suggestions on a new desk): full rows of the template's height, and the suggestions after a short list, so the card is not bare glass */
+#view.hm .hm-list{display:flex;flex-direction:column;gap:12px;min-width:0;margin:0;padding:20px 20px 18px;border-radius:24px;align-self:stretch}
+#view.hm .hm-list>.nrows{gap:10px}
+#view.hm .hm-list .nrow{min-height:56px}
+#view.hm .hm-list>.nrows{overflow:auto;max-height:460px}
+#view.hm .hm-trylbl{margin:8px 2px 0}
+#view.hm .hm-list .nrow .ti{width:34px;height:34px;border-radius:11px}
+#view.hm .hm-list .nrow .ti svg.ic{width:18px;height:18px}
+#view.hm .hm-due{color:var(--slow);font-weight:500;font-size:13px}
+#view.hm .hm-go{display:inline-grid;place-items:center;color:var(--faint)}#view.hm .hm-go svg.ic{width:18px;height:18px}
+#view.hm .hm-sugg{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 14px;border-radius:16px;white-space:normal;text-align:left;line-height:1.35;font-size:14.5px}
+#view.hm .hm-sugg svg.ic{width:18px;height:18px;flex:none;color:var(--brand-ink)}
+
+/* the ask bar: the words go to Chat, ready in its box */
+#view.hm .hm-ask{display:flex;align-items:center;gap:10px;height:68px;margin:20px 0 0;padding:0 10px 0 24px;border-radius:999px}
+#view.hm .hm-ask input{flex:1;min-width:0;height:48px;border:0;background:transparent;box-shadow:none;font-size:16.5px;padding:0 6px;color:var(--fg)}
+#view.hm .hm-ask input:focus{outline:none;box-shadow:none}
+#view.hm .hm-ask:focus-within{box-shadow:var(--g-thin-rim),0 0 0 3px color-mix(in srgb,var(--brand) 40%,transparent)}
+#view.hm .hm-ask .ib.send{width:48px;height:48px}#view.hm .hm-ask .ib.send svg.ic{width:21px;height:21px}
+
+/* more places: only those the menu does not show now; the whole name, never cut */
+#view.hm .hm-sec{margin-top:26px;display:flex;flex-direction:column;gap:10px}
+#view.hm .hm-sec[hidden]{display:none}
+#view.hm .hm-places{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+#view.hm .hm-place{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px 8px 8px;border:0;border-radius:16px;color:var(--fg);font-size:14.5px;text-align:left;cursor:pointer;transition:background var(--t) ease,transform var(--t) var(--ease)}
+#view.hm .hm-place:hover{background:var(--g-sel);transform:translateY(-1px)}
+#view.hm .hm-place .ti{width:38px;height:38px;border-radius:12px;color:var(--brand-ink);background:var(--brand-soft)}#view.hm .hm-place .ti svg.ic{width:19px;height:19px}
+#view.hm .hm-place .nm{flex:1;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.3}
+#view.hm .hm-place .tag-custom{margin-left:0}
+
+/* the feed rows in the waiting tile: the title opens its place; the module's own buttons sit in place, quiet icons */
+#view.hm .hm-feed{display:flex;align-items:center;gap:10px}
+#view.hm .hm-feed .hm-fnm{flex:1;min-width:0;border:0;background:none;padding:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer;white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+#view.hm .hm-feed .hm-fnm:hover{color:var(--brand-ink)}
+#view.hm .hm-feed .hm-fnm:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+#view.hm .hm-acts{display:inline-flex;gap:4px;flex:none}
+#view.hm .hm-feed[data-kind=finding] .ti,#view.hm .hm-feed[data-kind=question] .ti{color:var(--brand-ink);background:var(--brand-soft)}
+
+/* My asks: one line an ask, with move and remove; Add, Restore, Cancel and Save below */
+#view.hm .hm-edit{display:flex;flex-direction:column;gap:8px}
+#view.hm .hm-er{display:flex;align-items:center;gap:4px}
+#view.hm .hm-er input{flex:1;min-width:0}
+#view.hm .hm-eb{margin-top:6px}
+/* his own asks on a used desk: one short row under Recent */
+#view.hm .hm-myrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+
+@media (max-width:1240px){
+  #view.hm .hm-grid{grid-template-columns:minmax(240px,1fr) minmax(0,1.6fr)}
+  #view.hm .hm-grid.calm{grid-template-columns:minmax(0,1fr)}
+  #view.hm .hm-grid.calm .hm-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #view.hm .hm-list{grid-column:1/-1}
+}
+@media (max-width:760px){
+  #view.hm .hm-grid,#view.hm .hm-grid.calm{grid-template-columns:minmax(0,1fr)}
+  #view.hm .hm-grid.calm .hm-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view.hm .hm-tiles .vtile .val{font-size:40px}
+}
+@media (prefers-reduced-motion:reduce){#view.hm .hm-place{transition:none}#view.hm .hm-place:hover{transform:none}}

@@ -1,0 +1,93 @@
+{
+  "note": "Ready-made entries in Outside tools. Every fact names the page it was read from and the day. 'not read' means the page did not say it, and the desk does not guess.",
+  "presets": [
+    {
+      "id": "apify",
+      "name": "Apify",
+      "url": "https://mcp.apify.com",
+      "urlSource": { "from": "https://docs.apify.com/platform/integrations/mcp", "read": "2026-12-07" },
+      "header": { "name": "Authorization", "prefix": "Bearer ", "from": "https://docs.apify.com/platform/integrations/mcp", "read": "2026-12-07" },
+      "keyless": { "sent": "2026-12-07", "answer": "401, invalid_token: Missing or invalid access token. Pass an Apify API token in the Authorization: Bearer <token> header." },
+      "what": "Apify runs ready-made programs called Actors on its own servers, for example ones that read a website and return what they found.",
+      "keyLabel": "Your Apify API token",
+      "keyLink": "https://console.apify.com/settings/integrations",
+      "keyLinkSource": { "from": "https://docs.apify.com/platform/integrations/api", "read": "2026-12-07" },
+      "priceLink": "https://apify.com/pricing",
+      "priceLinkRead": "2026-12-07",
+      "tools": {
+        "from": "https://docs.apify.com/platform/integrations/mcp",
+        "read": "2026-12-07",
+        "default": ["search-actors", "fetch-actor-details", "call-actor", "fetch-actor-mcp-tool-list", "call-actor-mcp-tool", "send-server-actor-request", "apify--web-search", "apify--web-fetch", "search-apify-docs", "fetch-apify-docs", "report-problem", "get-actor-run", "get-dataset-items", "get-key-value-store-record", "abort-actor-run"],
+        "says": "Each Actor tool is named {username}--{actor-name} (apify/web-search as apify--web-search). Whenever call-actor is loaded the server also adds get-actor-run, get-dataset-items, get-key-value-store-record and abort-actor-run, so a default configuration exposes them too. The server withholds report-problem when telemetry is off and for some clients."
+      },
+      "alwaysAsk": {
+        "call-actor": "Runs an Actor on Apify's servers, on your Apify account.",
+        "call-actor-mcp-tool": "Runs a tool of an Actor on Apify's servers, on your Apify account.",
+        "send-server-actor-request": "Sends a request to an Actor running on Apify's servers, on your Apify account."
+      },
+      "runsActor": ["call-actor", "call-actor-mcp-tool", "send-server-actor-request"],
+      "actorArg": { "call-actor-mcp-tool": "actor", "call-actor": "not read", "send-server-actor-request": "not read", "from": "https://github.com/apify/apify-mcp-server", "read": "2026-12-07" },
+      "scrapersTitle": "Scrapers from Apify's store",
+      "scrapersNotice": "These read other websites automatically. A website's own terms may not allow that. Whether to use one is your decision.",
+      "anyActor": { "label": "Any Actor from Apify's store", "reads": "Your agent searches Apify's store and runs an Actor it finds there. It asks you every time." },
+      "scrapers": [
+        { "actor": "parseforge/reddit-posts-scraper", "label": "Reddit posts", "reads": "Posts and comments on Reddit", "publisher": "parseforge", "page": "https://apify.com/parseforge/reddit-posts-scraper", "pageRead": "2026-12-07", "runCharge": true },
+        { "actor": "pintostudio/youtube-transcript-scraper", "label": "YouTube transcripts", "reads": "The spoken words of a YouTube video, as text", "publisher": "pintostudio", "page": "https://apify.com/pintostudio/youtube-transcript-scraper", "pageRead": "2026-12-07", "runCharge": false },
+        { "actor": "apify/instagram-profile-scraper", "label": "Instagram profiles", "reads": "Public Instagram profiles", "publisher": "Apify", "page": "https://apify.com/apify/instagram-profile-scraper", "pageRead": "2026-12-07", "runCharge": false },
+        { "actor": "apify/instagram-api-scraper", "label": "Instagram posts", "reads": "Public Instagram posts", "publisher": "Apify", "page": "https://apify.com/apify/instagram-api-scraper", "pageRead": "2026-12-07", "runCharge": true },
+        { "actor": "clockworks/tiktok-scraper", "label": "TikTok", "reads": "Public TikTok videos and their details", "publisher": "clockworks", "page": "https://apify.com/clockworks/tiktok-scraper", "pageRead": "2026-12-07", "runCharge": true },
+        { "actor": "apidojo/tweet-scraper", "label": "Posts on X", "reads": "Public posts on X (Twitter)", "publisher": "apidojo", "page": "https://apify.com/apidojo/tweet-scraper", "pageRead": "2026-12-07", "runCharge": false }
+      ],
+      "addScraper": {
+        "title": "Add another scraper from Apify's store",
+        "placeholder": "publisher/name, or its store address",
+        "charge": "its store page lists the charges"
+      },
+      "askChoice": {
+        "label": "Ask by my security level",
+        "confirm": "Each run may cost money on your Apify account. At the Open security level, or while auto-approve is on, your agents can then run it without asking you. This applies only to the Actors you ticked by name; an Actor your agent finds through \"Any Actor\" still asks you every time. This is your decision."
+      },
+      "scraperCost": "charged on your Apify account for each result",
+      "scraperRunCost": "charged on your Apify account for each run and each result",
+      "scraperCostSource": { "from": ["https://apify.com/parseforge/reddit-posts-scraper", "https://apify.com/pintostudio/youtube-transcript-scraper", "https://apify.com/apify/instagram-profile-scraper", "https://apify.com/apify/instagram-api-scraper", "https://apify.com/clockworks/tiktok-scraper", "https://apify.com/apidojo/tweet-scraper"], "read": "2026-12-07", "says": "All six pages use pay per event. Three (Reddit posts, Instagram posts, TikTok) also list an Actor start event, charged for each run; on the Reddit page it depends on the memory a run uses. runCharge marks those three." }
+    },
+    {
+      "id": "composio",
+      "name": "Composio",
+      "url": "https://connect.composio.dev/mcp",
+      "urlSource": { "from": "https://docs.composio.dev/docs/composio-connect", "read": "2026-12-07" },
+      "header": { "name": "x-consumer-api-key", "prefix": "", "from": "https://docs.composio.dev/docs/composio-connect", "read": "2026-12-07" },
+      "keyless": { "sent": "2026-12-07", "answer": "401, Authorization required: No Authorization: Bearer header on request." },
+      "what": "Composio connects your agents to apps you use (for example mail and calendars) after you sign in to each app on Composio's site, and can run small programs on its own servers.",
+      "keyLabel": "Your Composio consumer API key",
+      "keyLink": "https://dashboard.composio.dev",
+      "keyLinkSource": { "from": "https://docs.composio.dev/docs/composio-connect", "says": "Copy your consumer API key from the AI Clients setup in the Composio dashboard.", "read": "2026-12-07", "address": "not read on that page; dashboard.composio.dev answered with a sign-in page on 2026-12-07" },
+      "priceLink": "https://composio.dev/pricing",
+      "priceLinkRead": "2026-12-07",
+      "tools": {
+        "from": "https://docs.composio.dev/docs/composio-connect",
+        "read": "2026-12-07",
+        "default": ["COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
+      },
+      "alwaysAsk": {
+        "COMPOSIO_MULTI_EXECUTE_TOOL": "Runs actions in the apps you connected on Composio (it can send, change or delete there).",
+        "COMPOSIO_PROXY_EXECUTE": "Sends a request to an app you connected on Composio (it can send, change or delete there).",
+        "COMPOSIO_REMOTE_WORKBENCH": "Runs a program on Composio's servers.",
+        "COMPOSIO_REMOTE_BASH_TOOL": "Runs commands on Composio's servers."
+      },
+      "alwaysAskSource": { "from": "https://docs.composio.dev/reference/meta-tools", "read": "2026-12-07" },
+      "askFixed": "Its tools that act in the apps you connected or run work on Composio's servers can send to a person, so each call asks you. That cannot be changed."
+    }
+  ],
+  "starters": {
+    "note": "Ready-made starter lines. Each pins one version, read from the npm registry answer on the day named; a line is added only when its version was read.",
+    "lines": [
+      { "label": "Files in the workspace", "name": "Workspace files", "command": "npx -y @modelcontextprotocol/server-filesystem@2.4.2 {workspace}", "version": "2.4.2", "versionSource": { "from": "https://registry.npmjs.org/@modelcontextprotocol%2fserver-filesystem", "read": "2026-12-10" } },
+      { "label": "Memory (a small knowledge graph)", "name": "Memory", "command": "npx -y @modelcontextprotocol/server-memory@2.2.3", "version": "2.2.3", "versionSource": { "from": "https://registry.npmjs.org/@modelcontextprotocol%2fserver-memory", "read": "2026-12-10" } }
+    ]
+  },
+  "common": {
+    "cost": "Using it may cost money on your own account with that company beyond its free allowance.",
+    "leaves": "Whatever your agents send to these tools leaves this PC and passes through that company's servers."
+  }
+}

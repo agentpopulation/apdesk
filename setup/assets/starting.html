@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Starting AP Desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230b1020'/%3E%3Cg transform='translate(9.5 10) scale(0.7)'%3E%3Ccircle cx='18' cy='24' r='10.5' fill='none' stroke='%23f8fafc' stroke-width='5'/%3E%3Crect x='35.5' y='13.5' width='21' height='21' rx='6' fill='none' stroke='%23f8fafc' stroke-width='5'/%3E%3Ccircle cx='32' cy='50' r='5.5' fill='%2338bdf8'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+/* The glass look: the website's colours, a quiet colour field, one glass card with a lit rim. */
+:root { --desk: #f8fafc; --desk-2: #edf2f7; --glass: linear-gradient(160deg, rgba(255,255,255,.80), rgba(255,255,255,.60) 55%, rgba(255,255,255,.70)); --solid: #ffffff;
+  --well: #eef2f7; --line: #e2e8f0; --edge: rgba(148,163,184,.32); --fg: #0f172a; --dim: #475569; --brand: #6366f1; --brand-ink: #4f46e5; --sky: #0284c7;
+  --rim: inset 0 1.5px 0 rgba(255,255,255,.95), inset 1.5px 0 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.35);
+  --shadow: 0 1px 2px rgba(15,23,42,.06), 0 18px 40px -18px rgba(15,23,42,.24), 0 40px 80px -40px rgba(49,46,129,.26);
+  --field: radial-gradient(900px 560px at 92% -8%, rgba(99,102,241,.30), transparent 62%), radial-gradient(760px 520px at 104% 96%, rgba(56,189,248,.26), transparent 60%),
+    radial-gradient(820px 420px at 40% 118%, rgba(219,39,119,.14), transparent 62%), radial-gradient(420px 360px at 108% 44%, rgba(234,88,12,.10), transparent 60%);
+  color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --desk: #0b1120; --desk-2: #131c30; --glass: linear-gradient(160deg, rgba(36,48,76,.74), rgba(20,29,49,.66) 55%, rgba(30,41,66,.70)); --solid: #141d31;
+  --well: #0d1424; --line: #33415f; --edge: rgba(148,163,184,.20); --fg: #f1f5f9; --dim: #b0bed0; --brand: #818cf8; --brand-ink: #a5b4fc; --sky: #38bdf8;
+  --rim: inset 0 1px 0 rgba(255,255,255,.16), inset 1px 0 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(255,255,255,.04);
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 18px 40px -18px rgba(0,0,0,.65), 0 40px 80px -40px rgba(0,0,0,.7);
+  --field: radial-gradient(900px 560px at 92% -8%, rgba(99,102,241,.36), transparent 62%), radial-gradient(760px 520px at 104% 96%, rgba(56,189,248,.20), transparent 60%),
+    radial-gradient(820px 420px at 40% 118%, rgba(219,39,119,.18), transparent 62%), radial-gradient(420px 360px at 108% 44%, rgba(234,88,12,.10), transparent 60%);
+  color-scheme: dark; } }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--field), linear-gradient(145deg, var(--desk), var(--desk-2)); background-color: var(--desk);
+  color: var(--fg); font: 15px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: grid; place-items: center; padding: 16px; }
+main { width: 100%; max-width: 440px; background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--rim), var(--shadow); padding: 36px 28px 30px; text-align: center; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { main { background: var(--solid); } }
+@media (prefers-reduced-transparency: reduce) { main { background: var(--solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.mark { width: 72px; height: 72px; display: block; margin: 0 auto 18px; filter: drop-shadow(0 10px 22px rgba(11,16,32,.35)); }
+h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; font-weight: 600; letter-spacing: -.02em; }
+.line { margin: 0; color: var(--dim); }
+.bar { position: relative; height: 6px; margin: 24px auto 0; max-width: 240px; border-radius: 99px; background: var(--well); box-shadow: inset 0 1px 2px rgba(0,0,0,.12); overflow: hidden; }
+.bar::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 99px; background: linear-gradient(90deg, var(--brand), var(--sky)); animation: slide 1.6s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: .45; } }
+.help { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; text-align: left; }
+.help p { margin: 0 0 8px; }
+.help b { color: var(--fg); font-weight: 600; }
+.help a { color: var(--brand-ink); }
+[hidden] { display: none !important; }
+.done .bar, .stopped .bar { visibility: hidden; }
+.stopped #status { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#0b1020"/><g transform="translate(9.5 10) scale(0.7)"><circle cx="18" cy="24" r="10.5" fill="none" stroke="#f8fafc" stroke-width="5"/><rect x="35.5" y="13.5" width="21" height="21" rx="6" fill="none" stroke="#f8fafc" stroke-width="5"/><circle cx="32" cy="50" r="5.5" fill="#38bdf8"/></g></svg>
+  <h1>Agent Population Desk</h1>
+  <p class="line" id="status" role="status">Starting your desk…</p>
+  <div class="bar" aria-hidden="true"></div>
+  <div class="help" id="help" hidden>
+    <p>This is taking longer than usual. The first start can take a minute or two.</p>
+    <p>To see what the desk is doing, or what went wrong, open <b>AP Desk log</b> in the Start menu (the file data\desk.log in the AP Desk folder). If you started it with setup\start.bat, the same lines are in its window.</p>
+    <p>If the desk has stopped, start it again from the Start menu.</p>
+  </div>
+  <div class="help" id="stopped" hidden>
+    <p id="todo"></p>
+    <p>What the desk wrote is in <b>AP Desk log</b> in the Start menu (the file data\desk.log in the AP Desk folder).</p>
+  </div>
+</main>
+<script>
+// Waits for the desk on this PC and closes itself once the desk answers; the start file then opens the desk in
+// its own window. This page does not open the desk itself: a page from a file is another site to the desk, so the
+// browser would not send the cookie that tells the desk this is your browser, and you would be asked for the code.
+// A page from a file cannot read the desk's answers either, but it may load one of the desk's own small files:
+// when that loads, the desk is up. The port is 3445 unless "?port=" says otherwise.
+// It may also load a script file: the start writes data\start-state.js (setup\background.mjs), and when that says the
+// desk stopped, or did not answer in time, this page says so, with what to do, instead of waiting on.
+// The words are all here; the file carries only a word for why.
+(function () {
+  var port = Number(new URLSearchParams(location.search).get('port')) || 3445;
+  var desk = 'http://127.0.0.1:' + port + '/';
+  var status = document.getElementById('status');
+  var started = Date.now();
+  var stateUrl = new URL('../../data/start-state.js', location.href).href;
+  var WHY = {
+    port: ['The desk did not start: another program is using its port.', 'Stop the other copy with Stop AP Desk in the Start menu, or restart the PC. Then start AP Desk again.'],
+    missing: ['The desk did not start: some of its program files are missing.', 'An install or update did not finish. Run install.bat from the AP Desk download again; your data is kept. Then start AP Desk again.'],
+    disk: ['The desk stopped: the disk is full.', 'Free some space on the disk, then start AP Desk again.'],
+    error: ['The desk stopped because of an error.', 'Start AP Desk again. If it stops again, the log below says why.'],
+    asked: ['The desk was stopped.', 'Start AP Desk again when you want it.'],
+    noanswer: ['The desk has not answered for two minutes.', 'It may still be starting. If this page does not change soon, open the log below to see what it is doing, or restart the PC and start AP Desk again.']
+  };
+  var shown = '';
+  function stopped(s) {
+    var w = WHY[s.state === 'noanswer' ? 'noanswer' : s.why] || WHY.error;
+    if (shown === w[0]) return;
+    shown = w[0];
+    status.textContent = w[0];
+    document.getElementById('todo').textContent = w[1];
+    document.getElementById('help').hidden = true;
+    document.getElementById('stopped').hidden = false;
+    document.body.classList.add('stopped');
+  }
+  function readState() {
+    var s = document.createElement('script');
+    s.src = stateUrl + '?t=' + Date.now();
+    s.onload = s.onerror = function () {
+      s.remove();
+      var st = window.APD_START;
+      if (st && (st.state === 'stopped' || st.state === 'noanswer') && st.at >= started - 60000) stopped(st);
+    };
+    document.head.appendChild(s);
+  }
+  function ready() {
+    status.textContent = 'Your desk is ready. It opens in its own window.';
+    document.getElementById('help').hidden = true;
+    document.getElementById('stopped').hidden = true;
+    document.body.classList.remove('stopped');
+    document.body.classList.add('done');
+    setTimeout(function () {
+      window.close();
+      status.textContent = 'Your desk is open in its own window. You can close this one.';
+    }, 2500);
+  }
+  function probe() {
+    var s = document.createElement('link');
+    s.rel = 'stylesheet'; s.media = 'not all';      // loaded, never applied to this page
+    s.href = desk + 'ui/shell.css?probe=' + Date.now();
+    s.onload = function () { s.remove(); ready(); };
+    s.onerror = function () {
+      s.remove();
+      if (Date.now() - started >= 60000 && !shown) document.getElementById('help').hidden = false;
+      readState();
+      setTimeout(probe, 700);
+    };
+    document.head.appendChild(s);
+  }
+  probe();
+})();
+</script>
+</body>
+</html>

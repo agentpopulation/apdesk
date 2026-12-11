@@ -1,0 +1,20 @@
+{
+  "id": "channels",
+  "number": 20,
+  "name": "Channels",
+  "description": "Talk to your desk from Telegram on your phone, and get a push on ntfy when a job finishes or something waits for you. Messages to anyone else wait for your approval.",
+  "short": "Talk to your desk from your phone and get alerts",
+  "sendsOut": { "line": "Goes through Telegram and ntfy", "kind": "leaves", "items": ["messages to and from your Telegram bot", "alerts to your ntfy server", "messages to other people, only after your yes"],
+    "also": [{ "line": "To others only after your yes", "kind": "asks" }] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [],
+  "pages": [],
+  "settings": [{ "id": "channels", "label": "Channels and mail" }],
+  "agentTabs": [],
+  "tools": ["channel_draft"],
+  "requires": [],
+  "npm": {},
+  "attribution": ["ntfy (Apache-2.0 / GPL-2.0) https://github.com/binwiederhier/ntfy: push protocol used over plain HTTP"],
+  "status": "works"
+}

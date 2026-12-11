@@ -1,0 +1,340 @@
+/* Sales page (template t3, list + detail, with the board of t4). Every rule sits under the page's own view class
+   (.view.salesv), or under .salesm, the class this page puts on the body of each dialog it opens (the dialog host sits
+   outside the view), so nothing here reaches another page. Colours come from the tokens in app/ui/shell.css only.
+   Thin glass inside the pane; nothing here blurs. */
+.view.salesv{overflow:hidden;gap:16px}
+.view.salesv>*{flex:none}
+.view.salesv [hidden]{display:none!important}
+
+/* ---------- head: the title, the four tabs and the one reassurance start at the same x on every tab */
+.view.salesv .sl-head{display:flex;align-items:center;gap:12px 22px;flex-wrap:wrap;min-height:44px}
+.view.salesv .sl-head .ptitle{font-size:34px;white-space:nowrap}
+.view.salesv .sl-head>.tabbar{flex:none;width:max-content;max-width:100%;overflow-x:auto}
+.view.salesv .sl-head>.tabbar>button[aria-selected="true"] svg.ic{color:var(--brand-ink)}
+.view.salesv .sl-head .co-n,.view.salesv .co-page .co-n{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.view.salesv .grow{flex:1 1 auto}
+
+/* ---------- a tool row: the view switch, then the actions, the one tinted add last */
+.view.salesv .sl-bar,.view.salesv .crm-tools,.view.salesv .co-filters{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;min-width:0}
+.view.salesv .sl-job{font-size:13px;color:var(--dim)}.view.salesv .sl-job:empty{display:none}
+.view.salesv .crm-count{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.view.salesv .sl-find{position:relative;display:flex;align-items:center;flex:1 1 240px;min-width:0;max-width:420px}
+.view.salesv .sl-find>svg.ic{position:absolute;left:12px;width:16px;height:16px;color:var(--faint);pointer-events:none}
+.view.salesv .sl-find>input{width:100%;padding-left:36px;border-radius:999px}
+.view.salesv .co-filters select{flex:0 1 190px;min-width:0;border-radius:999px}
+
+/* ---------- tiles: the desk's own totals, icon left, value and label beside it, one row */
+.view.salesv .sl-tiles{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.view.salesv .sl-tiles .vtile{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:14px;row-gap:3px;min-height:0;padding:14px 18px;border-radius:20px}
+.view.salesv .sl-tiles .vtile>.ti{grid-row:1/3;margin:0;width:44px;height:44px;border-radius:14px}
+.view.salesv .sl-tiles .vtile .val{margin:0;font-size:24px;align-self:end;overflow-wrap:anywhere}
+.view.salesv .sl-tiles .vtile .lab{font-size:13.5px;align-self:start}
+.view.salesv .sl-tiles .vtile>.chip{position:absolute;top:12px;right:12px;height:22px;padding:0 9px;font-size:12px}
+@media (max-width:1280px){.view.salesv .sl-tiles .vtile>.chip{position:static;grid-column:2;grid-row:3;justify-self:start;margin-top:4px}.view.salesv .sl-tiles .vtile>.ti{grid-row:1/4}}
+
+/* ---------- the coach note: quiet thin glass, the Sales expert's avatar, the desk's own words folded to two lines */
+.view.salesv .coach{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 12px;border-radius:18px}
+.view.salesv .sl-coach-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.view.salesv .sl-coach-t{margin:0;font-size:14px;line-height:1.45;color:var(--fg);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.view.salesv .coach.full .sl-coach-t{display:block;-webkit-line-clamp:unset;line-clamp:none}
+.view.salesv .sl-coach-t.sub{color:var(--dim)}
+.view.salesv .sl-coach-m{display:flex;align-items:center;gap:10px}
+.view.salesv .sl-meta{font-size:12.5px;color:var(--faint)}
+.view.salesv .sl-more{all:unset;cursor:pointer;font-size:12.5px;color:var(--brand-ink)}
+.view.salesv .sl-more:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+.view.salesv .coach>.av{flex:none}
+
+/* ---------- list + detail: the list (or the board) and the picked record share the pane's edges */
+.view.salesv .sl-split{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);grid-template-rows:minmax(0,1fr);gap:16px;position:relative}
+.view.salesv .s-main{min-width:0;min-height:0;display:flex;flex-direction:column}
+.view.salesv .s-list{flex:1;min-height:0;overflow:auto;padding:10px;border-radius:22px}
+.view.salesv .s-det{min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:20px 20px 18px;border-radius:22px}
+.view.salesv .s-det>*{flex:none}
+.view.salesv .sl-x{display:none}
+.view.salesv .sl-rows{gap:6px}
+.view.salesv .sl-rows .nrow{min-height:48px;font-size:14px}
+.view.salesv .sl-rows .nrow>.st{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view.salesv .more-row{text-align:center;color:var(--faint);font-size:12.5px;padding:6px}
+.view.salesv .more-row:empty{display:none}
+
+/* ---------- the pipeline and the deals as slim lanes: a stage name and its count on top, cards below */
+.view.salesv .board,.view.salesv .dboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:12px;height:100%;min-height:0;overflow-x:auto;padding:0 0 2px}
+.view.salesv .dboard{flex:1;grid-template-columns:repeat(6,minmax(170px,1fr))}
+.view.salesv .lane{min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:10px 8px 8px;border:0;border-radius:20px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.salesv .lane header{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:2px 6px 4px;font-size:13px;font-weight:500;color:var(--fg)}
+.view.salesv .lane header>span{margin-left:auto;color:var(--faint);font-weight:400;font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.view.salesv .lane header .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--faint)}
+.view.salesv .lane header .dot.s1{background:var(--info)}.view.salesv .lane header .dot.s2{background:var(--slow)}.view.salesv .lane header .dot.s3{background:var(--live)}
+.view.salesv .lane .cards{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;flex:1;padding:1px}
+.view.salesv .lane.over{box-shadow:inset 0 0 0 2px var(--brand);background:var(--brand-soft)}
+.view.salesv .sl-drop{padding:16px 8px;text-align:center;font-size:12.5px;color:var(--faint)}
+.view.salesv .grp{flex:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--slow);padding:8px 6px 0;border-top:1px dashed color-mix(in srgb,var(--slow) 40%,transparent);margin-top:2px}
+.view.salesv .grp>svg.ic{width:15px;height:15px;flex:none}
+.view.salesv .grp>.hint{margin-left:auto}
+.view.salesv .lead{all:unset;-webkit-user-drag:element;box-sizing:border-box;cursor:grab;display:flex;flex-direction:column;gap:5px;width:100%;padding:12px 14px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);color:var(--fg);font-size:14px;transition:background var(--t) ease,transform var(--t) ease}
+.view.salesv .lead:hover{background:var(--g-sel)}
+.view.salesv .lead:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.view.salesv .lead.sel,.view.salesv .lead[aria-current]{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 40%,transparent)}
+.view.salesv .lead.dragging{opacity:.45}
+.view.salesv .lead .top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+.view.salesv .lead .top b{font-weight:500;min-width:0;overflow-wrap:break-word;line-height:1.3}
+.view.salesv .lead .amt{font-weight:500;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.view.salesv .lead .sub{font-size:13px;color:var(--dim);overflow-wrap:break-word}
+.view.salesv .sl-cf{display:flex;gap:6px;margin-top:2px}
+.view.salesv .sl-cf .chip{height:24px;font-size:12px}
+.view.salesv .due{color:var(--fail)}
+
+/* ---------- the picked record: header, fact tiles, label and value rows, the draft and its actions */
+.view.salesv .sl-dhead{display:flex;align-items:center;gap:14px;min-width:0}
+.view.salesv .sl-dhead>.av.p{width:52px;height:52px;font-size:17px}
+.view.salesv .sl-mono{width:52px;height:52px;border-radius:16px;flex:none;display:grid;place-items:center;font-family:var(--display);font-weight:600;font-size:18px;color:var(--brand-ink);background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--brand) 22%,transparent)}
+.view.salesv .sl-mono svg.ic{width:24px;height:24px}
+.view.salesv .sl-dt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.view.salesv .sl-dt h3{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+.view.salesv .sl-dt .sub{font-size:13.5px;color:var(--dim);overflow-wrap:anywhere}
+.view.salesv .sl-facts{display:flex;flex-wrap:wrap;gap:10px}
+.view.salesv .sl-fact{flex:1 1 104px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.view.salesv .co-view>.sl-facts .sl-fact{flex-direction:row;align-items:center}
+.view.salesv .sl-fact>.ti{width:34px;height:34px;border-radius:11px}.view.salesv .sl-fact>.ti svg.ic{width:18px;height:18px}
+.view.salesv .sl-fact .sl-fbody{flex:1}
+.view.salesv .sl-fact .sl-fval{font-family:var(--display);font-weight:600;font-size:15.5px;line-height:1.25;overflow-wrap:normal;word-break:keep-all;color:var(--fg)}
+.view.salesv .sl-fact .sl-flab{font-size:12.5px;color:var(--dim)}
+.view.salesv .sl-stage{display:inline-flex;align-items:center;gap:7px}
+.view.salesv .sl-stage .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--faint)}
+.view.salesv .sl-stage .dot.s1{background:var(--info)}.view.salesv .sl-stage .dot.s2{background:var(--slow)}.view.salesv .sl-stage .dot.s3{background:var(--live)}
+.view.salesv .sl-dline{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.view.salesv .sl-link{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--brand-ink);min-width:0;overflow-wrap:anywhere}
+.view.salesv .sl-link svg.ic{width:15px;height:15px;flex:none}
+.view.salesv .sl-kvs{display:flex;flex-direction:column}
+.view.salesv .sl-kv{display:flex;gap:14px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:14px}
+.view.salesv .sl-kv:first-child{border-top:0;padding-top:0}
+.view.salesv .sl-kv .sl-kl{flex:0 0 84px;color:var(--dim);font-size:13px;padding-top:1px}
+.view.salesv .sl-kv .sl-kd{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--fg)}
+.view.salesv .srcs{display:flex;flex-direction:column;gap:4px}
+.view.salesv .srcs a{font-size:13.5px;overflow-wrap:anywhere}
+.view.salesv .sl-draft{display:flex;flex-direction:column;gap:8px}
+.view.salesv .sl-dr-h{display:flex;align-items:center;gap:10px;min-width:0}
+.view.salesv .sl-dr-h>.ti{width:32px;height:32px;border-radius:10px;color:var(--brand-ink);background:var(--brand-soft)}.view.salesv .sl-dr-h>.ti svg.ic{width:17px;height:17px}
+.view.salesv .sl-dr-h>b{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.view.salesv .draft{background:var(--g-well);border:0;box-shadow:var(--g-well-rim);border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.5;max-height:260px;overflow:auto}
+.view.salesv .draft.sl-fold{max-height:calc(1.5em * 6 + 24px);overflow:hidden}
+.view.salesv .draft.sl-fold.full{max-height:none;overflow:visible}
+.view.salesv .sl-draft .sl-more{align-self:flex-start}
+.view.salesv .sl-acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.view.salesv .sl-move{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.view.salesv .sl-move select{border-radius:999px}
+.view.salesv .timeline{display:flex;flex-direction:column;gap:6px}
+.view.salesv .tl{display:flex;flex-direction:column}
+.view.salesv .sl-tli{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:13.5px}
+.view.salesv .sl-tli:first-child{border-top:0}
+.view.salesv .sl-tli>span:first-child{min-width:0;overflow-wrap:anywhere}
+.view.salesv .sl-tli .sl-meta{flex:none;white-space:nowrap}
+.view.salesv .lawful{display:flex;align-items:center;gap:8px;margin:0}
+.view.salesv .sl-mline{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.view.salesv .sl-note{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
+.view.salesv .sl-note svg.ic{width:15px;height:15px;flex:none;color:var(--faint)}
+
+/* ---------- an empty state: one icon, one line, the action beside it */
+.view.salesv .s-det .sl-empty{justify-content:flex-start;padding:6px 0}
+.view.salesv .s-det .sl-empty>.empty>svg.ic{width:40px;height:40px;padding:10px}
+.view.salesv .s-det h3[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:8px}
+.view.salesv .sl-empty{display:flex;align-items:center;justify-content:center;gap:12px 18px;flex-wrap:wrap;padding:28px 12px}
+.view.salesv .sl-empty>.empty{display:flex;flex-direction:row;align-items:center;gap:14px;padding:0;text-align:left}
+.view.salesv .sl-empty>.empty>p{margin:0}
+.view.salesv .sl-empty>.empty>svg.ic{width:48px;height:48px;padding:13px;border-radius:50%}
+
+/* the brief's empty state: one icon, one line, the action and its "i", at the start of its card */
+.view.salesv .co-part .sl-empty{justify-content:flex-start;padding:16px 4px}
+
+/* ---------- the CRM tabs */
+.view.salesv .crm-pane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:14px}
+.view.salesv .crm-pane>*{flex:none}
+.view.salesv .crm-pane>.sl-split{flex:1 1 auto;grid-template-columns:minmax(0,600px) minmax(380px,1fr)}
+/* the record reads as one column: on a wide window its rows and note box stop at a reading width inside the card */
+.view.salesv .crm-pane .s-det>*{width:100%;max-width:760px}
+.view.salesv .crm-pane>.dboard{flex:1 1 auto}
+.view.salesv .rec{display:flex;flex-direction:column;gap:4px}
+.view.salesv .rec h6,.salesm .rec h6{margin:10px 0 4px;font-size:12.5px;font-weight:500;color:var(--faint);text-transform:none;letter-spacing:0}
+.view.salesv .rec .item,.salesm .rec .item{font-size:13.5px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);overflow-wrap:anywhere}
+.view.salesv .rec textarea{min-height:60px}
+.view.salesv .srcl a,.view.salesv .srcl span,.salesm .srcl a,.salesm .srcl span{overflow-wrap:anywhere}
+
+/* Companies: the board by engagement stage, the table, this week, one company's page */
+.view.salesv .co-view{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;overflow:auto;padding:1px}
+.view.salesv .co-view>*{flex:none}
+.view.salesv .co-view>.coboard{flex:1 0 auto;min-height:300px}
+.view.salesv .coboard{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(146px,1fr);gap:10px;overflow-x:auto;padding-bottom:4px;align-items:stretch}
+.view.salesv .coboard.sl-more-r{-webkit-mask-image:linear-gradient(to right,black calc(100% - 48px),transparent);mask-image:linear-gradient(to right,black calc(100% - 48px),transparent)}
+.view.salesv .coboard .lane{overflow:visible}
+.view.salesv .coboard .lane header{flex-wrap:nowrap;align-items:flex-start}
+.view.salesv .coboard .lane header>span:first-child{margin-left:0;min-width:0;color:var(--fg);font-size:13px;font-weight:500;white-space:normal;text-align:left}
+.view.salesv .coboard .lane header>span:last-child{flex:none}
+.view.salesv .cocard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);overflow-wrap:break-word;font-size:13.5px;color:var(--fg);transition:background var(--t) ease}
+.view.salesv .cocard:hover{background:var(--g-sel)}
+.view.salesv .cocard:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.view.salesv .cocard .co-nm{font-weight:500;font-size:14px}
+.view.salesv .cocard .sub{font-size:12.5px;color:var(--dim)}
+.view.salesv .co-kinds{display:flex;flex-wrap:wrap;gap:4px}
+.view.salesv .co-kinds .chip{height:auto;min-height:22px;max-width:100%;padding:2px 9px;font-size:12px;white-space:normal;line-height:1.35}
+.view.salesv .co-chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.view.salesv .co-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.view.salesv .co-week .card,.view.salesv .co-parts>.card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 18px;border-radius:20px}
+.view.salesv .co-week h4{margin:0 0 4px;font-size:14px;font-weight:500;color:var(--fg)}
+.view.salesv .co-item{font-size:13.5px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);overflow-wrap:anywhere;display:flex;flex-direction:column;gap:3px}
+.view.salesv .co-item:last-child{border-bottom:0}
+.view.salesv .co-item.pick{cursor:pointer}.view.salesv .co-item.pick:hover{color:var(--brand-ink)}
+.view.salesv .co-item q{color:var(--dim)}
+.view.salesv .co-item b{font-weight:500}
+/* an engagement: its name with its signs, its own people, a billing move with its sign; a mail that asks which engagement */
+.view.salesv .co-eng-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.view.salesv .co-people{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.view.salesv .co-person{display:inline-flex;align-items:center;gap:2px;padding:1px 2px 1px 10px;border:1px solid var(--line);border-radius:999px;background:var(--raised);font-size:13px}
+.view.salesv .co-step-bill{display:inline-flex;align-items:center;gap:6px;color:var(--brand-ink)}
+.view.salesv .co-step-bill svg{width:14px;height:14px;flex:none}
+.view.salesv .co-pick{border-left:3px solid var(--slow);padding-left:8px}
+.view.salesv .co-item select[aria-label="Engagement"]{align-self:flex-start;max-width:100%}
+.salesm .co-bill{display:flex;gap:6px;align-items:center}.salesm .co-bill input{flex:1 1 auto;min-width:0}
+.view.salesv .co-toggle{display:flex;flex-wrap:wrap;gap:6px}
+.view.salesv .co-toggle button[aria-pressed=true]{color:var(--brand-ink);background:var(--brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 40%,transparent)}
+.view.salesv .co-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.view.salesv .co-head h3{margin:0;font-size:24px;overflow-wrap:anywhere;min-width:0}
+.view.salesv .co-page{display:flex;flex-direction:column;gap:14px;min-width:0}
+.view.salesv .co-page>.tabbar{align-self:flex-start}
+.view.salesv .co-page>.tabbar>button[aria-selected="true"] svg.ic{color:var(--brand-ink)}
+.view.salesv .co-parts{display:flex;flex-direction:column;gap:14px}
+.view.salesv .co-parts .row{gap:8px;flex-wrap:wrap}
+.view.salesv .co-parts label.f select{max-width:420px}
+
+/* tables (leads, companies): plain rows inside the list card */
+.view.salesv .s-list table{width:100%}
+.view.salesv tr.pick:focus-visible td{outline:2px solid var(--brand);outline-offset:-2px}
+.view.salesv .s-list td b{font-weight:500}
+
+/* ---------- dialogs this page opens (the host sits outside the view) */
+.salesm input[type=tel]{background:var(--well);border:1px solid var(--line-strong);border-radius:12px;padding:6px 10px;max-width:100%;font:inherit;color:inherit}
+.salesm .pick{position:relative}
+.salesm .pick .opts{display:flex;flex-direction:column;border-radius:12px;margin-top:4px;max-height:220px;overflow:auto;background:var(--surface);box-shadow:var(--g-thin-rim)}
+.salesm .pick .opts button{all:unset;cursor:pointer;padding:7px 12px;font-size:13.5px;overflow-wrap:anywhere}
+.salesm .pick .opts button:hover,.salesm .pick .opts button:focus-visible{background:var(--brand-soft)}
+.salesm .same{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,transparent)}
+.salesm .same label{display:flex;gap:6px;align-items:flex-start;font-size:13.5px}
+.salesm .imp-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.salesm .imp-cols label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;min-width:0}
+.salesm .imp-cols .ex{color:var(--dim);overflow-wrap:break-word;word-break:normal}
+.salesm .imp-table table{table-layout:auto;width:100%}
+.salesm .imp-table td{overflow-wrap:break-word;word-break:normal;vertical-align:top}
+.salesm .sl-mline{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.salesm .co-form{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}
+.salesm .co-form>*{flex:1 1 140px;min-width:0}
+.salesm .co-form select,.salesm .co-form input{width:100%;max-width:100%}
+.salesm .co-item{font-size:13.5px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);overflow-wrap:anywhere}
+.salesm .co-item:last-child{border-bottom:0}
+
+/* Radar: four lanes by kind that wrap (one column at a phone width, never a sideways scroll), each card a name, its
+   stage and one reason sign; papers of an engagement with their key terms and quotes; the usual days per stage */
+.view.salesv .rd-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.view.salesv .rdboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;align-items:start}
+.view.salesv .rdboard .lane{overflow:visible}
+.view.salesv .rdboard .lane header{flex-wrap:nowrap}
+.view.salesv .rdboard .lane header>svg{width:15px;height:15px;flex:none;color:var(--dim)}
+.view.salesv .rdboard .lane header>span:first-of-type{margin-left:0;min-width:0;color:var(--fg);font-size:13px;font-weight:500}
+.view.salesv .rdboard .lane .cards{overflow:visible}
+.view.salesv .rdboard .lane .cards>.sub{padding:2px 6px;font-size:12.5px;color:var(--faint)}
+.view.salesv .rd-why{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
+.view.salesv .rd-why .chip{height:auto;min-height:22px;max-width:100%;padding:2px 9px;font-size:12px;white-space:normal;line-height:1.35}
+.view.salesv .rd-nudge{display:inline-flex}
+.salesm .rd-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px 12px}
+.salesm .rd-days input{width:100%}
+.salesm .pp-row{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);min-width:0}
+.salesm .pp-row:last-child{border-bottom:0}
+.salesm .pp-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:13.5px;overflow-wrap:anywhere}
+.salesm .pp-h svg{width:15px;height:15px;flex:none;color:var(--dim)}
+.salesm .pp-term{display:flex;flex-direction:column;gap:3px;padding:6px 10px;border-radius:12px;background:var(--g-well);min-width:0}
+.salesm .pp-term b{font-weight:500}
+.salesm .pp-term q{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.salesm .pp-term .row{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ---------- narrower windows: the picked record is a drawer over the board or the list */
+@media (max-width:1180px){
+  .view.salesv .sl-split,.view.salesv .crm-pane>.sl-split{grid-template-columns:minmax(0,1fr);position:static}
+  .view.salesv .sl-split>.s-det{display:none}
+  /* the drawer covers the page's full height on the right, on a solid fill (nothing reads through it), over a dimmed page;
+     the page does not scroll under it (--sl-st and --sl-h are where the page sits when it opens) */
+  .view.salesv.sl-dopen{overflow:hidden}
+  .view.salesv.sl-dopen::before{content:"";position:absolute;left:0;right:0;top:var(--sl-st,0px);height:var(--sl-h,100%);z-index:5;background:var(--scrim);cursor:pointer}
+  .view.salesv .sl-split.open>.s-det{display:flex;position:absolute;z-index:6;top:calc(var(--sl-st,0px) + 10px);right:10px;height:calc(var(--sl-h,100%) - 20px);max-height:none;width:min(440px,calc(100% - 20px));background:var(--surface);box-shadow:var(--g-shade),inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent)}
+  .view.salesv .sl-split.open .sl-x{display:inline-grid}
+  .view.salesv .board{grid-template-columns:repeat(4,minmax(200px,1fr))}
+}
+@media (max-width:860px){
+  .view.salesv{overflow:auto}
+  .view.salesv .sl-split{flex:none;grid-template-rows:none}
+  .view.salesv .board{grid-template-rows:none;height:auto}
+  .view.salesv .board .lane{overflow:visible}.view.salesv .board .cards{overflow:visible}
+  .view.salesv .crm-pane,.view.salesv .co-view{overflow:visible;flex:none}
+  .view.salesv .s-list{max-height:none}
+}
+@media (max-width:600px){
+  /* a labelled tool button becomes a round icon button that keeps its name (aria-label and title) */
+  .view.salesv .sl-bar .btn:has(>.sl-lb),.view.salesv .crm-tools .btn:has(>.sl-lb){width:36px;min-width:36px;padding:0;justify-content:center}
+  .view.salesv .sl-bar .sl-lb,.view.salesv .crm-tools .sl-lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .view.salesv .sl-head{gap:10px}
+  .view.salesv .sl-head>.safe{flex:1 1 100%}
+  .view.salesv .sl-find{flex:1 1 100%;max-width:none}
+  .view.salesv .co-filters select{flex:1 1 140px}
+  .view.salesv .dboard{display:flex;flex-direction:column;overflow:visible;flex:none}
+  .view.salesv .dboard .lane{overflow:visible}.view.salesv .dboard .cards{overflow:visible}
+  .view.salesv .coboard{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}
+  /* the pipeline value takes the first row whole; the three counts share the row under it, icon above value and label */
+  .view.salesv .sl-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .view.salesv .sl-tiles .vtile.sl-money{grid-column:1/-1;order:-1}
+  .view.salesv .sl-tiles .vtile:not(.sl-money){grid-template-columns:minmax(0,1fr);row-gap:2px;padding:12px 14px}
+  .view.salesv .sl-tiles .vtile:not(.sl-money)>.ti{grid-row:auto;width:36px;height:36px;border-radius:12px;margin-bottom:6px}
+  .view.salesv .sl-tiles .vtile:not(.sl-money) .val{font-size:22px}
+  .view.salesv .sl-tiles .vtile:not(.sl-money) .lab{font-size:12.5px}
+  /* the head tabs show their icons alone; each keeps its word as its name (read out) and its hover text */
+  .view.salesv .sl-head .sl-tl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .view.salesv .sl-head>.tabbar>button{padding-inline:14px}
+  /* the view switch and the three round tools share one row */
+  .view.salesv .sl-bar{gap:6px}
+  .view.salesv .sl-bar>.seg>button{padding-inline:10px}
+  .view.salesv .sl-bar .sl-job{order:9;flex:1 1 100%}
+  .view.salesv .crm-stk table,.view.salesv .crm-stk tbody,.view.salesv .crm-stk tr,.view.salesv .crm-stk td,.salesm .crm-stk table,.salesm .crm-stk tbody,.salesm .crm-stk tr,.salesm .crm-stk td{display:block;width:100%}
+  .view.salesv .crm-stk thead,.salesm .crm-stk thead{display:none}
+  .view.salesv .crm-stk tr,.salesm .crm-stk tr{padding:6px 0;border-bottom:1px solid var(--line)}
+  .view.salesv .crm-stk td,.salesm .crm-stk td{display:flex;gap:10px;border:0;padding:3px 4px}
+  .view.salesv .crm-stk td:has(>.v:empty),.salesm .crm-stk td:has(>.v:empty){display:none}
+  .view.salesv .crm-stk td::before,.salesm .crm-stk td::before{content:attr(data-label);flex:0 0 92px;color:var(--dim);font-size:12px;padding-top:1px}
+  .view.salesv .crm-stk td>.v,.salesm .crm-stk td>.v{flex:1;min-width:0;overflow-wrap:anywhere}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .view.salesv .lead,.view.salesv .cocard{transition:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .view.salesv .lead,.view.salesv .cocard,.view.salesv .sl-fact,.view.salesv .s-det,.view.salesv .coach{background:var(--surface)}
+  .view.salesv .lane{background:var(--raised)}
+  .view.salesv .sl-split.open>.s-det{background:var(--surface)}
+}
+/* outreach guards: the send check, why this lead, what could not be read, the Sending dialog */
+.view.salesv .sl-warns,.salesm .sl-warns{display:flex;flex-wrap:wrap;gap:6px}
+.view.salesv .sl-warn,.salesm .sl-warn{font-size:13px;color:var(--dim)}
+.view.salesv .sl-why{display:flex;flex-direction:column;gap:6px}
+.view.salesv .sl-sig,.salesm .sl-sig{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0}
+.view.salesv .sl-sig q{font-size:13px;color:var(--dim);min-width:0;overflow-wrap:anywhere}
+.view.salesv .sl-addr{display:flex;align-items:flex-start;gap:6px;font-size:13px;color:var(--dim);min-width:0}
+.view.salesv .sl-addr>svg.ic{flex:none;width:15px;height:15px;margin-top:2px}
+.view.salesv .sl-addr.live>svg.ic{color:var(--live)}.view.salesv .sl-addr.slow>svg.ic{color:var(--slow)}
+.view.salesv .sl-addr a{color:inherit;overflow-wrap:anywhere}
+.view.salesv .sl-outq{gap:10px;min-height:0}
+.view.salesv .sl-ask{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:6px 4px}
+.view.salesv .sl-ask .fi-t{display:flex;flex-direction:column;gap:2px;flex:1 1 220px;min-width:0}
+.view.salesv .sl-ask .fi-n{font-size:14px;color:var(--fg)}
+.view.salesv .sl-ask .fi-f{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.view.salesv .sl-ask .fi-a{display:flex;gap:6px;flex-wrap:wrap}
+.salesm .sl-row3{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 14px}
+.salesm .sl-row3 .f{flex:0 1 auto}
+.salesm .sl-sigpick{display:flex;flex-wrap:wrap;gap:6px 14px}
+.salesm .sl-chk{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.salesm .sl-never{display:flex;flex-direction:column;gap:6px}
+.salesm .sl-never .grow{flex:1}

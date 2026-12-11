@@ -1,0 +1,19 @@
+{
+  "id": "social",
+  "number": 19,
+  "name": "Social",
+  "description": "Write posts for LinkedIn, X, Facebook, Instagram, Reddit and YouTube, rewrite them per network, and approve each one before it goes out.",
+  "short": "Write posts for each network and approve each one",
+  "sendsOut": { "line": "Model drafts; each post asks first", "kind": "asks", "items": ["your brief to the model that drafts", "posts to the networks you connect, each after your yes"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "social", "label": "Social", "order": 30 }],
+  "pages": ["social"],
+  "settings": [{ "id": "social", "label": "Social accounts" }],
+  "agentTabs": [],
+  "tools": ["social_draft"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

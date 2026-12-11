@@ -1,0 +1,47 @@
+<!doctype html>
+<meta http-equiv="content-security-policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Preview</title>
+<!-- Studio's preview frame. It holds nothing; the desk page sends it one joined page (GET /api/m/studio/view), which it
+     writes into itself under the policy above. The page opens it in <iframe sandbox="allow-scripts">: no desk origin.
+     The policy does not cover WebRTC, so before the write: no RTCPeerConnection here, every frame the page adds is taken
+     out before it can load (a new frame would bring its own), and no blob: page can be made for the frame to go to
+     (it would bring its own too; the desk page's frame-src allows blob:).
+     The parts it uses are taken now, so the page cannot swap them later. -->
+<script>
+(() => {
+  for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection']) { try { delete self[n]; } catch {} }
+  const call = Reflect.apply; const get = (o, k) => Object.getOwnPropertyDescriptor(o, k).get;
+  const added = get(MutationRecord.prototype, 'addedNodes'), count = get(NodeList.prototype, 'length'), type = get(Node.prototype, 'nodeType'), tag = get(Element.prototype, 'tagName');
+  const all = Element.prototype.querySelectorAll, remove = Element.prototype.remove;
+  const FRAMES = { __proto__: null, IFRAME: 1, FRAME: 1, OBJECT: 1, EMBED: 1, iframe: 1, frame: 1, object: 1, embed: 1 };
+  const drop = (x) => { if (FRAMES[call(tag, x, [])] === 1) call(remove, x, []); };
+  new MutationObserver((ms) => {
+    for (let i = 0; i < ms.length; i++) {
+      const nodes = call(added, ms[i], []);
+      for (let j = 0; j < call(count, nodes, []); j++) {
+        const n = nodes[j]; if (call(type, n, []) !== 1) continue;
+        drop(n); const inner = call(all, n, ['iframe,frame,object,embed']);
+        for (let k = 0; k < call(count, inner, []); k++) drop(inner[k]);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true });
+  // the frame may not navigate to a page of its own making: a blob: address is given only to pictures, sounds and films
+  const blobUrl = URL.createObjectURL, blobType = get(Blob.prototype, 'type'), starts = String.prototype.startsWith;
+  const PICTURES = { __proto__: null, 'image/png': 1, 'image/jpeg': 1, 'image/gif': 1, 'image/webp': 1, 'image/avif': 1, 'image/bmp': 1 };
+  URL.createObjectURL = function createObjectURL(o) {
+    let t = ''; try { t = call(blobType, o, []); } catch {}
+    if (PICTURES[t] === 1 || call(starts, t, ['audio/']) || call(starts, t, ['video/']) || call(starts, t, ['font/'])) return call(blobUrl, URL, [o]);
+    throw new DOMException('In the preview only pictures, sounds and films get a blob: address.', 'SecurityError');
+  };
+  // the sandbox has no storage: a page that keeps a score in localStorage gets one in memory instead of an error
+  const mem = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null, getItem: (k) => (m.has(String(k)) ? m.get(String(k)) : null), setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); }, clear: () => m.clear() }; };
+  for (const n of ['localStorage', 'sessionStorage']) { try { Object.defineProperty(self, n, { value: mem(), configurable: true }); } catch {} }
+})();
+addEventListener('message', function once(e) {
+  if (self.origin !== 'null' || e.source !== parent || typeof e.data !== 'string') return;   // only ever inside its sandbox
+  removeEventListener('message', once);
+  document.open(); document.write(e.data); document.close();
+});
+</script>

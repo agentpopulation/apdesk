@@ -1,0 +1,360 @@
+{
+ "note": "The one place the Pocket TTS pins live. Every fact was read from the page named in its source on 8 Dec 2026 (UTC). Nothing here is guessed.",
+ "program": {
+  "name": "Pocket TTS",
+  "release": "v4.0.1",
+  "version": "3.3.0",
+  "releaseUrl": "https://github.com/kyutai-labs/pocket-tts/releases/tag/v4.0.1",
+  "licence": "MIT",
+  "source": "github.com/kyutai-labs/pocket-tts",
+  "licenceSource": "LICENSE in https://github.com/kyutai-labs/pocket-tts at tag v4.0.1 (commit a922b912), read 8 Dec 2026 06:50 UTC: MIT.",
+  "releaseSource": "git tags of https://github.com/kyutai-labs/pocket-tts read 8 Dec 2026 06:45 UTC: v4.0.1 is the newest tag. Its release files are named by .github/workflows/rust-release.yml (pocket-tts-<Cargo version>-<target>), Cargo version 3.3.0 at that tag. The GitHub release page and API were not reachable when read (refused); the files and SHA256SUMS were fetched from their release addresses.",
+  "checksumSource": "SHA256SUMS attached to release v4.0.1, fetched 8 Dec 2026 06:48 UTC; sizes from the release addresses the same minute. v4.0.1 has no -v2 (SSE4.2 only) archives and no Windows ARM archive.",
+  "needsSource": "README.md of https://github.com/kyutai-labs/pocket-tts (main, commit e6d97d44), section Standalone binaries, without Python, read 8 Dec 2026 06:46 UTC: the x86 binaries need a CPU with AVX2.",
+  "allowHosts": [
+   "github.com",
+   "release-assets.githubusercontent.com",
+   "objects.githubusercontent.com"
+  ],
+  "builds": [
+   {
+    "id": "linux-x64",
+    "platform": "linux",
+    "arch": "x64",
+    "label": "Linux x64",
+    "file": "pocket-tts-3.3.0-x86_64-unknown-linux-gnu.tar.gz",
+    "url": "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-unknown-linux-gnu.tar.gz",
+    "size": 8641335,
+    "sha256": "9abff0aa138a804e44052952d8c3bdaae247fb267ca8f4b83fe178897d1a0559",
+    "needsAvx2": true,
+    "program": "pocket-tts"
+   },
+   {
+    "id": "linux-arm64",
+    "platform": "linux",
+    "arch": "arm64",
+    "label": "Linux ARM",
+    "file": "pocket-tts-3.3.0-aarch64-unknown-linux-gnu.tar.gz",
+    "url": "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-aarch64-unknown-linux-gnu.tar.gz",
+    "size": 8172287,
+    "sha256": "2b9a727bffd86ea6d73370d675cbd91a7db118f11b7f5a60343c2d5da12b187a",
+    "needsAvx2": false,
+    "program": "pocket-tts"
+   },
+   {
+    "id": "mac-arm64",
+    "platform": "darwin",
+    "arch": "arm64",
+    "label": "macOS (Apple chip)",
+    "file": "pocket-tts-3.3.0-aarch64-apple-darwin.tar.gz",
+    "url": "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-aarch64-apple-darwin.tar.gz",
+    "size": 7696220,
+    "sha256": "ee9ca6c7c000ee72c5846e3a8ba01d08f56636d94a614d2259c3f12b8fd69afa",
+    "needsAvx2": false,
+    "program": "pocket-tts"
+   },
+   {
+    "id": "mac-x64",
+    "platform": "darwin",
+    "arch": "x64",
+    "label": "macOS (Intel)",
+    "file": "pocket-tts-3.3.0-x86_64-apple-darwin.tar.gz",
+    "url": "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-apple-darwin.tar.gz",
+    "size": 8376592,
+    "sha256": "f04baa94d4fc47a689cc9f11ca2b0ba869dc002f9e78e15d387c6ecaeb1d654b",
+    "needsAvx2": true,
+    "program": "pocket-tts"
+   },
+   {
+    "id": "win-x64",
+    "platform": "win32",
+    "arch": "x64",
+    "label": "Windows x64",
+    "file": "pocket-tts-3.3.0-x86_64-pc-windows-msvc.zip",
+    "url": "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-pc-windows-msvc.zip",
+    "size": 7914990,
+    "sha256": "98753041f2e65744b989776f87bccb93f1f574a08afe1890c5427ec94cd6309c",
+    "needsAvx2": true,
+    "program": "pocket-tts.exe"
+   }
+  ],
+  "leftOut": [
+   "Windows on ARM: release v4.0.1 lists no program for it.",
+   "x86 processors without AVX2: the -v2 archives that need only SSE4.2 are not in release v4.0.1."
+  ]
+ },
+ "weights": {
+  "repo": "kyutai/pocket-tts-without-voice-cloning",
+  "licence": "CC-BY-4.0",
+  "allowHosts": [
+   "huggingface.co",
+   ".hf.co"
+  ],
+  "languages": [
+   "English",
+   "French",
+   "German",
+   "Portuguese",
+   "Italian",
+   "Spanish"
+  ],
+  "source": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning, model card read 8 Dec 2026 06:55 UTC: licence cc-by-4.0; languages en, fr, de, pt, it, es; not gated. File sizes and SHA-256 from the Hugging Face paths-info answer for the revisions the v4.0.1 configs pin; a file listed without a SHA-256 (tokenizer.json) was downloaded and its SHA-256 computed the same minute."
+ },
+ "clone": {
+  "repo": "kyutai/pocket-tts",
+  "licence": "CC-BY-4.0",
+  "page": "https://huggingface.co/kyutai/pocket-tts",
+  "gated": true,
+  "sentence": "Prohibited uses include, without limitation, voice impersonation or cloning without explicit and lawful consent",
+  "sentenceSource": "Kyutai, model card of kyutai/pocket-tts on Hugging Face (its access conditions)",
+  "sentenceRead": "2026-12-08",
+  "source": "https://huggingface.co/api/models/kyutai/pocket-tts read 8 Dec 2026 06:56 UTC: gated, licence cc-by-4.0, languages en, fr, de, pt, it, es. Its files cannot be listed without an account that accepted the conditions (HTTP 401), so their size and SHA-256 are read from Hugging Face with the owner's token when he asks for them."
+ },
+ "models": [
+  {
+   "id": "english",
+   "config": "english",
+   "name": "English",
+   "voice": "alba",
+   "files": {
+    "model": {
+     "path": "languages/english/model.safetensors",
+     "rev": "a7056f505a4a8ca72d8b5fb1440071d6f1a35739",
+     "size": 219029196,
+     "sha256": "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/languages/english/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/english/tokenizer.json",
+     "rev": "00eac05ed3d16bdc3f6b5d598874019c34a89214",
+     "size": 245020,
+     "sha256": "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/00eac05ed3d16bdc3f6b5d598874019c34a89214/languages/english/tokenizer.json"
+    },
+    "voice": {
+     "path": "languages/english/embeddings/alba.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 6244152,
+     "sha256": "4206b7194018c7e345e5cfd99f147caad36285df858ea153d0188c40d9f261e5",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/english/embeddings/alba.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/english/model.safetensors",
+    "rev": "db04f0e653473e5c7333c69686ac92b7460b0c1d"
+   },
+   "yaml": "# Default English model: identical weights to english_2026-10.yaml.\n\nweights_path: hf://kyutai/pocket-tts/languages/english/model.safetensors@db04f0e653473e5c7333c69686ac92b7460b0c1d\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/english/model.safetensors@a7056f505a4a8ca72d8b5fb1440071d6f1a35739\n# Human evals preferred this model at 0.3 (equal WER/similarity/speech rate).\ndefault_temperature: 0.3\n\n\n# Replace characters that are absent from the training data.\nreplace_characters:\n  '’': \"'\"\n  '‘': \"'\"\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 6\n    dim: 512\n  transformer:\n    d_model: 1024\n    hidden_scale: 4\n    max_period: 10000\n    num_heads: 16\n    num_layers: 6\n  lookup_table:\n    dim: 1024\n    n_bins: 4000\n    tokenizer: tokenizers\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/english/tokenizer.json@00eac05ed3d16bdc3f6b5d598874019c34a89214\n  #weights_path: final.safetensors\n\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 512\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 512\n  #weights_path: codec.safetensors\n"
+  },
+  {
+   "id": "english-2m-2026-10",
+   "config": "english_2m_2026-10",
+   "name": "English (very small)",
+   "voice": "alba",
+   "files": {
+    "model": {
+     "path": "languages/english_2m_2026-10/model.safetensors",
+     "rev": "a7056f505a4a8ca72d8b5fb1440071d6f1a35739",
+     "size": 46713080,
+     "sha256": "74b5fcec78f552580d54010029275beff2e2767596b780dcd3bc022beacfcc8c",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/languages/english_2m_2026-10/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/english_2m_2026-10/tokenizer.model",
+     "rev": "08ffc58775e62aad9409511b9591c9af626270f3",
+     "size": 59339,
+     "sha256": "d461765ae179566678c93091c5fa6f2984c31bbe990bf1aa62d92c64d91bc3f6",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/08ffc58775e62aad9409511b9591c9af626270f3/languages/english_2m_2026-10/tokenizer.model"
+    },
+    "voice": {
+     "path": "languages/english_2m_2026-10/embeddings/alba.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 522632,
+     "sha256": "d255da4fe63e9501e19bedb9dddae8788d0ea080515c101e1f3e2ebdf68e3fea",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/english_2m_2026-10/embeddings/alba.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/english_2m_2026-10/model.safetensors",
+    "rev": "db04f0e653473e5c7333c69686ac92b7460b0c1d"
+   },
+   "yaml": "# English model with 1.9M parameters: a 0.9M flow LM and a 1.0M decoder.\n\nweights_path: hf://kyutai/pocket-tts/languages/english_2m_2026-10/model.safetensors@db04f0e653473e5c7333c69686ac92b7460b0c1d\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/english_2m_2026-10/model.safetensors@a7056f505a4a8ca72d8b5fb1440071d6f1a35739\ndefault_temperature: 0.3\n# Replace characters that are absent from the training data.\nreplace_characters:\n  '–': ','\n  '—': ','\n  '’': \"'\"\n  '‘': \"'\"\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 4\n    dim: 64\n    type: pointwise\n  transformer:\n    d_model: 112\n    hidden_scale: 1\n    max_period: 10000\n    num_heads: 3\n    num_layers: 8\n    dim_feedforward: 96\n    attn_dim: 192\n    num_kv_heads: 1\n  lookup_table:\n    dim: 112\n    n_bins: 4000\n    tokenizer: sentencepiece\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/english_2m_2026-10/tokenizer.model@08ffc58775e62aad9409511b9591c9af626270f3\n    rank: 32\n  z_dim: 64\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 128\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 128\n  decoder_seanet:\n    dimension: 128\n    channels: 1\n    n_filters: 24\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 3\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  decoder_transformer:\n    d_model: 128\n    num_heads: 4\n    num_layers: 4\n    layer_scale: 0.01\n    context: 50\n    dim_feedforward: 384\n    input_dimension: 128\n    output_dimensions:\n    - 128\ndefault_eos_threshold: -1.0\n"
+  },
+  {
+   "id": "french",
+   "config": "french",
+   "name": "French",
+   "voice": "estelle",
+   "files": {
+    "model": {
+     "path": "languages/french/model.safetensors",
+     "rev": "1e08e6a23401048648a9fdcfde2f89348215c2a7",
+     "size": 219029196,
+     "sha256": "56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/french/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/french/tokenizer.json",
+     "rev": "8843db76457a91db32077edf8dfcd1c0e3e755fd",
+     "size": 246403,
+     "sha256": "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/8843db76457a91db32077edf8dfcd1c0e3e755fd/languages/french/tokenizer.json"
+    },
+    "voice": {
+     "path": "languages/french/embeddings/estelle.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 7571256,
+     "sha256": "d9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/french/embeddings/estelle.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/french/model.safetensors",
+    "rev": "3e82814a68665eec246ff649b14c71331f955c06"
+   },
+   "yaml": "weights_path: hf://kyutai/pocket-tts/languages/french/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/french/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7\n\nremove_semicolons: true\n# Replace characters that are absent from the training data.\nreplace_characters:\n  '\"': ''\n  '“': ''\n  '”': ''\n  '„': ''\n  '«': ''\n  '»': ''\n  '’': \"'\"\n  '‘': \"'\"\n  ':': ','\n  '(': ''\n  ')': ''\n  '[': ''\n  ']': ''\n  '–': ','\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 6\n    dim: 512\n  transformer:\n    d_model: 1024\n    hidden_scale: 4\n    max_period: 10000\n    num_heads: 16\n    num_layers: 6\n  lookup_table:\n    dim: 1024\n    n_bins: 4000\n    tokenizer: tokenizers\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/french/tokenizer.json@8843db76457a91db32077edf8dfcd1c0e3e755fd\n  #weights_path: partial.safetensors\n\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 512\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 512\n  #weights_path: codec.safetensors\n"
+  },
+  {
+   "id": "german",
+   "config": "german",
+   "name": "German",
+   "voice": "juergen",
+   "files": {
+    "model": {
+     "path": "languages/german/model.safetensors",
+     "rev": "1e08e6a23401048648a9fdcfde2f89348215c2a7",
+     "size": 219029196,
+     "sha256": "9fe42605604832349e3f495177bde56b77ae8fee73b2ed4b63236092ccde7621",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/german/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/german/tokenizer.json",
+     "rev": "4e1e0a3e611c51c0b4ed8174fc10f32a54644303",
+     "size": 245966,
+     "sha256": "2d77849811e3d1b6ae80e5b11b203f57e1847901104d8a0573b34f46f8dddb53",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/4e1e0a3e611c51c0b4ed8174fc10f32a54644303/languages/german/tokenizer.json"
+    },
+    "voice": {
+     "path": "languages/german/embeddings/juergen.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 6096696,
+     "sha256": "65104a25b2aa797c50b2cee555cb75deb6abba10169168b95857227a054126d1",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/german/embeddings/juergen.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/german/model.safetensors",
+    "rev": "3e82814a68665eec246ff649b14c71331f955c06"
+   },
+   "yaml": "weights_path: hf://kyutai/pocket-tts/languages/german/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/german/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7\n\nremove_semicolons: true\nreplace_characters:\n  '\"': ''\n  '“': ''\n  '”': ''\n  '„': ''\n  '«': ''\n  '»': ''\n  '’': ''''\n  '‘': ''''\n  '(': ''\n  ')': ''\n  '[': ''\n  ']': ''\n  '–': ','\n  '—': ','\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 6\n    dim: 512\n  transformer:\n    d_model: 1024\n    hidden_scale: 4\n    max_period: 10000\n    num_heads: 16\n    num_layers: 6\n  lookup_table:\n    dim: 1024\n    n_bins: 4000\n    tokenizer: tokenizers\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/german/tokenizer.json@4e1e0a3e611c51c0b4ed8174fc10f32a54644303\n  #weights_path: partial.safetensors\n\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 512\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 512\n  #weights_path: codec.safetensors\n"
+  },
+  {
+   "id": "portuguese",
+   "config": "portuguese",
+   "name": "Portuguese",
+   "voice": "rafael",
+   "files": {
+    "model": {
+     "path": "languages/portuguese/model.safetensors",
+     "rev": "1e08e6a23401048648a9fdcfde2f89348215c2a7",
+     "size": 219029196,
+     "sha256": "28e20f32515ba8bd0eaec69671f11f8921414fcdc375aa072fa09f46cc1057c5",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/portuguese/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/portuguese/tokenizer.json",
+     "rev": "4e1e0a3e611c51c0b4ed8174fc10f32a54644303",
+     "size": 247014,
+     "sha256": "b33e269f7f042a763080d71ba087d74d2f6759674b238a723c028e436b1a25ab",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/4e1e0a3e611c51c0b4ed8174fc10f32a54644303/languages/portuguese/tokenizer.json"
+    },
+    "voice": {
+     "path": "languages/portuguese/embeddings/rafael.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 6244152,
+     "sha256": "5aadaa0adf8d4c095f8c90cd2ece0006bbd5c66325ed01af9f955ddc8a2b5236",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/portuguese/embeddings/rafael.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/portuguese/model.safetensors",
+    "rev": "3e82814a68665eec246ff649b14c71331f955c06"
+   },
+   "yaml": "weights_path: hf://kyutai/pocket-tts/languages/portuguese/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/portuguese/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7\n\nreplace_characters:\n  '\"': ''\n  '“': ''\n  '”': ''\n  '„': ''\n  '«': ''\n  '»': ''\n  '’': ''''\n  '‘': ''''\n  '(': ''\n  ')': ''\n  '[': ''\n  ']': ''\n  '–': ','\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 6\n    dim: 512\n  transformer:\n    d_model: 1024\n    hidden_scale: 4\n    max_period: 10000\n    num_heads: 16\n    num_layers: 6\n  lookup_table:\n    dim: 1024\n    n_bins: 4000\n    tokenizer: tokenizers\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/portuguese/tokenizer.json@4e1e0a3e611c51c0b4ed8174fc10f32a54644303\n  #weights_path: partial.safetensors\n\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 512\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 512\n  #weights_path: codec.safetensors\n"
+  },
+  {
+   "id": "italian",
+   "config": "italian",
+   "name": "Italian",
+   "voice": "giovanni",
+   "files": {
+    "model": {
+     "path": "languages/italian/model.safetensors",
+     "rev": "1e08e6a23401048648a9fdcfde2f89348215c2a7",
+     "size": 219029196,
+     "sha256": "16365c43eaabee9b222cd414d6a48f0976b4800a21fe5d55253f645eff7eeb1f",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/italian/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/italian/tokenizer.json",
+     "rev": "4e1e0a3e611c51c0b4ed8174fc10f32a54644303",
+     "size": 246586,
+     "sha256": "4bc1c0d4d54f9480183e94c94cfabf74fd89b0912537d4ef607d1982c4a381ec",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/4e1e0a3e611c51c0b4ed8174fc10f32a54644303/languages/italian/tokenizer.json"
+    },
+    "voice": {
+     "path": "languages/italian/embeddings/giovanni.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 4130608,
+     "sha256": "5cede7852c7076f611750e4a8d3c95d19c6386852abc55940b3279f775fc5f9b",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/italian/embeddings/giovanni.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/italian/model.safetensors",
+    "rev": "3e82814a68665eec246ff649b14c71331f955c06"
+   },
+   "yaml": "weights_path: hf://kyutai/pocket-tts/languages/italian/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/italian/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7\n\nreplace_characters:\n  '\"': ''\n  '“': ''\n  '”': ''\n  '„': ''\n  '«': ''\n  '»': ''\n  '’': ''''\n  '‘': ''''\n  '(': ''\n  ')': ''\n  '[': ''\n  ']': ''\n  '–': ','\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 6\n    dim: 512\n  transformer:\n    d_model: 1024\n    hidden_scale: 4\n    max_period: 10000\n    num_heads: 16\n    num_layers: 6\n  lookup_table:\n    dim: 1024\n    n_bins: 4000\n    tokenizer: tokenizers\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/italian/tokenizer.json@4e1e0a3e611c51c0b4ed8174fc10f32a54644303\n  #weights_path: partial.safetensors\n\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 512\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 512\n  #weights_path: codec.safetensors\n"
+  },
+  {
+   "id": "spanish",
+   "config": "spanish",
+   "name": "Spanish",
+   "voice": "lola",
+   "files": {
+    "model": {
+     "path": "languages/spanish/model.safetensors",
+     "rev": "1e08e6a23401048648a9fdcfde2f89348215c2a7",
+     "size": 219029196,
+     "sha256": "c4988ff376692f2ab1e85b17350755b08f16e49c0b5f0de8b271efa9abd71de7",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/spanish/model.safetensors"
+    },
+    "tokenizer": {
+     "path": "languages/spanish/tokenizer.json",
+     "rev": "4e1e0a3e611c51c0b4ed8174fc10f32a54644303",
+     "size": 246610,
+     "sha256": "9ade09bbdc64ab2b59952b90773fa0890b780ece4fd5aef0d36a00c6ad5f0531",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/4e1e0a3e611c51c0b4ed8174fc10f32a54644303/languages/spanish/tokenizer.json"
+    },
+    "voice": {
+     "path": "languages/spanish/embeddings/lola.safetensors",
+     "rev": "a3055dcb533cf2ec90458008a01e7cef550bae2a",
+     "size": 5457720,
+     "sha256": "967b8f08639345ff5ad1a912a5542fe421518c3f80b87d52078c6726348ab1e7",
+     "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/spanish/embeddings/lola.safetensors"
+    }
+   },
+   "clone": {
+    "repo": "kyutai/pocket-tts",
+    "path": "languages/spanish/model.safetensors",
+    "rev": "3e82814a68665eec246ff649b14c71331f955c06"
+   },
+   "yaml": "weights_path: hf://kyutai/pocket-tts/languages/spanish/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06\nweights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/spanish/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7\n\nreplace_characters:\n  '\"': ''\n  '“': ''\n  '”': ''\n  '„': ''\n  '«': ''\n  '»': ''\n  '’': ''''\n  '‘': ''''\n  '(': ''\n  ')': ''\n  '[': ''\n  ']': ''\n  '¡': ''\n  '¿': ''\n  '–': ','\n\nflow_lm:\n  insert_bos_before_voice: true\n  dtype: float32\n  flow:\n    depth: 6\n    dim: 512\n  transformer:\n    d_model: 1024\n    hidden_scale: 4\n    max_period: 10000\n    num_heads: 16\n    num_layers: 6\n  lookup_table:\n    dim: 1024\n    n_bins: 4000\n    tokenizer: tokenizers\n    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/spanish/tokenizer.json@4e1e0a3e611c51c0b4ed8174fc10f32a54644303\n  #weights_path: partial.safetensors\n\nmimi:\n  dtype: float32\n  sample_rate: 24000\n  inner_dim: 32\n  outer_dim: 512\n  channels: 1\n  frame_rate: 12.5\n  seanet:\n    dimension: 512\n    channels: 1\n    n_filters: 64\n    n_residual_layers: 1\n    ratios:\n    - 6\n    - 5\n    - 4\n    kernel_size: 7\n    residual_kernel_size: 3\n    last_kernel_size: 3\n    dilation_base: 2\n    pad_mode: constant\n    compress: 2\n  transformer:\n    d_model: 512\n    num_heads: 8\n    num_layers: 2\n    layer_scale: 0.01\n    context: 250\n    dim_feedforward: 2048\n    input_dimension: 512\n    output_dimensions:\n    - 512\n  quantizer:\n    dimension: 32\n    output_dimension: 512\n  #weights_path: codec.safetensors\n"
+  }
+ ]
+}

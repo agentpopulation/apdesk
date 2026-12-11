@@ -1,0 +1,12 @@
+{
+  "note": "Camera and lens: how the picture or clip is framed, said as plain prompt words.",
+  "items": [
+    { "id": "shot-wide", "name": "Wide", "sign": "expand", "kinds": ["picture", "video"], "words": "wide shot, 24mm lens, the whole scene in view" },
+    { "id": "shot-portrait", "name": "Portrait", "sign": "user", "kinds": ["picture", "video"], "words": "portrait framing, 85mm lens, soft background blur" },
+    { "id": "shot-macro", "name": "Close-up", "sign": "search", "kinds": ["picture", "video"], "words": "macro close-up, very shallow depth of field" },
+    { "id": "shot-aerial", "name": "From above", "sign": "location", "kinds": ["picture", "video"], "words": "aerial view from high above" },
+    { "id": "shot-low", "name": "Low angle", "sign": "arrow-up", "kinds": ["picture", "video"], "words": "low camera angle looking up" },
+    { "id": "shot-pan", "name": "Slow pan", "sign": "right", "kinds": ["video"], "words": "slow steady camera pan" },
+    { "id": "shot-still", "name": "Still camera", "sign": "pin", "kinds": ["video"], "words": "camera on a tripod, no movement" }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "calendar",
+  "number": 18,
+  "name": "Calendar",
+  "description": "A calendar on this PC: month, week, day and list, with .ics import and export. Agents ask before adding, except inside an auto-approve window.",
+  "short": "Your calendar: month, week, day and list, with .ics files",
+  "sendsOut": { "line": "Agents ask, except in auto-approve", "kind": "asks", "items": ["events an agent adds, after your yes or inside an auto-approve window", "invitations to people, each after your yes"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "calendar", "label": "Calendar", "order": 91 }],
+  "pages": ["calendar"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["calendar_add", "calendar_list"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

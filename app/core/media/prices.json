@@ -1,0 +1,18 @@
+{
+  "note": "Per-item prices for the media door, in the provider's own currency, as each provider's page said on the day read. 'per': picture, second, 1000 characters, clip. 'free': true means no money for that route. A model not on this list has a cost not known.",
+  "prices": [
+    { "provider": "comfy", "kind": "*", "match": "", "free": true, "said": "runs on your own PC or device" },
+    { "provider": "cloudflare", "kind": "picture", "match": "flux", "allowance": true, "said": "free within the daily allowance of 10,000 neurons", "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/", "read": "2026-12-10" },
+    { "provider": "cloudflare", "kind": "speech", "match": "melotts", "allowance": true, "said": "free within the daily allowance of 10,000 neurons", "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/", "read": "2026-12-10" },
+    { "provider": "gemini", "kind": "picture", "match": "gemini-3-pro-image", "each": 0.134, "per": "picture", "currency": "USD", "source": "https://aistudio.google.com/docs/pricing", "read": "2026-12-10" },
+    { "provider": "gemini", "kind": "picture", "match": "image", "each": 0.0336, "per": "picture", "currency": "USD", "source": "https://aistudio.google.com/docs/pricing", "read": "2026-12-10" },
+    { "provider": "gemini", "kind": "edit", "match": "image", "each": 0.0336, "per": "picture", "currency": "USD", "source": "https://aistudio.google.com/docs/pricing", "read": "2026-12-10" },
+    { "provider": "gemini", "kind": "video", "match": "omni", "each": 0.07, "per": "second", "currency": "USD", "source": "https://aistudio.google.com/docs/pricing", "read": "2026-12-10" },
+    { "provider": "gemini", "kind": "speech", "match": "tts", "each": 0.000225, "per": "second", "currency": "USD", "freeTier": true, "source": "https://aistudio.google.com/docs/pricing", "read": "2026-12-10" },
+    { "provider": "gemini", "kind": "music", "match": "lyria", "each": 0.04, "per": "clip", "currency": "USD", "source": "https://aistudio.google.com/docs/pricing", "read": "2026-12-10" },
+    { "provider": "openrouter", "kind": "picture", "match": "google/gemini-3.1-flash-lite-image", "each": 0.0336, "per": "picture", "currency": "USD", "source": "https://openrouter.ai/api/v1/models", "read": "2026-12-04" },
+    { "provider": "openrouter", "kind": "picture", "match": "google/gemini-nano-banana-2.1", "each": 0.0336, "per": "picture", "currency": "USD", "source": "https://openrouter.ai/api/v1/models", "read": "2026-12-04" },
+    { "provider": "openrouter", "kind": "edit", "match": "google/gemini-nano-banana-2.1", "each": 0.0336, "per": "picture", "currency": "USD", "source": "https://openrouter.ai/api/v1/models", "read": "2026-12-04" },
+    { "provider": "elevenlabs", "kind": "speech", "match": "", "each": 0.04, "per": "1000 characters", "currency": "USD", "planFree": true, "said": "free plan: 20,000 characters on Turbo-class models", "source": "https://elevenlabs.io/pricing/api", "read": "2026-12-04" }
+  ]
+}

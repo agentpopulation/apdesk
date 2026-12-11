@@ -1,0 +1,19 @@
+{
+  "id": "accounts",
+  "number": 23,
+  "name": "Lock",
+  "description": "A screen lock for the desk's window with a PIN, optional two-step codes from an authenticator app, and locking after a quiet time.",
+  "short": "A PIN for this window, with optional two-step codes",
+  "kind": "switch-on",
+  "defaultOn": false,
+  "boot": true,
+  "menu": [],
+  "pages": [],
+  "settings": [{ "id": "accounts", "label": "Lock" }],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

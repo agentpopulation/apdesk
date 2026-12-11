@@ -1,0 +1,19 @@
+{
+  "id": "doctor",
+  "number": 38,
+  "name": "Check-up",
+  "description": "One button checks your desk: a model answers, keys, the internet, disk space, the local model, updates, the port and your switches. Each problem says what to do. It changes nothing by itself.",
+  "short": "One button tests your desk and says what to fix",
+  "sendsOut": { "line": "Sends one-word test asks out", "kind": "leaves", "items": ["a one-word test ask to each model", "one request to a public address check"] },
+  "kind": "switch-on",
+  "defaultOn": true,
+  "menu": [{ "id": "doctor", "label": "Check-up", "order": 118 }],
+  "pages": ["doctor"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

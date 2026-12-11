@@ -1,0 +1,671 @@
+{
+ "note": "Keyed providers the model door knows. OpenAI-compatible unless api says otherwise. Prices are USD per million tokens, rough, for the spend estimate only; in and out both 0 means the provider lists the model as free. tier: paid means every call is billed; free-signup means the same key may be on a free tier or billed, so the door records the cost as not known unless the owner marks the key or the provider says it is free tier. A model not on the price list counts against the spend limit at the highest price here. visionModels: a pattern of model ids that can read pictures; a provider without it is never sent a picture. appOnlyModels: ids the maker allows only inside its own app; the desk never lists or calls them. modelsUrl: where the model list is read when it is not baseUrl/models. pool: whether several of the owner's keys of one provider may stand in for each other when one is at its limit, as read on the provider's own page on the date read (allowed; one-account: its terms do not allow more than one account to get around its limits; not-read: its terms could not be read). Only allowed is pooled.",
+ "plansNote": "plans (one per provider, for showing only; the model door, its router and its key pool never read them): free and/or paid, with only what the desk's own data states. perMin, perDay, perDayAfter, perMonth: limits; limitsCover: the only models those limits are stated for (none: the whole plan); keeps and trains: \"no\", \"may\", \"yes\", or null where the desk holds no statement (shown as \"No statement, treat as kept\"); logsDays: the longest keeping stated; notOfferedIn: region codes, \"EEA\" opened out by app/core/provider-plans.js, notOfferedRead: the day that list was read; testingOnly, noPersonalText, business, where, someModelsPaid, oneAtATime: the provider's other stated terms, with said: the desk's own sentences they stand for; source: the page read, or null with from: where in the desk's data it is said; read: the day.",
+ "providers": {
+  "openai": {
+   "name": "OpenAI",
+   "baseUrl": "https://api.openai.com/v1",
+   "api": "openai",
+   "env": "OPENAI_API_KEY",
+   "defaultModel": "gpt-4.1-mini",
+   "signup": "https://platform.openai.com/api-keys",
+   "tier": "paid",
+   "streamUsage": true,
+   "visionModels": "gpt-4\\.1|gpt-4o|gpt-5|^o[34]",
+   "pool": {
+    "rule": "one-account",
+    "said": "OpenAI's services agreement forbids getting around its usage limits, and the keys of one organization share one limit.",
+    "source": "https://openai.com/policies/services-agreement/",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.openai, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "anthropic": {
+   "name": "Anthropic",
+   "baseUrl": "https://api.anthropic.com/v1",
+   "api": "anthropic",
+   "env": "ANTHROPIC_API_KEY",
+   "defaultModel": "claude-sonnet-5-5",
+   "signup": "https://console.anthropic.com/",
+   "tier": "paid",
+   "visionModels": "^claude-",
+   "pool": {
+    "rule": "one-account",
+    "said": "Anthropic's usage policy forbids getting around the restrictions in its products, including by making more accounts, and the keys of one organization share one limit.",
+    "source": "https://www.anthropic.com/legal/aup",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.anthropic, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "openrouter": {
+   "name": "OpenRouter",
+   "baseUrl": "https://openrouter.ai/api/v1",
+   "api": "openai",
+   "env": "OPENROUTER_API_KEY",
+   "defaultModel": "google/gemma-4-31b-it:free",
+   "signup": "https://openrouter.ai/keys",
+   "signIn": { "kind": "pkce", "authUrl": "https://openrouter.ai/auth", "exchangeUrl": "https://openrouter.ai/api/v1/auth/keys" },
+   "altModels": [
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-26b-a4b-it:free"
+   ],
+   "tier": "free-signup",
+   "freeNote": "Free models only (ids ending in :free). Read 4 Dec 2026: 20 requests a minute; 50 a day until 10 credits have been bought on the account, then 1,000 a day. Some free models may keep what you send to train on it.",
+   "listsWithoutKey": true,
+   "visionModels": "nemotron-3\\.5-super-vl|gemma-4|particle-1",
+   "pool": {
+    "rule": "one-account",
+    "said": "OpenRouter's terms forbid making more accounts to get around its use limits, and more keys do not change the limit.",
+    "source": "https://openrouter.ai/terms",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "perMin": 20,
+     "perDay": 50,
+     "perDayAfter": {
+      "n": 1000,
+      "when": "10 credits bought"
+     },
+     "keeps": "may",
+     "trains": "may",
+     "logsDays": null,
+     "source": null,
+     "from": "providers.json freeNote, read 4 Dec 2026",
+     "read": "2026-12-04"
+    },
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.openrouter, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "groq": {
+   "name": "Groq",
+   "baseUrl": "https://api.groq.com/openai/v1",
+   "api": "openai",
+   "env": "GROQ_API_KEY",
+   "defaultModel": "llama-3.3-70b-versatile",
+   "signup": "https://console.groq.com/keys",
+   "tier": "free-signup",
+   "streamUsage": true,
+   "freeNote": "Read 4 Dec 2026: the free plan covers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b at about 30 requests a minute and 1,000 a day each. Groq says it keeps nothing by default, but may keep logs for up to 30 days to look into errors or abuse.",
+   "pool": {
+    "rule": "one-account",
+    "said": "Groq's policy forbids going beyond its rate limits by registering more accounts, and the keys of one organization share one limit.",
+    "source": "https://console.groq.com/docs/legal/ai-policy",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "perMin": 30,
+     "perDay": 1000,
+     "limitsCover": [
+      "gpt-oss-120b",
+      "gpt-oss-20b",
+      "qwen3.8-27b"
+     ],
+     "keeps": "may",
+     "trains": null,
+     "logsDays": 30,
+     "source": null,
+     "from": "providers.json freeNote, read 4 Dec 2026",
+     "read": "2026-12-04",
+     "said": [
+      "the free plan covers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b at about 30 requests a minute and 1,000 a day each"
+     ]
+    }
+   }
+  },
+  "gemini": {
+   "name": "Google Gemini",
+   "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+   "api": "openai",
+   "nativeModels": true,
+   "env": "GEMINI_API_KEY",
+   "defaultModel": "gemini-3.6-flash",
+   "signup": "https://aistudio.google.com/apikey",
+   "altModels": [
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite"
+   ],
+   "tier": "free-signup",
+   "streamUsage": true,
+   "freeNote": "Free tier from Google AI Studio. Read 4 Dec 2026: Google says content sent on the free tier is used to improve its products, so do not send private or customer data on a free key.",
+   "visionModels": "^gemini-",
+   "pool": {
+    "rule": "one-account",
+    "said": "Google's API terms forbid trying to get around its usage limits, and the limits count per project, not per key.",
+    "source": "https://developers.google.com/terms",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "keeps": "yes",
+     "trains": "yes",
+     "notOfferedIn": [
+      "EEA",
+      "CH",
+      "GB"
+     ],
+     "notOfferedSaid": "The free tier is not offered in the EEA, Switzerland or the UK.",
+     "notOfferedFrom": "modules/models/catalog.js PROVIDER_TERMS.gemini, list checked 12 Nov 2026",
+     "notOfferedRead": "2026-11-12",
+     "source": "https://ai.google.dev/gemini-api/docs/pricing",
+     "read": "2026-12-04"
+    }
+   }
+  },
+  "mistral": {
+   "name": "Mistral",
+   "baseUrl": "https://api.mistral.ai/v1",
+   "api": "openai",
+   "env": "MISTRAL_API_KEY",
+   "defaultModel": "mistral-small-latest",
+   "signup": "https://console.mistral.ai/api-keys",
+   "tier": "free-signup",
+   "freeNote": "Read 4 Dec 2026: no free API use. On the free plan, calls fail until pay-as-you-go credit or a paid plan is added.",
+   "pool": {
+    "rule": "allowed",
+    "said": "Mistral's API terms have no rule against more keys or accounts, and its rate limits count per organization.",
+    "source": "https://legal.mistral.ai/terms/commercial-terms-of-service",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "providers.json freeNote, read 4 Dec 2026 (no free API use); no statement on keeping prompts",
+     "read": "2026-12-04"
+    }
+   }
+  },
+  "deepseek": {
+   "name": "DeepSeek",
+   "baseUrl": "https://api.deepseek.com/v1",
+   "api": "openai",
+   "env": "DEEPSEEK_API_KEY",
+   "defaultModel": "deepseek-chat",
+   "signup": "https://platform.deepseek.com/api_keys",
+   "tier": "paid",
+   "streamUsage": true,
+   "pool": {
+    "rule": "allowed",
+    "said": "DeepSeek's terms forbid only malicious or bulk sign-ups, and its limits count per account whichever key is used.",
+    "source": "https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "where": "China",
+     "said": [
+      "Hosted in China."
+     ],
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.deepseek, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "together": {
+   "name": "Together",
+   "baseUrl": "https://api.together.xyz/v1",
+   "api": "openai",
+   "env": "TOGETHER_API_KEY",
+   "defaultModel": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+   "signup": "https://api.together.ai/settings/api-keys",
+   "tier": "paid",
+   "streamUsage": true,
+   "pool": {
+    "rule": "one-account",
+    "said": "Together's terms forbid calls that go over its limits on how many and how often.",
+    "source": "https://www.together.ai/terms-of-service",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.together, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "fireworks": {
+   "name": "Fireworks",
+   "baseUrl": "https://api.fireworks.ai/inference/v1",
+   "api": "openai",
+   "env": "FIREWORKS_API_KEY",
+   "defaultModel": "accounts/fireworks/models/llama-v3p3-70b-instruct",
+   "signup": "https://fireworks.ai/account/api-keys",
+   "tier": "paid",
+   "streamUsage": true,
+   "pool": {
+    "rule": "one-account",
+    "said": "Fireworks' terms forbid getting around the measures that limit use of its service.",
+    "source": "https://fireworks.ai/terms-of-service",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.fireworks, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "cerebras": {
+   "name": "Cerebras",
+   "baseUrl": "https://api.cerebras.ai/v1",
+   "api": "openai",
+   "env": "CEREBRAS_API_KEY",
+   "defaultModel": "llama-3.3-70b",
+   "signup": "https://cloud.cerebras.ai/",
+   "tier": "free-signup",
+   "streamUsage": true,
+   "freeNote": "Read 4 Dec 2026: no lasting free tier. A trial gives a small credit that ends after 30 days; after that every call is paid.",
+   "pool": {
+    "rule": "one-account",
+    "said": "Cerebras' terms forbid getting around the measures that limit use of its service, and its limits count per organization.",
+    "source": "https://www.cerebras.ai/terms-of-service",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "providers.json freeNote, read 4 Dec 2026 (no lasting free tier); no statement on keeping prompts",
+     "read": "2026-12-04"
+    }
+   }
+  },
+  "xai": {
+   "name": "xAI",
+   "baseUrl": "https://api.x.ai/v1",
+   "api": "openai",
+   "env": "XAI_API_KEY",
+   "defaultModel": "grok-3-mini",
+   "signup": "https://console.x.ai/",
+   "tier": "paid",
+   "streamUsage": true,
+   "pool": {
+    "rule": "not-read",
+    "said": "xAI's terms pages refused to load, so its rule on more keys or accounts was not read.",
+    "source": "https://x.ai/legal/terms-of-service-enterprise",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": null,
+     "trains": null,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.xai, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "nvidia": {
+   "name": "NVIDIA NIM",
+   "baseUrl": "https://integrate.api.nvidia.com/v1",
+   "api": "openai",
+   "env": "NVIDIA_API_KEY",
+   "defaultModel": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "signup": "https://build.nvidia.com/settings/api-keys",
+   "tier": "free-signup",
+   "freeNote": "Free credits on sign-up. Limits vary by model.",
+   "visionModels": "-vl\\b|-vl-",
+   "pool": {
+    "rule": "one-account",
+    "said": "NVIDIA's trial terms forbid getting around any technical part of the service, and use is subject to the limits NVIDIA sets.",
+    "source": "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "keeps": "yes",
+     "trains": null,
+     "testingOnly": true,
+     "noPersonalText": true,
+     "said": [
+      "For trying things out, research and testing only.",
+      "Use is logged.",
+      "Do not send personal or confidential text."
+     ],
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.nvidia, list checked 12 Nov 2026",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "zai": {
+   "name": "Z.ai GLM",
+   "baseUrl": "https://api.z.ai/api/paas/v4",
+   "api": "openai",
+   "env": "ZAI_API_KEY",
+   "defaultModel": "glm-4-flash",
+   "signup": "https://open.bigmodel.cn/usercenter/apikeys",
+   "tier": "free-signup",
+   "freeNote": "Free flash model, one request at a time.",
+   "pool": {
+    "rule": "not-read",
+    "said": "Z.ai's terms of use point to additional terms for its API that could not be read.",
+    "source": "https://docs.z.ai/legal-agreement/terms-of-use",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "keeps": null,
+     "trains": null,
+     "oneAtATime": true,
+     "said": [
+      "one request at a time"
+     ],
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.zai, list checked 12 Nov 2026 and its freeNote (one request at a time): no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "cohere": {
+   "name": "Cohere",
+   "baseUrl": "https://api.cohere.ai/compatibility/v1",
+   "api": "openai",
+   "env": "COHERE_API_KEY",
+   "defaultModel": "command-r-plus",
+   "signup": "https://dashboard.cohere.com/api-keys",
+   "tier": "free-signup",
+   "freeNote": "Trial key: about 1,000 requests a month.",
+   "pool": {
+    "rule": "one-account",
+    "said": "Cohere's terms forbid holding more than one account and getting around its limits.",
+    "source": "https://cohere.com/terms-of-use",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "perMonth": 1000,
+     "keeps": null,
+     "trains": null,
+     "business": false,
+     "said": [
+      "Trial keys are for non-commercial use only."
+     ],
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.cohere, list checked 12 Nov 2026 and its freeNote: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "cloudflare": {
+   "name": "Cloudflare Workers AI",
+   "baseUrl": "",
+   "api": "openai",
+   "env": "CLOUDFLARE_API_TOKEN",
+   "defaultModel": "@cf/meta/llama-3.1-8b-instruct",
+   "signup": "https://dash.cloudflare.com/profile/api-tokens",
+   "tier": "free-signup",
+   "freeNote": "Daily free allowance. Needs your account id in the base URL: https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1",
+   "pool": {
+    "rule": "one-account",
+    "said": "Cloudflare's terms forbid getting around its usage limits and quotas.",
+    "source": "https://www.cloudflare.com/terms/",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "free": {
+     "keeps": null,
+     "trains": null,
+     "someModelsPaid": true,
+     "said": [
+      "Some models need a paid plan."
+     ],
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.cloudflare, list checked 12 Nov 2026: no statement on keeping prompts",
+     "read": "2026-11-12"
+    }
+   }
+  },
+  "opencode": {
+   "name": "OpenCode",
+   "baseUrl": "https://opencode.ai/inference/openai/v1",
+   "modelsUrl": "https://opencode.ai/inference/v1/models",
+   "api": "openai",
+   "env": "OPENCODE_API_KEY",
+   "defaultModel": "glm-5.3-flash",
+   "signup": "https://opencode.ai/console",
+   "tier": "paid",
+   "listsWithoutKey": true,
+   "appOnlyModels": "-free$|^big-pickle$",
+   "freeNote": "Paid only: a key and credit bought from OpenCode. Read 4 Dec 2026: its free models, Seaglass Alpha among them, work only inside the OpenCode app by its maker's rule, so the desk lists and calls only its paid models.",
+   "pool": {
+    "rule": "one-account",
+    "said": "OpenCode's terms forbid using more accounts to get around its usage limits.",
+    "source": "https://opencode.ai/legal/terms-of-service",
+    "read": "2026-12-07"
+   },
+   "plans": {
+    "paid": {
+     "keeps": "may",
+     "trains": null,
+     "logsDays": 55,
+     "source": null,
+     "from": "modules/models/catalog.js PROVIDER_TERMS.opencode (OpenCode docs, read 4 Dec 2026)",
+     "read": "2026-12-04"
+    }
+   }
+  },
+  "custom": {
+   "name": "Custom (OpenAI-compatible)",
+   "baseUrl": "",
+   "api": "openai",
+   "env": "LLM_API_KEY",
+   "defaultModel": "",
+   "signup": "",
+   "tier": "custom",
+   "pool": {
+    "rule": "allowed",
+    "said": "This is your own address; its terms are yours to check.",
+    "source": "",
+    "read": ""
+   }
+  }
+ },
+ "prices": [
+  {
+   "match": "gpt-4.1-mini",
+   "in": 0.4,
+   "out": 1.6
+  },
+  {
+   "match": "gpt-4.1",
+   "in": 2,
+   "out": 8
+  },
+  {
+   "match": "gpt-4o-mini",
+   "in": 0.15,
+   "out": 0.6
+  },
+  {
+   "match": "gpt-4o",
+   "in": 2.5,
+   "out": 10
+  },
+  {
+   "match": "o4-mini",
+   "in": 1.1,
+   "out": 4.4
+  },
+  {
+   "match": "claude-opus",
+   "in": 15,
+   "out": 75
+  },
+  {
+   "match": "claude-sonnet",
+   "in": 3,
+   "out": 15
+  },
+  {
+   "match": "claude-haiku",
+   "in": 0.8,
+   "out": 4
+  },
+  {
+   "match": "gemini-2.5-pro",
+   "in": 1.25,
+   "out": 10
+  },
+  {
+   "match": "gemini-2.5-flash",
+   "in": 0.3,
+   "out": 2.5
+  },
+  {
+   "match": "grok-4.7",
+   "in": 2,
+   "out": 6
+  },
+  {
+   "match": "gemini-4-neon",
+   "in": 3,
+   "out": 15
+  },
+  {
+   "match": "gemini-3.1-flash-image",
+   "in": 0.5,
+   "out": 3
+  },
+  {
+   "match": "gemini",
+   "in": 0.1,
+   "out": 0.4
+  },
+  {
+   "match": "deepseek",
+   "in": 0.27,
+   "out": 1.1
+  },
+  {
+   "match": "mistral-large",
+   "in": 2,
+   "out": 6
+  },
+  {
+   "match": "mistral",
+   "in": 0.2,
+   "out": 0.6
+  },
+  {
+   "match": "grok",
+   "in": 0.3,
+   "out": 0.5
+  },
+  {
+   "match": "glm-5.3-flash",
+   "in": 0.15,
+   "out": 0.5
+  },
+  {
+   "match": "qwen3.8-flash",
+   "in": 0.15,
+   "out": 0.47
+  },
+  {
+   "match": ":free",
+   "in": 0,
+   "out": 0
+  },
+  {
+   "match": "llama",
+   "in": 0.6,
+   "out": 0.6
+  }
+ ],
+ "usdRates": {
+  "USD": 1,
+  "AED": 3.67,
+  "CNY": 6.67,
+  "EUR": 0.89,
+  "GBP": 0.76,
+  "INR": 88,
+  "MYR": 4.06,
+  "SAR": 3.75
+ },
+ "freeRouter": {
+  "name": "Free API by Agent Population Desk",
+  "shortName": "Free API",
+  "note": "No-sign-in upstreams for the built-in Free API. Re-checked 13 Nov 2026: OVH and Pollinations answered; LLM7 timed out; Kilo now needs a token and was dropped. Limits are tight (OVH about 2 requests a minute per model per address). Tool calls: gpt-oss-120b, Llama 3.3 70B and Qwen3.8-27B on OVH make native tool calls (checked 13 Nov); Mistral Small and Pollinations do not, so they are skipped when a call needs tools.",
+  "upstreams": [
+   {
+    "id": "ovh",
+    "name": "OVHcloud AI Endpoints",
+    "baseUrl": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+    "models": [
+     "gpt-oss-120b",
+     "Meta-Llama-3_3-70B-Instruct",
+     "Qwen3.8-27B",
+     "Mistral-Small-3.2-24B-Instruct-2506",
+     "gpt-oss-20b"
+    ],
+    "logsOrTrains": false,
+    "limit": "About 2 requests a minute per model per address",
+    "noTools": [
+     "Mistral-Small-3.2-24B-Instruct-2506"
+    ]
+   },
+   {
+    "id": "pollinations",
+    "name": "Pollinations",
+    "baseUrl": "https://text.pollinations.ai/openai",
+    "chatPath": "",
+    "models": [
+     "openai-fast"
+    ],
+    "logsOrTrains": "unknown",
+    "limit": "Shared; on 13 Nov its free budget ran out during the day and it answered with a notice, which the door treats as a failure",
+    "noTools": [
+     "openai-fast"
+    ]
+   },
+   {
+    "id": "llm7",
+    "name": "LLM7.io",
+    "baseUrl": "https://api.llm7.io/v1",
+    "models": [],
+    "liveModels": true,
+    "key": "unused",
+    "logsOrTrains": "unknown",
+    "limit": "Off by default. Without a token it answered \"free token allowance reached\" on 20 Nov 2026, and the two model names it had before are no longer offered. When switched on, the desk reads its model names from the host.",
+    "enabled": false
+   }
+  ]
+ }
+}

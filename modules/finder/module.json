@@ -1,0 +1,19 @@
+{
+  "id": "finder",
+  "number": 32,
+  "name": "Wide search",
+  "description": "A better search beside the usual one: several wordings to several search providers at once, the best passages from the pages read with their address and read time, and a private library of every page read that you can search while Offline.",
+  "short": "Many searches at once, with a library you keep",
+  "sendsOut": { "line": "Sends search words out", "kind": "leaves", "items": ["several wordings to several search sites", "page addresses to the sites it reads", "your question to the chosen model for wordings"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "finder", "label": "Wide search", "order": 116 }],
+  "pages": ["finder"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["find", "library_search"],
+  "requires": ["search"],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

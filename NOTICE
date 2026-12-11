@@ -1,0 +1,16 @@
+AP Desk (Agent Population Desk)
+Copyright 2026 AgentPopulation
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It uses open-source packages, public APIs and data sources that belong to
+their own authors. Each one is listed with its licence in ATTRIBUTION.md.
+
+It bundles three fonts under the SIL Open Font License 1.1, in app/vendor/fonts,
+each with its licence text beside it (fetched 8 Dec 2026):
+- Inter v20, Copyright (c) 2016 The Inter Project Authors.
+  Inter-var.woff2, SHA-256 3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62
+- Space Grotesk v22, Copyright 2020 The Space Grotesk Project Authors.
+  SpaceGrotesk-var.woff2, SHA-256 0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d
+- JetBrains Mono v24, Copyright 2020 The JetBrains Mono Project Authors.
+  JetBrainsMono-var.woff2, SHA-256 83c005d49d8a6a50474c73a5a36ac0468076e9c4a29da7bdb14995d80560a5be

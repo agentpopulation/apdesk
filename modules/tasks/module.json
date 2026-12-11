@@ -1,0 +1,19 @@
+{
+  "id": "tasks",
+  "number": 11,
+  "name": "Tasks",
+  "description": "Everything running, waiting for you and done. Tasks keep working when the browser is closed.",
+  "short": "Everything running, waiting for you, and done, in one list",
+  "sendsOut": { "line": "Tasks go to the chosen model", "kind": "leaves", "items": ["each task's ask to the agent's model"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": ["tasks"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["task_create", "task_list"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

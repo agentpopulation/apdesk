@@ -1,0 +1,70 @@
+/* Mail (template t3, list + reader): the head (title, tabs, Check mail, New draft), then the rows on the left and the open
+   mail or draft on the right. Page rules sit under #view.mailv (the page adds the class); the Mail accounts section's few
+   rules sit under .mailss. Colours come from the tokens in app/ui/shell.css only. Thin glass inside the pane; nothing blurs. */
+#view.mailv{display:grid;grid-template-rows:auto minmax(0,1fr);gap:18px;height:100%;min-height:0;overflow:hidden;container:mail/inline-size}
+#view.mailv [hidden]{display:none!important}
+
+/* ---------- head: the title, the tabs, two round buttons */
+#view.mailv .ml-head{align-items:center}
+#view.mailv .ml-hr{gap:10px;flex-wrap:nowrap;align-items:center}
+#view.mailv .ml-hr>.tabbar{display:flex;flex-wrap:nowrap;width:max-content;padding:4px;gap:2px;border:0;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.mailv .ml-hr>.tabbar>button{height:36px;min-height:0;padding:0 14px;margin:0;border:0;border-radius:999px;font-size:13.5px;color:var(--dim)}
+#view.mailv .ml-hr>.tabbar>button[aria-selected="true"]{color:var(--fg);background:var(--g-sel);box-shadow:var(--g-thin-rim)}
+#view.mailv .ml-hr>.tabbar>button[aria-selected="true"] svg.ic{color:var(--brand-ink)}
+
+/* ---------- the two columns: rows and the reader, each scrolls on its own */
+#view.mailv .ml-two{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,7fr);column-gap:20px;min-height:0}
+#view.mailv .ml-col{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;overflow:auto;padding:2px 2px 16px}
+#view.mailv .ml-bar{gap:8px;flex-wrap:nowrap}
+#view.mailv .ml-bar>input{flex:1;min-width:0}
+#view.mailv .ml-note{gap:8px;flex-wrap:wrap;align-items:center}
+#view.mailv .ml-mid{justify-content:center}
+#view.mailv .ml-two-l{display:flex;flex-direction:column;min-width:0}
+#view.mailv .ml-from,#view.mailv .ml-subj{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.mailv .ml-subj{color:var(--dim);font-size:13px}
+#view.mailv .ml-st{display:inline-flex;align-items:center;gap:8px;flex:none}
+#view.mailv .ml-w{color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#view.mailv .nrow[aria-current="true"]{background:var(--g-sel);box-shadow:var(--g-thin-rim)}
+
+/* ---------- the reader: subject, sender and time, the text as it came, the send step at the foot */
+#view.mailv .ml-rd{display:flex;flex-direction:column;gap:12px;min-height:0;padding:18px 20px;border-radius:20px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.mailv .ml-rh{gap:8px;flex-wrap:nowrap;align-items:center}
+#view.mailv .ml-rh>h3{margin:0;min-width:0;overflow-wrap:anywhere;font-size:17px}
+#view.mailv .ml-by{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+#view.mailv .ml-by>b{font-weight:500}
+#view.mailv .ml-pre,.mailss .ml-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#view.mailv .ml-text{padding:14px 16px;border-radius:14px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.mailv .ml-long{max-height:60vh;overflow:auto}
+#view.mailv .ml-send{gap:10px;align-items:center;flex-wrap:wrap;padding-top:4px}
+#view.mailv .ml-back{display:none}
+
+/* ---------- narrow: one column; a chosen mail takes the place of the list, with a back button */
+@container mail (max-width:760px){
+  #view.mailv .ml-two{grid-template-columns:minmax(0,1fr)}
+  #view.mailv .ml-two>.ml-det{display:none}
+  #view.mailv .ml-two.open>.ml-list{display:none}
+  #view.mailv .ml-two.open>.ml-det{display:flex}
+  #view.mailv .ml-back{display:inline-flex}
+  #view.mailv .ml-hr>.tabbar>button{padding:0 10px}
+  #view.mailv .ml-hr>.tabbar>button>svg.ic{display:none}
+  #view.mailv .ml-head{flex-wrap:wrap}
+}
+
+/* ---------- Mail accounts (Settings) */
+.mailss .ml-fact{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mailss .ml-fact>.safe{font-size:12.5px}
+.mailss .ml-wrap{flex-wrap:wrap}
+.mailss .ml-mono{font-family:var(--mono);overflow-wrap:anywhere}
+.mailss .ml-code{font-size:26px;letter-spacing:.12em}
+
+@media (prefers-reduced-motion:reduce){
+  #view.mailv .nrow{transition:none}
+}
+/* Fall-backs: a browser without the blur, or an owner who asks for less transparency, gets solid parts at full contrast */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #view.mailv .ml-rd,#view.mailv .nrow{background:var(--surface)}
+}
+@media (prefers-reduced-transparency:reduce){
+  #view.mailv .ml-rd,#view.mailv .nrow{background:var(--surface)}
+  #view.mailv .ml-text,#view.mailv .ml-hr>.tabbar{background:var(--well)}
+}

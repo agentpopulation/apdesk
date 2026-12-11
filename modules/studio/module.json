@@ -1,0 +1,19 @@
+{
+  "id": "studio",
+  "number": 29,
+  "name": "Studio",
+  "description": "Build a small one-page website from a short brief, replay a saved question against two models side by side, and make pictures, picture edits, video, speech and music into your own folder, free paths first.",
+  "short": "Sites, pictures, video, speech and music, free first",
+  "sendsOut": { "line": "Briefs go to your model", "kind": "leaves", "items": ["your brief to the model that writes the page", "a saved question to the two models you pick", "your words, and a picture you drop in, to the media provider you pick; nothing leaves on a this-PC path", "a preview you let go online reaches the https addresses its page names", "a site you share at home, to devices on the network you pick"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "studio", "label": "Studio", "order": 113 }],
+  "pages": ["studio"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["site_build"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

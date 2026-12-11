@@ -1,0 +1,142 @@
+/* Module Store (Settings › Modules), template t4 (the board). Every rule sits under the store's own class inside the
+   Settings view (.view.stg .mst), or under .mst-dlg, the class the store gives its own dialog bodies, so nothing here
+   reaches the Settings frame, another section or another page. Colours from the tokens in app/ui/shell.css only; thin
+   glass inside the pane, no blur here. */
+.view.stg .mst{display:flex;flex-direction:column;gap:18px;min-width:0}
+.view.stg .mst [hidden]{display:none!important}
+.view.stg .mst-tab{display:flex;flex-direction:column;gap:18px;min-width:0}
+
+/* the head line: the tabs first (same place on both tabs), the open tab's actions on the right with their words; the
+   filter and find on the line under it, from the same left edge. Where the head line has no room for both, the actions
+   go under the tabs, from the same left edge (words kept); only at phone width do the quiet ones become round icons. */
+.view.stg .mst-bar{display:flex;flex-direction:column;gap:14px;min-width:0;container-type:inline-size;container-name:mstbar}
+.view.stg .mst-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;min-width:0}
+.view.stg .mst-head>.tabbar{margin:0}
+.view.stg .mst-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;min-width:0}
+.view.stg .mst-act{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.view.stg .mst-act .mst-act{margin-left:0}
+.view.stg .mst-act .btn.quiet{background:var(--g-thin);box-shadow:var(--g-thin-rim);color:var(--fg)}
+.view.stg .mst-act:empty{display:none}
+@container mstbar (max-width:760px){.view.stg .mst-head>.mst-act{margin-left:0}}
+.view.stg .mst .seg{flex:none}
+.view.stg .mst-find{display:flex;align-items:center;gap:8px;flex:1 1 220px;max-width:360px;min-width:150px;height:40px;padding:0 14px;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim);color:var(--faint);cursor:text}
+.view.stg .mst-find svg.ic{width:17px;height:17px;flex:none}
+.view.stg .mst-find input{flex:1;min-width:0;width:100%;max-width:none;height:100%;min-height:0;padding:0;border:0;background:none;box-shadow:none;font-size:14px;color:var(--fg)}
+.view.stg .mst-find input:focus{outline:none}
+.view.stg .mst-find:focus-within{box-shadow:var(--g-well-rim),0 0 0 2px var(--brand)}
+
+/* lines that stay in sight: what leaves the PC, who approves; the full words behind the "i" */
+.view.stg .mst-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;min-width:0}
+.view.stg .mst-said{margin:-8px 0 0;font-size:13px;color:var(--dim)}
+.view.stg .mst-said:empty{display:none}
+
+/* status tiles: icon left, value and label beside it, one baseline */
+.view.stg .mst-tiles{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.view.stg .mst-tiles:empty{display:none}
+.view.stg .mst-tiles .vtile{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:14px;row-gap:2px;min-height:0;padding:16px 18px;border-radius:22px}
+.view.stg .mst-tiles .vtile>.ti{grid-row:1/3;margin:0;width:44px;height:44px;border-radius:14px}
+.view.stg .mst-tiles .vtile .val{margin:0;font-size:26px;align-self:end}
+.view.stg .mst-tiles .vtile .lab{font-size:13.5px;align-self:start}
+
+/* groups: a slim heading with its count and its "i"; the board of cards under it */
+.view.stg .mst-groups{display:flex;flex-direction:column;gap:22px;min-width:0}
+.view.stg .mst-grp{display:flex;flex-direction:column;gap:12px;min-width:0}
+.view.stg .mst-gh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-width:0}
+.view.stg .mst-gh h3{margin:0;font-size:16px;line-height:1.3}
+.view.stg .mst-gh>.ti{width:36px;height:36px;border-radius:12px}.view.stg .mst-gh>.ti svg.ic{width:19px;height:19px}
+.view.stg .mst-gh>.btn{margin-left:auto}
+.view.stg .mst-n{display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 8px;border-radius:999px;font-size:12.5px;font-weight:500;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.stg .mst-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;align-items:stretch}
+
+/* a card (kit.modCard): icon tile, its "i" and its switch (or Core) on top, the name, one line of at most 10 words, then
+   one status and at most one mark in the foot */
+.view.stg .mst-c{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:148px;padding:16px 16px 14px 18px;border-radius:22px;background:var(--g-thin);box-shadow:var(--g-thin-rim);transition:box-shadow var(--t) ease}
+.view.stg .mst-c.flash{box-shadow:var(--g-thin-rim),0 0 0 2px var(--brand)}
+.view.stg .mst-c.sheet-on{box-shadow:var(--g-thin-rim),inset 0 0 0 1.5px color-mix(in srgb,var(--brand) 55%,transparent)}
+.view.stg .mst-top{display:flex;align-items:center;gap:8px;min-height:42px}
+.view.stg .mst-top>.ti{width:42px;height:42px;border-radius:14px}
+.view.stg .mst-c.off .mst-top>.ti{color:var(--faint);background:var(--g-well)}
+.view.stg .mst-top>.chip{flex:none}
+.view.stg .mst-nm{margin:2px 0 0;font-size:16px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
+.view.stg .mst-c .sg-short{margin:-2px 0 0}
+.view.stg .mst-c .safe{font-size:12.5px;overflow-wrap:anywhere}
+.view.stg .mst-c .sg-foot>.chip{flex:none;max-width:100%;white-space:normal}
+.view.stg .mst-need{color:var(--dim)}
+.view.stg .mst-why{margin:0;font-size:13px;color:var(--dim)}
+.view.stg .mst-fact{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim)}
+.view.stg .mst-fact svg.ic{width:15px;height:15px;color:var(--faint)}
+
+/* a skill: one row-shaped card, the "i" on the same line as its name (no empty band); a source's few skills share the
+   whole width of the list */
+.view.stg .mst-cards.mst-skc{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.view.stg .mst-c.mst-sk{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:0;padding:10px 12px 10px 10px}
+.view.stg .mst-sk>.ti{width:38px;height:38px;border-radius:12px}.view.stg .mst-sk>.ti svg.ic{width:19px;height:19px}
+.view.stg .mst-sk>.mst-nm{flex:1 1 120px;margin:0;font-size:15px}
+.view.stg .mst-sk>.chip{flex:none}
+
+.view.stg .mst details>summary{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px 0 8px;border-radius:999px;font-size:12.5px;color:var(--dim);cursor:pointer;list-style:none;user-select:none}
+.view.stg .mst details>summary::-webkit-details-marker{display:none}
+.view.stg .mst details>summary svg.ic{width:15px;height:15px}
+.view.stg .mst details>summary:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.view.stg .mst details>summary:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.view.stg .mst details[open]>summary{color:var(--brand-ink)}
+.view.stg .mst-fine{font-size:12.5px;color:var(--faint);overflow-wrap:anywhere}
+.view.stg .mst-none{margin:0;font-size:13.5px;color:var(--dim)}
+.view.stg .mst-err{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13px;color:var(--slow)}
+.view.stg .mst-err svg.ic{width:16px;height:16px;flex:none;margin-top:1px}
+.view.stg .mst .empty{padding:24px 12px}
+
+/* rows: your requests, the skills added from the lists */
+.view.stg .mst-req{display:flex;flex-direction:column;gap:10px;min-width:0}
+.view.stg .mst-req:empty{display:none}
+.view.stg .mst-rows{display:flex;flex-direction:column;gap:6px}
+.view.stg .mst-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:56px;padding:8px 12px 8px 8px;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.view.stg .mst-row>.ti{width:38px;height:38px;border-radius:12px}.view.stg .mst-row>.ti svg.ic{width:19px;height:19px}
+.view.stg .mst-rn{display:flex;flex-direction:column;gap:2px;flex:1 1 200px;min-width:0}
+.view.stg .mst-rn .nm{font-size:14.5px;overflow-wrap:anywhere}
+
+/* community sources: a card with its switch; the report behind a fold */
+.view.stg .mst-com{display:flex;flex-direction:column;gap:8px;padding:14px 18px;border-radius:22px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.view.stg .mst-com .mst-gh .grow{flex:1}
+.view.stg .mst details.mst-warn>summary,.view.stg .mst details.mst-warn[open]>summary{color:var(--slow)}
+.view.stg .mst-warn>p{margin:6px 0 0;line-height:1.45}
+.view.stg .mst-addsrc{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.view.stg .mst-addsrc>input{flex:1 1 260px;min-width:0}
+
+/* the store's dialogs: tidy rows, the caution in full, a well for the file */
+.mst-dlg .safe{font-size:13.5px}
+.mst-dlg>p.sub{margin:0;line-height:1.5}
+.mst-file{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:12px 14px;border-radius:14px;background:var(--g-well);box-shadow:var(--g-well-rim);font-size:14px;color:var(--fg);cursor:pointer}
+.mst-file:hover{box-shadow:var(--g-well-rim),0 0 0 1px var(--brand)}
+.mst-file:focus-within{box-shadow:var(--g-well-rim),0 0 0 2px var(--brand)}
+.mst-file svg.ic{width:19px;height:19px;color:var(--brand-ink);flex:none}
+.mst-file svg.ic:last-of-type{color:var(--faint)}
+.mst-file .mst-fname{flex:1;min-width:0;overflow-wrap:anywhere}
+.mst-dlg .mst-choice{flex:1 1 240px;display:flex;flex-direction:column;gap:10px;border-radius:18px;padding:16px}
+.mst-dlg .mst-ch{display:flex;align-items:center;gap:10px}.mst-dlg .mst-ch h3{margin:0}
+.mst-dlg .mst-ch .ti{width:38px;height:38px;border-radius:12px}.mst-dlg .mst-ch .ti svg.ic{width:19px;height:19px}
+.mst-dlg .mst-choice>.btn{align-self:flex-start}
+
+/* phone: what a finger presses is 36 px or more */
+@media (max-width:560px){
+  .view.stg .mst-find{max-width:none;flex:1 1 100%}
+  .view.stg .mst-act{margin-left:0}
+  .view.stg .mst .hint,.view.stg .mst .hint.ico{width:36px;height:36px;min-width:36px}
+  .view.stg .mst details>summary{min-height:36px}
+  .view.stg .mst-act .btn.quiet{width:40px;padding:0;justify-content:center;background:var(--g-thin);box-shadow:var(--g-thin-rim);color:var(--fg)}
+  .view.stg .mst-act .btn.quiet>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .view.stg .mst-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .view.stg .mst-tiles .vtile{padding:12px;column-gap:10px}
+  .view.stg .mst-tiles .vtile>.ti{width:36px;height:36px}
+  .view.stg .mst-tiles .vtile .val{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){.view.stg .mst-c{transition:none}}
+/* the open sheet sits on the page (outside the view): only the link the Store puts in it */
+.dsheet .mst-src{display:inline-flex;align-items:center;gap:6px;color:var(--brand-ink);text-decoration:none}
+.dsheet .mst-src:hover{text-decoration:underline}
+.dsheet .mst-src svg.ic{width:15px;height:15px}
+.dsheet .mst-out{display:flex;align-items:flex-start;gap:8px;min-width:0;color:var(--fg)}
+.dsheet .mst-out svg.ic{width:16px;height:16px;flex:none;margin-top:2px;color:var(--slow)}
+.dsheet .mst-out ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;min-width:0;line-height:1.4;overflow-wrap:anywhere}
+.dsheet a.btn.mst-go{text-decoration:none}
+@media (prefers-reduced-transparency:reduce){.view.stg .mst-c,.view.stg .mst-row,.view.stg .mst-com{background:var(--surface)}}

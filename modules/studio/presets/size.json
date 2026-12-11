@@ -1,0 +1,11 @@
+{
+  "note": "Sizes for a picture; seconds for a clip or a tune. 'size' goes to the provider as width x height.",
+  "items": [
+    { "id": "size-square", "name": "Square", "sign": "grid", "kinds": ["picture"], "size": "1024x1024" },
+    { "id": "size-wide", "name": "Landscape", "sign": "monitor", "kinds": ["picture"], "size": "1344x768" },
+    { "id": "size-tall", "name": "Tall", "sign": "phone", "kinds": ["picture"], "size": "768x1344" },
+    { "id": "len-short", "name": "5 s", "sign": "clock", "kinds": ["video", "music"], "seconds": 5 },
+    { "id": "len-mid", "name": "10 s", "sign": "clock", "kinds": ["video", "music"], "seconds": 10 },
+    { "id": "len-long", "name": "30 s", "sign": "clock", "kinds": ["music"], "seconds": 30 }
+  ]
+}

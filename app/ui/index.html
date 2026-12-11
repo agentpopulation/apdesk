@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apd-session" content="__APD_SESSION__">
+<meta name="apd-version" content="__APD_VERSION__">
+<title>AP Desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='.5' y='.5' width='63' height='63' rx='14.5' fill='%230b1020'/%3E%3Cg transform='translate(9.5 10) scale(0.7)' fill='none' stroke='%23f8fafc' stroke-width='5'%3E%3Ccircle cx='18' cy='24' r='10.5'/%3E%3Crect x='35.5' y='13.5' width='21' height='21' rx='6'/%3E%3C/g%3E%3Ccircle cx='32' cy='45' r='3.85' fill='%2338bdf8'/%3E%3C/svg%3E">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1120">
+<link rel="preload" href="/vendor/fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/SpaceGrotesk-var.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/ui/boot.js"></script>
+<link rel="stylesheet" href="/ui/shell.css">
+</head>
+<body>
+<div class="win" id="win">
+  <div class="bar">
+    <div><button class="home" id="home" aria-label="Home" title="Home"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 7.5 8 2.5l6 5V14H9.8v-4H6.2v4H2z"/></svg></button><span class="name">AP Desk</span></div>
+    <nav class="menu" id="menu" aria-label="Places"></nav>
+    <div><button class="ico wait" id="waiting" hidden title="Waiting for you"></button><button class="ico" id="upd" hidden></button><button class="ico" id="trk"></button><button class="ico" id="dl" hidden></button><button class="ico" id="doc" hidden></button><button class="ico" id="net"></button><button class="who" id="who" hidden aria-haspopup="dialog" aria-label="People"></button><button class="ico" id="theme"></button><button class="panic" id="panic" title="Stop everything now">Panic</button></div>
+  </div>
+  <div class="pane" id="pane">
+    <section class="view" id="view"></section>
+    <div class="pop" id="pop" hidden></div>
+    <div class="halt" id="halt" hidden><div class="card"><b>Everything is stopped</b><span>All agents, jobs and browsers have halted. Nothing runs until you say so.</span><button class="btn" id="resume">Resume</button></div></div>
+    <div class="modal" id="modal" hidden></div>
+  </div>
+  <button class="foot" id="foot" type="button"><span class="now"><span class="fdot" aria-hidden="true"></span><span id="foot-now">Ready</span></span><span class="fjobs" id="foot-jobs"></span><span class="fver" id="foot-ver"></span></button>
+  <div class="onb" id="onb" hidden><div class="card"><div><h2>What do you mainly use the desk for?</h2><p class="sub">This only arranges the desk for you. You can change it or switch everything on in Settings.</p></div><div class="roles" id="roles"></div><div class="row"><span class="grow"></span><button class="btn ghost" id="onb-skip">Skip, show everything</button></div></div></div>
+</div>
+<div class="chooser" id="chooser" hidden></div>
+<div class="toasts" id="toasts"></div>
+<script type="module" src="/ui/shell.js"></script>
+</body>
+</html>

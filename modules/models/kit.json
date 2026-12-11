@@ -1,0 +1,36 @@
+{
+  "note": "Your kit (SIGNALS.md section 7): the needs every role sees, the order and the pre-ticked picks per role, and the marks the kit draws. No number here is new: the picks, sizes and fit come from categories.json, local-engine.json and hardware.js.",
+  "needs": [
+    { "id": "chat", "name": "Chat", "icon": "chat", "engine": true, "covers": "free-api" },
+    { "id": "documents", "name": "Documents", "icon": "doc", "parts": [
+      { "id": "text", "name": "Text and PDF", "short": "Text, PDF", "covers": "built-in", "builtIn": "the desk's own text and PDF reader (modules/files/pdf-text.js, convert.js)", "readyWith": "files" },
+      { "id": "scans", "name": "Scans", "kinds": ["ocr"], "covers": null, "mark": ["asks", "Online reading only if you choose"] },
+      { "id": "search", "name": "File search", "kinds": ["embeddings"], "covers": "built-in", "builtIn": "the desk's own word search in your files (modules/files/knowledge.js)" } ] },
+    { "id": "research", "name": "Research", "icon": "research", "kinds": [], "covers": "built-in", "mark": ["leaves", "Sends search words out"], "check": "doctor.search" },
+    { "id": "online", "name": "Online", "icon": "key", "providers": ["openrouter", "gemini", "groq"] },
+    { "id": "tables", "name": "Tables", "icon": "table", "kinds": ["data"], "covers": "free-api" },
+    { "id": "writing", "name": "Writing", "icon": "pen", "kinds": ["writing"], "covers": "free-api" },
+    { "id": "voice", "name": "Voice", "icon": "mic", "parts": [
+      { "id": "listen", "name": "Speech to text", "short": "Speech", "kinds": ["speech"], "covers": "built-in" },
+      { "id": "speak", "name": "Reading aloud", "short": "Read aloud", "kinds": ["voices"], "covers": "built-in" } ], "covers": "built-in", "mark": ["leaves", "Browser may send sound out"] },
+    { "id": "code", "name": "Code", "icon": "code", "kinds": ["coding"], "covers": "free-api" }
+  ],
+  "roles": {
+    "business":     { "for": "a small business", "on": ["chat", "documents", "research", "online", "tables"],  "optional": ["writing", "voice", "code"], "tick": ["chat"] },
+    "sales":        { "for": "sales",            "on": ["chat", "research", "online", "tables", "documents"],  "optional": ["writing", "voice", "code"], "tick": ["chat"] },
+    "entrepreneur": { "for": "an entrepreneur",  "on": ["chat", "research", "documents", "online", "writing"], "optional": ["tables", "voice", "code"], "tick": ["chat"] },
+    "host":         { "for": "a host",           "on": ["chat", "online", "writing", "documents", "research"], "optional": ["tables", "voice", "code"], "tick": ["chat"] },
+    "educator":     { "for": "teaching",         "on": ["chat", "research", "documents", "writing", "online"], "optional": ["tables", "voice", "code"], "tick": ["chat"] },
+    "student":      { "for": "study",            "on": ["chat", "research", "documents", "online", "writing"], "optional": ["tables", "voice", "code"], "tick": ["chat"] },
+    "none":         { "for": null,               "on": ["chat", "documents", "research", "online"],            "optional": ["tables", "writing", "voice", "code"], "tick": ["chat"] }
+  },
+  "providers": {
+    "openrouter": { "mark": "May keep prompts · No customer data" },
+    "gemini": { "mark": "Trains on free use" },
+    "groq": { "mark": "Logs up to 30 days" }
+  },
+  "providersNote": "The marks are the words written in words.mjs (rows 66, 69, 105). Where a free plan is not offered is in app/core/providers.json plans.free.notOfferedIn (\"EEA\" opened out by app/core/provider-plans.js); which kinds show no minutes is categories.json \"timed\"; a by-hand file's display name is its \"name\" there.",
+  "hints": {
+    "recommended": "Fits this PC by the desk's rule: room in memory and an answer within 5 minutes."
+  }
+}

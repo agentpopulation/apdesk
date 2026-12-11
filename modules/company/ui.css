@@ -1,0 +1,183 @@
+/* Your company (template t3, list + detail): the head (title and one sub-line), two status tiles, then the five steps as
+   rows on the left and the open step on the right. The head, the tiles, the list and the detail share one grid: one
+   column, at most 1480 wide, so at 1920 nothing stretches and every part keeps the same edges. Below 760 the rows become
+   a row of numbered capsules above the step, each with its status dot; the open one and a waiting one keep their word. Every rule sits under #view.cov (the page adds the class to its view), so nothing here reaches
+   another page. Colours come from the tokens in app/ui/shell.css only. Thin glass inside the pane; nothing here blurs. */
+#view.cov{display:grid;grid-template-columns:minmax(0,1480px);grid-template-rows:auto auto minmax(0,1fr);gap:16px;height:100%;min-height:0;overflow:hidden;container:company/inline-size}
+#view.cov [hidden]{display:none!important}
+
+/* ---------- head: title and sub-line */
+#view.cov .co-head{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}
+#view.cov .co-head>.phead{flex:1 1 auto;min-width:0}
+
+/* ---------- tiles: icon, value and label in one compact block, so the steps keep the height */
+#view.cov .co-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#view.cov .co-tiles .vtile{min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:2px;align-items:center;padding:12px 18px;border-radius:20px}
+#view.cov .co-tiles .vtile>.ti{grid-row:1/3;margin:0}
+#view.cov .co-tiles .vtile .val{margin:0;font-size:24px;align-self:end}
+#view.cov .co-tiles .vtile .lab{align-self:start;font-size:13.5px;line-height:1.25}
+
+/* ---------- the two columns: the steps and the open step; each scrolls on its own */
+#view.cov .co-two{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);column-gap:20px;min-height:0}
+#view.cov .co-list{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;padding:2px}
+#view.cov .co-pick{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px 8px 10px;border:0;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim);color:var(--fg);font:inherit;text-align:left;cursor:pointer;transition:background var(--t) ease}
+#view.cov .co-pick:hover{background:var(--g-sel)}
+#view.cov .co-pick[aria-current]{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,transparent)}
+#view.cov .co-pick:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.cov .co-num{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;font-family:var(--display);font-weight:500;font-size:15px;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.cov .co-num svg.ic{width:17px;height:17px}
+#view.cov .co-pick.done .co-num{color:var(--live)}
+#view.cov .co-pick[aria-current] .co-num{color:var(--brand-ink);background:var(--g-sel)}
+#view.cov .co-nm{flex:1;min-width:0;font-size:14.5px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+#view.cov .co-pick>.chip{flex:none}
+#view.cov .co-dot{display:none;width:8px;height:8px;border-radius:99px;flex:none;background:var(--faint)}
+#view.cov .co-pick.now .co-dot{background:var(--brand)}
+#view.cov .co-pick.run .co-dot{background:var(--info)}
+#view.cov .co-pick.fail .co-dot{background:var(--fail)}
+#view.cov .co-det{min-width:0;min-height:0;overflow:auto;padding:2px 4px 24px 22px;border-left:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+
+/* ---------- a step: heading, the lines in sight, form rows, the one tinted action, what happened, findings */
+#view.cov .co-step{display:flex;flex-direction:column;gap:16px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+#view.cov .co-dh{display:flex;align-items:center;gap:12px;min-width:0}
+#view.cov .co-dh>h3{margin:0;min-width:0;font-size:24px;line-height:1.15;letter-spacing:-.02em}
+#view.cov .co-num.big{width:40px;height:40px;border-radius:13px;font-size:18px;color:var(--brand-ink);background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft)}
+#view.cov .co-lines{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
+/* step 1: the three fields side by side in one thin-glass card, as wide as the rows of the other steps */
+#view.cov .co-form{display:flex;flex-direction:column;gap:18px;padding:20px 22px 22px;border-radius:22px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px 18px}
+#view.cov .co-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#view.cov .co-fl{display:flex;align-items:center;gap:6px;min-height:24px}
+#view.cov .co-fl>label{font-size:13.5px;color:var(--dim)}
+#view.cov .co-field>input[type="text"],#view.cov .co-field>select{width:100%;min-width:0}
+/* step 2: who writes the market lines, one row with the same edges as the rows below it */
+#view.cov .co-market{display:flex;flex-direction:column;gap:8px}
+#view.cov .co-mk{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-height:44px;padding:6px 8px 6px 8px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-mk>.t{font-size:14.5px;font-weight:500}
+#view.cov .co-mk>select{flex:0 1 auto;width:auto;max-width:100%;min-width:0}
+#view.cov .co-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#view.cov .co-check{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim)}
+#view.cov .co-check>input[type="checkbox"]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brand)}
+#view.cov .co-check>label{cursor:pointer}
+#view.cov .co-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:10px 14px;border-radius:16px;font-size:13.5px;color:var(--fg);background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.cov .co-note>svg.ic{width:18px;height:18px;flex:none;color:var(--dim)}
+#view.cov .co-note.warn{background:var(--slow-soft);box-shadow:none}
+#view.cov .co-note.warn>svg.ic{color:var(--slow)}
+#view.cov .co-note>span{flex:1 1 260px;min-width:0}
+#view.cov .co-done{display:flex;align-items:center;gap:8px;margin:0;font-size:13.5px;color:var(--live)}
+#view.cov .co-done>svg.ic{width:16px;height:16px}
+
+/* the parts of a look-up, and the files: one row each, a name, what happened when it matters, one status */
+#view.cov .co-plan,#view.cov .co-run{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#view.cov .co-st{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-height:48px;padding:6px 12px 6px 8px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-si{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.cov .co-si svg.ic{width:16px;height:16px}
+#view.cov .co-st[data-status="done"] .co-si{color:var(--live)}
+#view.cov .co-st[data-status="running"] .co-si,#view.cov .co-st[data-status="reading"] .co-si{color:var(--info)}
+#view.cov .co-st[data-status="failed"] .co-si{color:var(--fail)}
+#view.cov .co-st[data-status="local_failed"] .co-si{color:var(--slow)}
+#view.cov .co-st>.t{font-size:14.5px;font-weight:500;min-width:0;overflow-wrap:anywhere}
+#view.cov .co-st>.s{flex:1 1 260px;min-width:0;font-size:13px;line-height:1.4;color:var(--dim)}
+#view.cov .co-st>.chip{flex:none;margin-left:auto}
+#view.cov .co-sum{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:48px;padding:6px 12px 6px 8px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-sum>.co-si{color:var(--live)}
+#view.cov .co-sum>.t{font-size:14.5px;font-weight:500;margin-right:4px}
+#view.cov .co-part>svg.ic{color:var(--live)}
+
+/* ---------- findings: a slim heading with its count, then a row each */
+#view.cov .co-group,#view.cov .co-sites{display:flex;flex-direction:column;gap:6px}
+#view.cov .co-gh{display:flex;align-items:center;gap:8px;min-height:30px;flex-wrap:wrap}
+#view.cov .co-gh>.co-unchecked{margin-left:4px}
+#view.cov .co-gh h4{margin:0;font-family:inherit;font-size:13px;font-weight:500;letter-spacing:.01em;color:var(--faint)}
+#view.cov .co-gh label{cursor:pointer}
+#view.cov .co-n{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+#view.cov .co-f{display:flex;align-items:center;gap:8px 14px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#view.cov .co-claim{font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+#view.cov .co-src{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+#view.cov .co-src:empty{display:none}
+#view.cov .co-src>.chip{height:24px;padding:0 9px}
+#view.cov .co-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:24px;padding:0 10px 0 4px;border-radius:99px;font-size:12.5px;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim);text-decoration:none;overflow-wrap:anywhere}
+#view.cov .co-chip>svg.ic{width:14px;height:14px;margin-left:4px;flex:none}
+#view.cov a.co-chip:hover{color:var(--brand-ink)}
+#view.cov a.co-chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.cov .co-sn{min-width:18px;height:18px;padding:0 4px;border-radius:99px;display:grid;place-items:center;font-size:11.5px;font-weight:500;color:var(--brand-ink);background:var(--brand-soft)}
+#view.cov .co-unchecked,#view.cov .co-warn,#view.cov .co-qo{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.35;color:var(--faint)}
+#view.cov .co-unchecked>svg.ic,#view.cov .co-warn>svg.ic,#view.cov .co-qo>svg.ic{width:14px;height:14px;flex:none}
+#view.cov .co-warn{color:var(--slow)}
+#view.cov .co-why{font-size:12.5px;color:var(--faint)}
+#view.cov .co-acts{display:flex;align-items:center;gap:4px;flex:none}
+#view.cov .co-block{white-space:pre-wrap;max-height:200px;overflow:auto;padding:8px 10px;border-radius:12px;font-size:13.5px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+
+/* ---------- step 4: the two prompts side by side, the paste box */
+#view.cov .co-pboxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+#view.cov .co-pbox{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px 14px;border-radius:20px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-pbox h4{color:var(--fg);font-size:14.5px}
+/* whole lines only: five lines and the top padding; no bottom padding, so the next line is never half drawn in it */
+#view.cov textarea.co-prompt{box-sizing:border-box;width:100%;min-height:0;height:calc(5lh + 10px);padding:8px 12px 0;font-size:13px;line-height:1.5;resize:vertical}
+#view.cov textarea.co-paste{width:100%;min-height:130px}
+
+/* ---------- step 5: the company file as a thin-glass document card in the same column */
+#view.cov .co-doc{display:flex;flex-direction:column;gap:14px;padding:18px 20px 20px;border-radius:22px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.cov .co-dochead{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+#view.cov .co-docic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none;color:var(--brand-ink);background:var(--brand-soft)}
+#view.cov .co-docic svg.ic{width:22px;height:22px}
+#view.cov .co-docw{display:flex;flex-direction:column;gap:2px;min-width:0}
+#view.cov .co-path{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
+#view.cov .co-docst{font-size:13px;color:var(--dim)}
+#view.cov .co-docst.bad{color:var(--slow)}
+#view.cov .co-doc .co-f{padding:10px 0 4px;border-radius:0;background:none;box-shadow:none;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+#view.cov .co-doc>.empty{padding:16px 8px 8px}
+
+/* ---------- a narrow pane: one column; the steps become a row of numbered capsules above the open step */
+/* a middle pane keeps the slim list with its status words; only below 760 do the rows become capsules */
+@container company (max-width:1000px){
+  #view.cov .co-two{grid-template-columns:minmax(200px,240px) minmax(0,1fr);column-gap:16px}
+  #view.cov .co-pick{gap:10px;padding:8px 10px 8px 8px}
+  #view.cov .co-det{padding-left:16px}
+}
+@container company (max-width:760px){
+  #view.cov .co-two{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;row-gap:16px;overflow:auto}
+  #view.cov .co-list{flex-direction:row;flex-wrap:wrap;overflow:visible}
+  #view.cov .co-pick{width:auto;min-height:44px;padding:5px 12px 5px 5px;border-radius:999px;gap:8px}
+  #view.cov .co-num{border-radius:999px}
+  #view.cov .co-pick>.chip{display:none}
+  #view.cov .co-pick[aria-current]>.chip,#view.cov .co-pick.wait>.chip{display:inline-flex}
+  #view.cov .co-pick.now:not([aria-current]) .co-dot,#view.cov .co-pick.run:not([aria-current]) .co-dot,#view.cov .co-pick.off:not([aria-current]) .co-dot,#view.cov .co-pick.fail:not([aria-current]) .co-dot{display:inline-block}
+  #view.cov .co-pick.wait .co-num{color:var(--slow);background:var(--slow-soft);box-shadow:none}
+  #view.cov .co-pick.run .co-num{color:var(--info);background:var(--info-soft);box-shadow:none}
+  #view.cov .co-pick.fail .co-num{color:var(--fail);background:var(--stop-soft);box-shadow:none}
+  #view.cov .co-det{overflow:visible;padding:2px 2px 24px;border-left:0}
+}
+@container company (max-width:560px){
+  #view.cov .ptitle{font-size:30px}
+  #view.cov .co-tiles{gap:8px}
+  #view.cov .co-tiles .vtile{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;padding:10px 12px;row-gap:4px}
+  #view.cov .co-tiles .vtile>.ti{grid-row:auto;width:32px;height:32px;border-radius:10px}
+  #view.cov .co-tiles .vtile>.ti svg.ic{width:18px;height:18px}
+  #view.cov .co-tiles .vtile .val{font-size:20px}
+  #view.cov .co-tiles .vtile .lab{font-size:12.5px}
+  #view.cov .co-list{gap:6px}
+  #view.cov .co-pick{padding:4px;flex:0 0 auto;gap:6px}
+  #view.cov .co-pick[aria-current],#view.cov .co-pick.wait,#view.cov .co-pick.now,#view.cov .co-pick.run,#view.cov .co-pick.off,#view.cov .co-pick.fail{padding-right:10px}
+  #view.cov .co-nm{display:none}
+  #view.cov .co-form{padding:16px}
+  #view.cov .co-mk>select{flex:1 1 100%}
+  #view.cov .co-dh>h3{font-size:21px}
+  #view.cov .co-f{flex-wrap:wrap;padding-left:12px}
+  #view.cov .co-st>.s{flex-basis:100%}
+  #view.cov .btn:has(>.co-bl){width:40px;min-width:40px;padding:0;gap:0;justify-content:center}
+  #view.cov .co-bl{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #view.cov .co-pick{transition:none}
+}
+/* Fall-backs: a browser without the blur, or an owner who asks for less transparency, gets solid rows at full contrast */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #view.cov .co-pick,#view.cov .co-st,#view.cov .co-sum,#view.cov .co-f,#view.cov .co-pbox,#view.cov .co-doc,#view.cov .co-form,#view.cov .co-mk{background:var(--surface)}
+  #view.cov .co-pick[aria-current]{background:var(--brand-soft)}
+}
+@media (prefers-reduced-transparency:reduce){
+  #view.cov .co-pick,#view.cov .co-st,#view.cov .co-sum,#view.cov .co-f,#view.cov .co-pbox,#view.cov .co-doc,#view.cov .co-form,#view.cov .co-mk{background:var(--surface)}
+  #view.cov .co-pick[aria-current]{background:var(--brand-soft)}
+  #view.cov .co-doc .co-f{background:none}
+}

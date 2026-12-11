@@ -1,0 +1,35 @@
+/* Studio › Picture, Video, Speech, Music, Gallery (ui-make.js). Colours only from the desk's tokens. */
+.mk-cols{align-items:start}
+.mk-make{display:flex;flex-direction:column;gap:12px;min-width:0}
+.mk-chips{gap:8px}
+.mk-chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mk-gsign{display:inline-flex;color:var(--dim);width:22px;justify-content:center}
+.mk-pre{cursor:pointer;border:1px solid var(--line);font-weight:400}
+.mk-pre[aria-pressed="true"]{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--fg)}
+.mk-drop{display:flex;align-items:center;gap:10px;padding:14px;border:1px dashed var(--line);border-radius:var(--r-s);cursor:pointer;color:var(--dim)}
+.mk-drop.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.mk-tick{gap:8px;align-items:center}
+.mk-fix{gap:8px;align-items:flex-start}
+.mk-addr{min-width:0;flex:1}
+.mk-path select{flex:1;min-width:0}
+.mk-press{gap:10px;flex-wrap:wrap;align-items:center}
+.mk-where{min-width:0}
+.mk-quiet{margin:0}
+.mk-thumb{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:var(--r-s);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.mk-drop .mk-thumb{width:72px;height:72px;flex:none}
+.mk-thumb.sm{width:44px;height:44px;flex:none}
+.mk-sign{display:inline-flex;align-items:center;justify-content:center;color:var(--dim)}
+.mk-audio{width:100%}
+.mk-side{min-width:0}
+.mk-jobs{gap:8px}
+.mk-job{display:flex;gap:10px;align-items:center;min-width:0}
+.mk-job-t{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.mk-job-m{gap:6px;flex-wrap:wrap}
+.mk-words{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mk-why{white-space:normal}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:10px}
+.mk-item{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mk-item figcaption{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mk-ksign{display:inline-flex;vertical-align:middle;margin-right:6px;color:var(--dim)}
+.mk-item-m{gap:4px}
+@media (max-width:640px){.mk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mk-chiprow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mk-pre{flex:none}}

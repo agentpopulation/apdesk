@@ -1,0 +1,4 @@
+// Applies the saved theme before first paint. The server setting is the truth; this copy only avoids a flash.
+try { var t = localStorage.getItem('apd-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; else document.documentElement.dataset.theme = 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
+// The window colour (theme-color) follows the desk's own theme, whatever the system's is.
+try { var paint = function () { var c = document.documentElement.dataset.theme === 'dark' ? '#0b1120' : '#f8fafc'; var m = document.querySelectorAll('meta[name="theme-color"]'); for (var i = 0; i < m.length; i++) m[i].setAttribute('content', c); }; paint(); new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) {}

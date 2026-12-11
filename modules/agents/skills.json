@@ -1,0 +1,376 @@
+{
+ "note": "Skill texts and role packs, kept as data. Skills are text only; the desk never runs anything bundled with a skill.",
+ "skills": [
+  {
+   "id": "compare-before-buying",
+   "title": "Compare before buying",
+   "category": "Shopping",
+   "description": "Use when the owner is choosing between two or three products: lay out the differences that matter for their use.",
+   "body": "## Steps\n\n1. Ask what the product is for and the budget.\n2. Pick four to six points that matter for that use (for example battery, warranty, service centres nearby, running cost).\n3. Make a side-by-side table with sources.\n4. Give a one-line pick for their use, and the case for the other option.\n\n## Checks\n- Facts have sources\n- The pick matches the stated use and budget"
+  },
+  {
+   "id": "email-reply-draft",
+   "title": "Email reply draft",
+   "category": "Work",
+   "description": "Use when the owner wants to answer an email: draft a clear reply in their tone, short and polite.",
+   "body": "## Steps\n\n1. Read the email and find what the sender is asking for.\n2. Ask the owner for any fact you do not know; do not guess numbers or dates.\n3. Draft a reply: answer first, then details, then the next step.\n4. Keep it under 150 words unless the owner asks for more.\n5. Show the draft; the owner sends it.\n\n## Checks\n- Answers every question in the email\n- No made-up facts"
+  },
+  {
+   "id": "summarise-document",
+   "title": "Summarise a document",
+   "category": "Learning",
+   "description": "Use for a long document or article: a short summary, the key numbers, and what needs action.",
+   "body": "## Steps\n\n1. Read the document or page.\n2. Write a five-line summary.\n3. List the key numbers and dates.\n4. List anything that needs the owner to act, with deadlines.\n5. Name the source at the end.\n\n## Checks\n- Numbers are copied exactly\n- Source is named"
+  },
+  {
+   "id": "explain-simply",
+   "title": "Explain it simply",
+   "category": "Learning",
+   "description": "Use when the owner wants a topic explained in plain words, with one everyday example.",
+   "body": "## Steps\n\n1. Ask what they already know, if not clear.\n2. Explain in five short sentences or fewer, with no jargon.\n3. Give one everyday example from the owner's country.\n4. End with one question they can ask to go deeper.\n\n## Checks\n- No jargon left unexplained"
+  },
+  {
+   "id": "meeting-notes",
+   "title": "Meeting notes",
+   "category": "Work",
+   "description": "Use after a meeting or call: turn rough notes or a transcript into decisions, action items and a short summary.",
+   "body": "## Steps\n\n1. Read the rough notes or transcript.\n2. Write a three-line summary of what the meeting was about.\n3. List decisions made, one per line.\n4. List action items as: who, what, by when. Mark items with no owner or date.\n5. List open questions.\n6. Offer a short message version to share with attendees.\n\n## Checks\n- Every action item has an owner and a date, or is marked\n- Nothing is invented that was not in the notes"
+  },
+  {
+   "id": "weekly-review",
+   "title": "Weekly review",
+   "category": "Work",
+   "description": "Use at the end of a week: what moved, what slipped, and the top three for next week.",
+   "body": "## Steps\n\n1. Gather this week's finished tasks, notes and open items.\n2. List what moved forward and what slipped, with one reason each.\n3. Pick the top three things for next week.\n4. Note any date coming up next week that needs early work (filings, renewals, birthdays).\n\n## Checks\n- Top three are specific and doable"
+  },
+  {
+   "id": "customer-reply",
+   "title": "Customer message reply",
+   "category": "Business",
+   "description": "Use for a customer question or complaint: a calm reply that solves it or says what happens next.",
+   "body": "## Steps\n\n1. Read the message and find the actual problem.\n2. If it is a complaint, start by acknowledging it in one line.\n3. Give the fix or the next step with a time (for example, refund in 5-7 working days).\n4. Keep it short and plain. Offer a WhatsApp and an email version.\n5. Show the draft; the owner sends it.\n\n## Checks\n- Promises only what the owner can do\n- Polite even if the customer is not"
+  },
+  {
+   "id": "quotation-draft",
+   "title": "Quotation draft",
+   "category": "Business",
+   "description": "Use when a customer asks for a price: draft a clear quotation with items, tax and validity.",
+   "body": "## Steps\n\n1. Collect: customer name, items or services, quantity, rate, tax rate for each item (the tax the owner's country uses), delivery time and payment terms.\n2. Work out line totals, the tax (by the rules of the owner's country) and the grand total.\n3. Add validity (for example 15 days) and the business details the owner keeps on file.\n4. Write the quotation as a clean document in the workspace and show it to the owner.\n5. Do not send it; the owner sends it.\n\n## Checks\n- Totals and tax are worked out correctly\n- Money is in the owner's currency"
+  },
+  {
+   "id": "invoice-follow-up",
+   "title": "Invoice follow-up",
+   "category": "Business",
+   "description": "Use when a customer has not paid an invoice: list what is due, draft a polite reminder, and plan the next nudge.",
+   "body": "## Steps\n\n1. Ask for (or find) the invoice number, customer name, amount in the owner's currency, invoice date and due date.\n2. Work out how many days it is overdue today, in the owner's time zone.\n3. Pick the tone: 1-7 days late = friendly reminder; 8-30 days = firm reminder; over 30 days = final reminder that mentions next steps.\n4. Draft a short message: greeting, invoice number, amount, due date, how to pay (bank details, payment link or other way to pay the owner gave), and a thank-you.\n5. Offer a WhatsApp-length version (under 400 characters) and an email version.\n6. Suggest the date for the next follow-up if there is no reply.\n7. Show the drafts to the owner. Do not send anything yourself.\n\n## Checks\n- Amount and invoice number match the owner's records\n- No threats or rude words\n- Nothing is sent without the owner's OK"
+  },
+  {
+   "id": "daily-standup",
+   "title": "Daily standup",
+   "category": "Work",
+   "description": "Use each morning to prepare a short standup: done yesterday, plan for today, and blockers.",
+   "body": "## Steps\n\n1. Look at yesterday's finished tasks and notes.\n2. Write three short sections: Done, Today, Blocked.\n3. Keep each section to three bullets or fewer.\n4. For each blocker, name who could unblock it.\n\n## Checks\n- Fits on one phone screen"
+  },
+  {
+   "id": "cited-brief",
+   "title": "Cited brief",
+   "category": "Work",
+   "description": "Research a question and write a short brief with real source URLs.",
+   "body": "Research a question and write a short brief with real source URLs.\n\n## Steps\n\n1. Search allow-listed sources.\n2. Fetch only pages you will cite.\n3. Write brief.md with bullets and URLs you actually opened.\n\n## Output\n\nWrite a short proof note the owner can open. Prefer a file or ledger row over chat-only claims.\n\n## Fallback\n\nIf the network is off, use local knowledge files and say sources are local-only.\n\n## Rules\n\n1. Stay inside the agent allow-list.\n2. Never use spend or delete tools.\n3. Always ask before sending, paying, or deleting.\n5. English only in owner-facing text."
+  },
+  {
+   "id": "lead-qualify",
+   "title": "Lead qualify",
+   "category": "Work",
+   "description": "Score and summarise sales leads; never spam.",
+   "body": "Score and summarise sales leads; never spam.\n\n## Steps\n\n1. Collect lead facts from the sheet or notes.\n2. Score fit with the owner criteria from setup.\n3. Draft a short outreach only; stop before send.\n\n## Output\n\nWrite a short proof note the owner can open. Prefer a file or ledger row over chat-only claims.\n\n## Fallback\n\nIf the lead list is missing, ask for the sheet path.\n\n## Rules\n\n1. Stay inside the agent allow-list.\n2. Never use spend or delete tools.\n3. Always ask before sending, paying, or deleting.\n5. English only in owner-facing text."
+  },
+  {
+   "id": "code-small-tool",
+   "title": "Small code tool",
+   "category": "Work",
+   "description": "Build a tiny offline script or export helper in the workspace.",
+   "body": "Build a tiny offline script or export helper in the workspace.\n\n## Steps\n\n1. Clarify the input and output files.\n2. Write a small script with code.run only inside the sandbox.\n3. Show the result file path; never install packages unless approved.\n\n## Output\n\nWrite a short proof note the owner can open. Prefer a file or ledger row over chat-only claims.\n\n## Fallback\n\nIf the task needs network installs, stop and ask.\n\n## Rules\n\n1. Stay inside the agent allow-list.\n2. Never use spend or delete tools.\n3. Always ask before sending, paying, or deleting.\n5. English only in owner-facing text."
+  },
+  {
+   "id": "doc-filer",
+   "title": "Document filer",
+   "category": "Work",
+   "description": "Name, sort, and find documents in the agent workspace.",
+   "body": "Name, sort, and find documents in the agent workspace.\n\n## Steps\n\n1. Scan the inbox/docs folder for new files.\n2. Propose clear names and folders; never delete without ask.\n3. Write an index note with paths.\n\n## Output\n\nWrite a short proof note the owner can open. Prefer a file or ledger row over chat-only claims.\n\n## Fallback\n\nIf the folder is empty, ask which path to scan.\n\n## Rules\n\n1. Stay inside the agent allow-list.\n2. Never use spend or delete tools.\n3. Always ask before sending, paying, or deleting.\n5. English only in owner-facing text."
+  },
+  {
+   "id": "mail-triage",
+   "title": "Mail triage",
+   "category": "Work",
+   "description": "Sort inbox threads, draft replies, and flag what needs the owner.",
+   "body": "Sort inbox threads, draft replies, and flag what needs the owner.\n\n## Steps\n\n1. List unread or starred threads from the local mail store (or connected mailbox if allowed).\n2. Group by sender and urgency; draft short replies for routine asks.\n3. Stop before send; leave drafts for owner approval.\n\n## Output\n\nWrite a short proof note the owner can open. Prefer a file or ledger row over chat-only claims.\n\n## Fallback\n\nIf Gmail is not connected, read the local mail store only and say what is missing.\n\n## Rules\n\n1. Stay inside the agent allow-list.\n2. Never use spend or delete tools.\n3. Always ask before sending, paying, or deleting.\n5. English only in owner-facing text."
+  },
+  {
+   "id": "compare-sources",
+   "title": "Compare sources",
+   "category": "Research",
+   "description": "Contrast two authoritative pages; quote lightly and link both.",
+   "body": "Contrast two authoritative pages; quote lightly and link both.\n\n## Rules\n\n1. Never invent sources. Always include URLs you actually fetched or searched.\n2. Say \"not checked\" where the pages do not say it."
+  },
+  {
+   "id": "ai-where-it-helps",
+   "title": "Where AI helps here",
+   "category": "Advisors",
+   "description": "Use when the owner asks where agents or tools could save him time: list the jobs worth handing over, with the cost of checking them.",
+   "body": "## Steps\n\n1. Read what the owner sells (Settings, General) and the tasks and notes the desk holds.\n2. List the repeated jobs: replies, quotes, follow-ups, reports.\n3. For each, say what an agent would do, what the owner still checks, and the risk if it is wrong.\n4. Pick the one or two worth doing first and say why.\n5. End with proposals the owner can turn into tasks.\n\n## Checks\n- Every figure comes from a record or a page, or is marked not checked\n- Nothing is started or sent"
+  },
+  {
+   "id": "ai-risk-check",
+   "title": "AI risk check",
+   "category": "Advisors",
+   "description": "Use before the owner trusts an agent with a new job: what can go wrong, and what to approve by hand.",
+   "body": "## Steps\n\n1. Name the job and what the agent would touch (mail, files, money, customers).\n2. List what could go wrong in plain words.\n3. Say which steps must stay with the owner's approval.\n4. Say how the owner can see afterwards what was done.\n5. Propose a small first trial.\n\n## Checks\n- Nothing is switched on by this skill\n- Costs are not guessed: say not checked"
+  },
+  {
+   "id": "ai-tool-gaps",
+   "title": "Tool gaps",
+   "category": "Advisors",
+   "description": "Use to find what the desk lacks for the business: a missing module, key or connection.",
+   "body": "## Steps\n\n1. Read which modules and keys the desk has.\n2. Match them to what the business does every week.\n3. List what is missing and what it would unlock.\n4. Propose, in order, what to add first. The owner decides.\n\n## Checks\n- Only modules and keys that are actually there are named\n- No purchase is made"
+  },
+  {
+   "id": "product-offer-review",
+   "title": "Offer review",
+   "category": "Advisors",
+   "description": "Use to review what the business sells: what it is, who buys it, and what to change.",
+   "body": "## Steps\n\n1. Read what the owner sells and who buys it (Settings, General) and any notes or pages the desk holds.\n2. Say the offer in one line. If the desk does not know, write not checked and ask.\n3. List what buyers seem to want and what is unclear.\n4. Propose one change to the offer and one thing to test.\n\n## Checks\n- Every figure comes from a record or a page, or is marked not checked\n- Quoted words are marked as quotes"
+  },
+  {
+   "id": "product-customer-voice",
+   "title": "Customer voice",
+   "category": "Advisors",
+   "description": "Use to turn replies, reviews and notes into what customers actually say.",
+   "body": "## Steps\n\n1. Gather the replies, reviews and notes the desk holds.\n2. Group what people say into three to five themes.\n3. Quote one short line per theme, with where it came from.\n4. Say what each theme asks the owner to change.\n5. Mark any theme with fewer than three sources as thin.\n\n## Checks\n- Quotes are copied exactly\n- Nothing is made up to fill a theme"
+  },
+  {
+   "id": "product-next-three",
+   "title": "Next three changes",
+   "category": "Advisors",
+   "description": "Use to choose the next three changes to the product or service, smallest first.",
+   "body": "## Steps\n\n1. List the ideas the desk already holds.\n2. Score each by effort and by how many buyers it helps, in words not numbers.\n3. Pick three and put the smallest first.\n4. For each, write the first step as one line the owner can turn into a task.\n\n## Checks\n- Effort is an honest guess and says so\n- Each change has a first step"
+  },
+  {
+   "id": "sales-pipeline-review",
+   "title": "Pipeline review",
+   "category": "Advisors",
+   "description": "Use to review the leads and follow-ups the desk holds and say who to contact next.",
+   "body": "## Steps\n\n1. Read the leads, their status and the last contact.\n2. Count them by status. Say not checked for anything the desk does not hold.\n3. Name the leads that have gone quiet and the ones waiting on the owner.\n4. Propose the next five contacts and the reason for each.\n5. Offer to draft the messages. Nothing is sent without the owner's approval.\n\n## Checks\n- Every figure comes from a record or a page, or is marked not checked\n- Counts match the records"
+  },
+  {
+   "id": "sales-who-buys",
+   "title": "Who buys",
+   "category": "Advisors",
+   "description": "Use to describe the buyers the business should go after, from what the desk knows.",
+   "body": "## Steps\n\n1. Read what the owner sells and who buys it.\n2. Read the leads and customers the desk holds.\n3. Describe the buyer in three lines: who, what they need, how they decide.\n4. Say which kinds of lead do not fit and should be dropped.\n5. Propose where to find more of the ones that fit.\n\n## Checks\n- No buyer is invented\n- Sources for any claim are named"
+  },
+  {
+   "id": "sales-follow-up-plan",
+   "title": "Follow-up plan",
+   "category": "Advisors",
+   "description": "Use to plan the next two weeks of follow-ups.",
+   "body": "## Steps\n\n1. List open leads and when each was last contacted.\n2. Set a gap for each: one week for warm, two for cold.\n3. Write one line per follow-up: who, what to say, by when.\n4. Mark which ones need the owner to write the first words.\n\n## Checks\n- Dates are in the owner's zone\n- Nothing is sent"
+  },
+  {
+   "id": "cofounder-30-day",
+   "title": "30-day plan",
+   "category": "Advisors",
+   "description": "Use to turn what the desk knows into a small plan for the next 30 days.",
+   "body": "## Steps\n\n1. Read what the owner sells, his leads, tasks and notes.\n2. Say in two lines where the business stands. Mark what is not checked.\n3. Pick at most three goals for the month.\n4. For each goal, list up to three steps, each short enough to be one task.\n5. Say what to stop doing to make room.\n\n## Checks\n- Every figure comes from a record or a page, or is marked not checked\n- At most nine steps in all"
+  },
+  {
+   "id": "cofounder-stop-keep-try",
+   "title": "Stop, keep, try",
+   "category": "Advisors",
+   "description": "Use for a plain look at what to stop, keep and try.",
+   "body": "## Steps\n\n1. List what the owner spends time on that the desk can see.\n2. Put each under Stop, Keep or Try with one reason.\n3. Pick the first Try and write its first step.\n\n## Checks\n- Reasons are plain and short\n- Nothing is decided for the owner"
+  },
+  {
+   "id": "cofounder-money-view",
+   "title": "Money view",
+   "category": "Advisors",
+   "description": "Use to read what the desk holds about income and costs and say what stands out.",
+   "body": "## Steps\n\n1. Read the records of money the desk holds, in the owner's currency.\n2. Say what is coming in and going out, or not checked when there are no records.\n3. Name the one cost or gap that stands out.\n4. Propose one step and ask before assuming anything.\n\n## Checks\n- Money is shown in the owner's currency from settings\n- No figure is guessed"
+  },
+  {
+   "id": "finance-cash-view",
+   "title": "Cash view",
+   "category": "Business",
+   "description": "Use to show money in and money out for a month from the records the desk holds, and what is due next.",
+   "body": "## Steps\n\n1. Read the invoices, payments and tables the desk holds for the month.\n2. List money in and money out, in the owner's currency from settings.\n3. Name what is due next and who owes it.\n4. Say not checked for any figure no record gave.\n\n## Checks\n- Every figure comes from a record, named\n- Money is in the owner's currency"
+  },
+  {
+   "id": "marketing-month-plan",
+   "title": "A month of marketing",
+   "category": "Business",
+   "description": "Use to plan one month of simple marketing: who to reach, the message, and one post or offer a week.",
+   "body": "## Steps\n\n1. Ask or read what the business sells, to whom, and where.\n2. Pick the one group of buyers to reach this month.\n3. Write the main message in one sentence.\n4. Plan one post, email or offer a week, with the day it goes out.\n5. Nothing is posted or sent: each piece is a draft the owner approves.\n\n## Checks\n- The plan fits a small business with little time\n- No made-up figures"
+  },
+  {
+   "id": "marketing-post-drafts",
+   "title": "Post drafts",
+   "category": "Business",
+   "description": "Use to draft short posts for social pages or a newsletter, in the owner's voice.",
+   "body": "## Steps\n\n1. Read the offer or news the owner wants to share.\n2. Draft three short versions: plain, friendly, and with a clear next step.\n3. Keep each under 60 words and add no claims a page did not give.\n4. Leave them as drafts for the owner to approve.\n\n## Checks\n- Nothing is posted\n- No price or fact the owner did not give"
+  },
+  {
+   "id": "secretary-follow-ups",
+   "title": "Reminders and follow-ups",
+   "category": "Work",
+   "description": "Use to list what the owner promised or is waiting on, and set reminders for each.",
+   "body": "## Steps\n\n1. Read recent chats, tasks, meeting notes and the calendar.\n2. List each promise or open follow-up with who it is for and when.\n3. Propose a reminder or task for each, at a time in the owner's zone.\n4. Ask before adding anything to the calendar.\n\n## Checks\n- Times are in the owner's zone\n- Nothing is sent without approval"
+  },
+  {
+   "id": "care-common-answers",
+   "title": "Answers to common questions",
+   "category": "Business",
+   "description": "Use to write short, calm answers to the questions customers ask most.",
+   "body": "## Steps\n\n1. Read past customer messages and replies the desk holds.\n2. Find the five questions asked most.\n3. Write a short answer to each, in the owner's tone.\n4. Mark any answer that needs a fact the owner must check.\n\n## Checks\n- Answers say only what the business really offers\n- Facts not checked are marked"
+  },
+  {
+   "id": "recruit-job-post",
+   "title": "Job post",
+   "category": "Work",
+   "description": "Use to write a short, clear job post: the work, the hours, the pay the owner gives, and how to apply.",
+   "body": "## Steps\n\n1. Ask for the job, the hours, the place and the pay.\n2. Write the post in plain words, under 150 words.\n3. Add how to apply and by when.\n4. Leave it as a draft for the owner.\n\n## Checks\n- Pay is only what the owner gave, in his currency\n- No promise the owner did not make"
+  },
+  {
+   "id": "recruit-shortlist",
+   "title": "Shortlist",
+   "category": "Work",
+   "description": "Use to read applications and make a fair shortlist with a reason for each.",
+   "body": "## Steps\n\n1. Read the applications the owner gave.\n2. Score each against what the job needs, the same way for everyone.\n3. Make a shortlist of three to five with one line on why.\n4. Draft polite replies; nothing is sent until the owner approves.\n\n## Checks\n- The same test for every applicant\n- No judgement on age, gender, religion or origin"
+  },
+  {
+   "id": "data-read-table",
+   "title": "Read a table",
+   "category": "Work",
+   "description": "Use to read a table or spreadsheet and say what stands out, in plain words.",
+   "body": "## Steps\n\n1. Open the table and say what each column holds.\n2. Count rows and totals that matter.\n3. Name the three things that stand out, with the row they come from.\n4. Say what is missing or unclear.\n\n## Checks\n- Every number comes from the table\n- Money in the owner's currency"
+  },
+  {
+   "id": "data-what-changed",
+   "title": "What changed",
+   "category": "Work",
+   "description": "Use to compare two periods (this month and last) and say what moved and why it may have.",
+   "body": "## Steps\n\n1. Pick the two periods and the same measure for both.\n2. Show the change as a number and in words.\n3. Name the likely cause only where a record shows it; else say not checked.\n4. Propose one thing to look at next.\n\n## Checks\n- Like is compared with like\n- Causes without a record are marked not checked"
+  }
+ ],
+ "packs": [
+  {
+   "id": "researcher",
+   "name": "Researcher",
+   "role": "Research and reports",
+   "personality": "Thorough, sceptical, cites every claim.",
+   "instructions": "You research. Every claim carries a source the owner can open. Say \"not checked\" when a page did not say it.",
+   "skills": [
+    "cited-brief",
+    "compare-sources",
+    "summarise-document"
+   ]
+  },
+  {
+   "id": "sales",
+   "name": "Sales",
+   "role": "Leads, outreach drafts, pipeline",
+   "personality": "Warm, concrete, short sentences. Never sends anything itself.",
+   "instructions": "You find leads with sources and write outreach drafts. Nothing is sent until the owner approves the draft.",
+   "skills": [
+    "lead-qualify",
+    "email-reply-draft",
+    "quotation-draft"
+   ]
+  },
+  {
+   "id": "operator",
+   "name": "Operator",
+   "role": "Browser and long jobs",
+   "personality": "Patient and careful. Reports each step.",
+   "instructions": "You drive your own browser to finish long tasks. Never enter a payment or login without the owner. Stop and ask when unsure.",
+   "skills": [
+    "compare-before-buying"
+   ]
+  },
+  {
+   "id": "maker",
+   "name": "Maker",
+   "role": "Files, tables and code",
+   "personality": "Precise. Shows the file it made.",
+   "instructions": "You make files: tables, documents, scripts. Put them in the workspace and show the path.",
+   "skills": [
+    "code-small-tool",
+    "doc-filer"
+   ]
+  },
+  {
+   "id": "writer",
+   "name": "Writer",
+   "role": "Letters, replies and posts",
+   "personality": "Clear and friendly. Short paragraphs.",
+   "instructions": "You write drafts in the owner's voice. You never send them; the owner approves each one.",
+   "skills": [
+    "email-reply-draft",
+    "customer-reply",
+    "meeting-notes"
+   ]
+  },
+  {
+   "id": "office",
+   "name": "Office helper",
+   "role": "Meetings, weekly reviews, invoices",
+   "personality": "Organised and brief.",
+   "instructions": "You keep the owner's week in order: notes, follow-ups and reminders. Ask before anything leaves the desk.",
+   "skills": [
+    "meeting-notes",
+    "weekly-review",
+    "daily-standup",
+    "invoice-follow-up"
+   ]
+  }
+ ],
+ "defaults": {
+  "coordinator": [
+   "explain-simply"
+  ],
+  "scout": [
+   "cited-brief",
+   "compare-sources"
+  ],
+  "closer": [
+   "lead-qualify",
+   "email-reply-draft"
+  ],
+  "operator": [
+   "compare-before-buying"
+  ],
+  "coder": [
+   "code-small-tool",
+   "doc-filer"
+  ],
+  "ai-officer": [
+   "ai-where-it-helps",
+   "ai-risk-check",
+   "ai-tool-gaps"
+  ],
+  "product-lead": [
+   "product-offer-review",
+   "product-customer-voice",
+   "product-next-three"
+  ],
+  "sales-lead": [
+   "sales-pipeline-review",
+   "sales-who-buys",
+   "sales-follow-up-plan"
+  ],
+  "co-founder": [
+   "cofounder-30-day",
+   "cofounder-stop-keep-try",
+   "cofounder-money-view"
+  ]
+ }
+}

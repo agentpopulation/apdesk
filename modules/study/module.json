@@ -1,0 +1,19 @@
+{
+  "id": "study",
+  "number": 43,
+  "name": "Study",
+  "description": "A study guide and flashcards from a PDF in Knowledge. Every point and card names its page, and its quote is on that page word for word.",
+  "short": "Guides and flashcards from your PDFs, each with its page",
+  "sendsOut": { "line": "Pages leave only after your yes", "kind": "asks", "items": ["the text of the pages you pick to the Free API, only after your yes for it", "a saved guide or card list to your workspace, after you approve the save"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "study", "label": "Study", "order": 125 }],
+  "pages": ["study"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

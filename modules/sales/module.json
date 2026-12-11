@@ -1,0 +1,19 @@
+{
+  "id": "sales",
+  "number": 13,
+  "name": "Sales",
+  "description": "Leads with sources, contacts, companies, deals and customers, and outreach drafts that wait for you. Nothing is sent without you.",
+  "short": "Leads, customers and deals; drafts wait for your yes",
+  "sendsOut": { "line": "Search words leave; sends ask first", "kind": "leaves", "items": ["search words to the search sites", "lead pages to the sites it reads", "messages to people, only after your yes"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": ["sales"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["leads_find", "lead_add", "outreach_draft", "sales_follow_ups", "pipeline_move", "crm_find", "crm_contact_save", "crm_company_save", "crm_deal_save", "crm_stage_move", "crm_people_find", "crm_news_follow", "crm_note_add"],
+  "requires": [],
+  "npm": { "ical.js": "^2.2.1" },
+  "attribution": [],
+  "status": "works"
+}

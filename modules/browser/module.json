@@ -1,0 +1,19 @@
+{
+  "id": "browser",
+  "number": 5,
+  "name": "Browser",
+  "description": "Each agent has its own browser with its own profile. Watch it work, take over, hand back.",
+  "short": "Each agent drives its own window; watch or take over",
+  "sendsOut": { "line": "Sites see what it opens", "kind": "leaves", "items": ["page visits to the sites an agent opens", "page text to the chosen model"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": [],
+  "settings": [],
+  "agentTabs": ["computer"],
+  "tools": ["browser_task"],
+  "requires": [],
+  "npm": { "playwright-core": "^1.64.1" },
+  "attribution": ["Playwright (Apache-2.0) https://github.com/microsoft/playwright"],
+  "status": "works"
+}

@@ -1,0 +1,76 @@
+/* Social (template: board): the head (title, the asks-first mark, Social accounts), then New post on the left and four
+   lanes of posts on the right. Page rules sit under #view.socialv (the page adds the class); the Social accounts section's
+   rules sit under .socialss. Colours come from the tokens in app/ui/shell.css only. Thin glass inside the pane; nothing blurs. */
+#view.socialv{display:grid;grid-template-rows:auto minmax(0,1fr);gap:18px;height:100%;min-height:0;overflow:hidden;container:social/inline-size}
+#view.socialv [hidden]{display:none!important}
+
+/* ---------- head */
+#view.socialv .sc-head{align-items:center}
+#view.socialv .sc-hr{gap:10px;flex-wrap:nowrap;align-items:center}
+
+/* ---------- New post on the left, the lanes on the right; each scrolls on its own */
+#view.socialv .sc-two{display:grid;grid-template-columns:300px minmax(0,1fr);column-gap:20px;min-height:0}
+#view.socialv .sc-new{display:flex;flex-direction:column;gap:10px;align-self:start;padding:18px;border-radius:20px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.socialv .sc-new h3{margin:0;font-size:16px}
+#view.socialv .sc-nh{gap:6px;align-items:center}
+#view.socialv .sc-new select,#view.socialv .sc-new input,#view.socialv .sc-brief{width:100%;min-width:0}
+#view.socialv .sc-brief{min-height:120px;resize:vertical}
+#view.socialv .sc-go{gap:8px}
+#view.socialv .sc-said:empty{display:none}
+
+#view.socialv .sc-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;min-height:0;min-width:0}
+#view.socialv .sc-lane{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;overflow:auto;padding:12px;border-radius:20px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.socialv .sc-lane>header{display:flex;align-items:center;gap:8px;padding:2px 4px;font-size:13.5px;color:var(--dim)}
+#view.socialv .sc-lane>header>svg.ic{color:var(--brand-ink)}
+#view.socialv .sc-none{margin:4px;color:var(--dim);font-size:13px}
+
+/* ---------- one post: network and time, the text as it is (four lines, the rest on scroll), length and tools, the send step */
+#view.socialv .sc-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.socialv .sc-card.cur{box-shadow:var(--g-thin-rim),0 0 0 2px var(--g-ring)}
+#view.socialv .sc-ch,#view.socialv .sc-meta,#view.socialv .sc-send{gap:6px;flex-wrap:nowrap;align-items:center;min-width:0}
+#view.socialv .sc-send,#view.socialv .sc-meta{flex-wrap:wrap}
+#view.socialv .sc-card{flex:none}
+#view.socialv .sc-w{color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#view.socialv .sc-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#view.socialv .sc-text{max-height:6.4em;overflow:auto;font-size:13.5px;line-height:1.6}
+#view.socialv .sc-long{max-height:40vh;overflow:auto}
+#view.socialv .sc-n{color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums}
+#view.socialv .sc-n.over{color:var(--fg)}
+#view.socialv .sc-tools{display:inline-flex;gap:2px;flex:none}
+#view.socialv .sc-note{font-size:12.5px}
+#view.socialv .sc-link{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+#view.socialv .sc-send>.safe{font-size:12.5px}
+#view.socialv .nrow[aria-current="true"]{background:var(--g-sel)}
+
+/* ---------- middle widths: the lanes go two by two; narrow: one column, New post above the lanes */
+@container social (max-width:1100px){
+  #view.socialv .sc-board{grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto}
+  #view.socialv .sc-lane{overflow:visible}
+}
+@container social (max-width:760px){
+  #view.socialv{display:block;overflow:auto}
+  #view.socialv .sc-head{margin-bottom:16px}
+  #view.socialv .sc-two,#view.socialv .sc-board{display:flex;flex-direction:column;gap:16px;overflow:visible}
+  #view.socialv .sc-lane{flex:none;overflow:visible}
+  #view.socialv .sc-new{align-self:stretch}
+  #view.socialv .sc-head{flex-wrap:wrap}
+}
+
+/* ---------- Social accounts (Settings) */
+.socialss .sc-acct{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.socialss .sc-fact{display:inline-flex;align-items:center;gap:8px}
+.socialss .sc-keys{padding-left:44px}
+.socialss .sc-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.socialss .sc-f>input{flex:1 1 160px;min-width:0}
+@container stgbody (max-width:560px){
+  .socialss .sc-keys{padding-left:0}
+}
+
+/* Fall-backs: a browser without the blur, or an owner who asks for less transparency, gets solid parts at full contrast */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #view.socialv .sc-new,#view.socialv .sc-card{background:var(--surface)}
+}
+@media (prefers-reduced-transparency:reduce){
+  #view.socialv .sc-new,#view.socialv .sc-card{background:var(--surface)}
+  #view.socialv .sc-lane{background:var(--well)}
+}

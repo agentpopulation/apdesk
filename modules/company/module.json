@@ -1,0 +1,20 @@
+{
+  "id": "company",
+  "number": 42,
+  "name": "Your company",
+  "description": "Tell the desk who you are; it reads your own site, your competitors and your market on this PC first, and shows each finding with its page, read day and a quote it checked. Nothing is saved until you press Keep.",
+  "short": "Who you are, from your site and market",
+  "sendsOut": { "line": "Page text may go online", "kind": "leaves", "items": ["search words about your business to the search sites", "page addresses to the sites it reads", "page text to the chosen model", "file text to an online model, only after your yes"],
+    "also": [{ "line": "File text online only after yes", "kind": "asks" }] },
+  "kind": "switch-on",
+  "defaultOn": true,
+  "menu": [{ "id": "company", "label": "Your company", "order": 123 }],
+  "pages": ["company"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

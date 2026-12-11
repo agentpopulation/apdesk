@@ -1,0 +1,35 @@
+{
+  "id": "network",
+  "number": 27,
+  "name": "Network",
+  "description": "Your connection, speed and latency over time, websites you watch, where the agents went, website rules for the agents, devices on your own network, your domain with its registrar history, the route to your own sites, where things are, and public lookups for a domain.",
+  "short": "Your connection, sites you watch and where agents went",
+  "sendsOut": { "line": "Speed tests and lookups go out", "kind": "leaves", "items": ["speed tests to the test server", "visits to the sites you watch", "domain lookups to public records services"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [
+    {
+      "id": "network",
+      "label": "Network",
+      "order": 115
+    }
+  ],
+  "pages": [
+    "network"
+  ],
+  "settings": [
+    {
+      "id": "network",
+      "label": "Network"
+    }
+  ],
+  "agentTabs": [],
+  "tools": [
+    "network_test",
+    "domain_lookup"
+  ],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

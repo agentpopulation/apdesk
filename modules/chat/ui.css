@@ -1,0 +1,245 @@
+/* Chat (template t2, conversation): the slim chat list, the conversation, the composer with one tinted send, and the rail
+   of icon controls whose groups open in a thick-glass drawer. Every rule sits under #view.chatv (the page adds the class),
+   so nothing here reaches another page. Colours come from the tokens in app/ui/shell.css only. Thin glass inside the pane;
+   the drawer is the one thick-glass thing here. */
+#view.chatv{grid-template-columns:272px minmax(0,1fr) auto 68px;position:relative}
+
+/* ---------- the chat list: a row is an avatar, a name and one status */
+#view.chatv .rail{padding:20px 12px 14px 16px;gap:4px;background:none;border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.chatv .rhead{display:flex;align-items:center;gap:8px;margin:0 2px 8px 8px;flex-shrink:0}
+#view.chatv .rhead h3{flex:1;margin:0;font-size:19px}
+#view.chatv .rail h6{margin:12px 10px 4px;font-size:12.5px;font-weight:500;color:var(--faint);text-transform:none;letter-spacing:.01em}
+#view.chatv .rail .who-t{min-height:50px;gap:11px;padding:7px 10px;border-radius:16px;font-size:14.5px;font-weight:500;color:var(--fg)}
+#view.chatv .rail .who-t .nm{flex:1;min-width:0}
+#view.chatv .rail .who-t .st{flex:none;margin-left:auto;font-size:12.5px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums}
+#view.chatv .rail .who-t .chip.slow{height:22px;padding:0 9px;font-size:12px;flex:none}
+#view.chatv .rail .who-t>.agav,#view.chatv .rail .who-t>.av,#view.chatv .rail .who-t>.ti{width:34px;height:34px;border-radius:11px;flex:none;font-size:12px}
+#view.chatv .rail .who-t>.av svg.ic,#view.chatv .rail .who-t>.ti svg.ic{width:18px;height:18px}
+#view.chatv .rail .who-t[aria-current]{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 32%,transparent)}
+#view.chatv .rail .who-t[aria-current] .av.grp{background:var(--av-grp);color:var(--on-av)}
+#view.chatv .rail .who-t:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+#view.chatv .rail .rset{color:var(--dim);font-weight:400}
+
+/* ---------- the conversation */
+#view.chatv .talk{padding:18px 28px 14px;gap:12px}
+#view.chatv .hd{justify-content:flex-start;align-items:center;gap:12px;flex-wrap:nowrap;min-height:44px}
+#view.chatv .hd-av{display:inline-flex;flex:none}
+#view.chatv .hd-av>.agav,#view.chatv .hd-av>.av{width:38px;height:38px;border-radius:12px}
+#view.chatv .hd-av>.av svg.ic{width:20px;height:20px}
+#view.chatv #grp,#view.chatv .hd-title{font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:-.015em;color:var(--fg);min-width:0;max-width:min(420px,50%)}
+#view.chatv #grp{background:none;border:0;box-shadow:none;padding:4px 26px 4px 4px;border-radius:12px;text-overflow:ellipsis;field-sizing:content;width:auto}   /* as wide as its name, its chevron right after it */
+#view.chatv #grp:hover{background:var(--g-sel)}
+/* the member count of a group: a plain quiet chip (green means running); a one-agent chat has none */
+#view.chatv .hd .pill{height:26px;display:inline-flex;align-items:center;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:500;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.chatv .hd .pill[hidden]{display:none}
+#view.chatv .panel-btn{width:36px;height:36px;padding:0;margin-left:auto;border-radius:999px;display:inline-grid;place-items:center;flex:none;color:var(--dim);background:none}
+#view.chatv .panel-btn:hover{color:var(--fg);background:var(--g-sel)}
+#view.chatv .panel-btn svg.ic{width:19px;height:19px}
+#view.chatv .panel-tip{margin:0 0 0 auto;padding:4px 12px;border:0;border-radius:999px;font-size:12.5px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+
+#view.chatv .chat{gap:18px;padding:4px 4px 8px}
+/* one centred column for the header, the conversation, the suggestions, the composer and the row under it: at a wide window
+   the replies, the owner's bubbles and the composer share the same two edges (the conversation scrolls at its full width) */
+#view.chatv .chat{padding-inline:max(4px,calc((100% - 920px) / 2))}
+#view.chatv .hd,#view.chatv .chips,#view.chatv .cmds,#view.chatv .compose,#view.chatv .under{width:100%;max-width:920px;margin-inline:auto;box-sizing:border-box}
+#view.chatv .msg{font-size:15px;line-height:1.5}
+#view.chatv .msg.me{max-width:min(78%,560px);padding:12px 18px;border-radius:22px 22px 6px 22px;color:var(--fg);background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 22%,transparent)}
+#view.chatv .msg.me .md a{color:var(--brand-ink)}
+/* an agent's reply: thin glass, its avatar to the left of the bubble, its name and the model that answered on the first line */
+#view.chatv .msg.it{position:relative;margin-left:48px;max-width:min(calc(100% - 48px),640px);padding:12px 16px;border-radius:6px 20px 20px 20px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.chatv .msg.it.wide{width:calc(100% - 48px);max-width:780px}
+#view.chatv .msg.it>.who{font-size:12.5px;line-height:1.5;color:var(--dim);margin-bottom:5px;gap:6px;min-height:0;min-width:0;height:auto;width:auto}
+#view.chatv .msg.it>.who>.agav,#view.chatv .msg.it>.who>.av{position:absolute;left:-48px;top:0;width:34px;height:34px;border-radius:11px;font-size:12px}
+#view.chatv .msg.it>.who>.av svg.ic,#view.chatv .apr-av>.av svg.ic,#view.chatv .dh-av>.av svg.ic{width:18px;height:18px}
+/* the "answered without tools" chip, its sentence behind the "i" */
+#view.chatv .msg .rec.pnote{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+#view.chatv .msg.it>.who .nm2{color:var(--dim)}
+#view.chatv .msg.it>.who .mdl{opacity:1;font-family:var(--mono);font-size:12px;color:var(--faint)}
+#view.chatv .msg.sys{margin-left:0;background:none;box-shadow:none;color:var(--faint);font-size:12.5px}
+#view.chatv .msg .foot .time{color:var(--faint);font-size:12px!important}
+#view.chatv .msg .rec{font-size:12px;color:var(--faint)}
+/* results inside a reply: thin-glass cards; a table reads as rows on hairlines */
+#view.chatv .msg .card{margin-top:10px;padding:14px 16px;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.chatv .msg .card>.row>b,#view.chatv .msg .card>b{font-family:var(--display);font-weight:600;font-size:16.5px;letter-spacing:-.01em}
+#view.chatv .msg table{border-collapse:collapse;width:100%;font-size:14.5px}
+#view.chatv .msg th{font-size:12.5px;font-weight:500;color:var(--faint);text-align:left;padding:6px 10px;border:0;background:none}
+#view.chatv .msg td{padding:10px;border:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:none}
+#view.chatv .msg td.nc{color:var(--faint);font-style:italic}
+/* the reply's own source number after a figure */
+#view.chatv .msg sup.srck{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:3px;padding:0 4px;border-radius:999px;font-size:10.5px;font-weight:500;line-height:1;vertical-align:super;color:var(--brand-ink);background:var(--brand-soft)}
+#view.chatv .msg .srcs h6{margin:0 0 8px}
+#view.chatv .msg .srcl{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+#view.chatv .msg .srcl .chip{height:30px;padding:0 12px 0 5px;gap:7px;font-size:13px;text-decoration:none;color:var(--fg);max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#view.chatv .msg .srcl .k{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:500;color:var(--brand-ink);background:var(--brand-soft)}
+/* work in progress, thinking and a plan: the same blocks in the new look */
+#view.chatv .msg .steps{color:var(--faint)}
+#view.chatv .msg .card[data-card="progress"] .line{gap:8px 12px;flex-wrap:wrap}
+#view.chatv .msg .card[data-card="progress"] .line>div:first-child{flex:1 1 100%;min-width:0}
+#view.chatv .msg[data-role="queued"]{opacity:.75}
+
+/* ---------- a waiting approval: the orange row (what it is, its safety line, Details, Deny, the orange Approve) */
+#view.chatv .apr{display:flex;align-items:flex-start;gap:14px}
+#view.chatv .apr-av{flex:none;display:inline-flex}
+#view.chatv .apr-av>.agav,#view.chatv .apr-av>.av{width:34px;height:34px;border-radius:11px;font-size:12px}
+#view.chatv .apr-row{flex:1;min-width:0;gap:6px;padding:9px 10px 9px 18px;border-radius:24px}
+/* one capsule line: the title gives way (with an ellipsis, the whole title in its hover text) before anything wraps */
+#view.chatv .apr-top{display:flex;align-items:center;flex-wrap:nowrap;gap:8px 12px;min-height:38px}
+#view.chatv .apr-top .appr-t{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-width:0;flex:0 1 auto}
+#view.chatv .apr-top .apr-tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.chatv .apr-top>.chip,#view.chatv .apr-top>.safe{flex:none;white-space:nowrap}
+#view.chatv .apr-det{color:var(--slow)}
+#view.chatv .apr-det:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.chatv .apr-top .appr-t svg.ic{width:18px;height:18px;flex:none}
+#view.chatv .apr-top .apr-what{background:var(--g-sel)}
+#view.chatv .apr-acts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+/* what is approved, open from the start: the detail line, every field, the long-text line; a long one scrolls in its box */
+#view.chatv .apr-more{padding:8px 8px 4px 0;border-top:1px solid color-mix(in srgb,var(--slow) 22%,transparent)}
+#view.chatv .apr-more[hidden]{display:none}
+#view.chatv .apr-d{font-size:13px;color:var(--dim);padding:0 4px 4px 0}
+#view.chatv .apr-more .draft{margin:2px 0 6px!important;max-height:220px!important;border-radius:14px}
+#view.chatv .apr-more>.sub{font-size:12.5px;color:var(--dim);margin:0 0 4px}
+
+/* ---------- the empty chat: one icon, one line */
+#view.chatv .chat>.empty{margin:auto;gap:14px}
+#view.chatv .chat>.empty p{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:16px;color:var(--dim)}
+
+/* ---------- the suggestions, the composer and the row of icon chips under it */
+#view.chatv .chips{gap:8px}
+#view.chatv .chips .chip{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 14px 4px 11px;font-size:13.5px;color:var(--fg);text-align:left}
+#view.chatv .chips .chip svg.ic{width:16px;height:16px;flex:none;color:var(--brand-ink)}
+#view.chatv .chips .chip.main{color:var(--brand-ink);background:var(--brand-soft);border-color:transparent;box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 32%,transparent)}
+#view.chatv .compose{align-items:center;gap:4px;min-height:60px;padding:6px 7px 6px 8px;border-radius:999px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.chatv .compose:focus-within{box-shadow:var(--g-thin-rim),0 0 0 3px color-mix(in srgb,var(--brand) 38%,transparent)}
+#view.chatv .compose input{flex:1;min-width:0;height:46px;padding:0 8px;border:0;border-radius:0;background:none;box-shadow:none;font-size:15.5px;color:var(--fg)}
+#view.chatv .compose input:focus,#view.chatv .compose input:focus-visible{outline:none;box-shadow:none}
+#view.chatv .compose .ib.quiet{width:42px;height:42px}
+#view.chatv .compose .ib.send{width:46px;height:46px}
+#view.chatv .compose .ib.send .si{display:grid;place-items:center}
+#view.chatv .compose .ib.send svg.ic{width:21px;height:21px}
+#view.chatv .compose .ib:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.chatv .under{justify-content:flex-start;gap:6px;padding:0 10px}
+#view.chatv .under .uc{height:28px;padding:0 11px 0 9px;gap:6px;border-radius:999px;font-size:12.5px;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim);text-decoration:none}
+#view.chatv .under .uc svg.ic{width:14px;height:14px;flex:none}
+#view.chatv .under .uc:hover{color:var(--fg);background:var(--g-sel)}
+#view.chatv .under .uc.on svg.ic{color:var(--live)}
+#view.chatv .under .uc.warn{color:var(--slow);background:var(--slow-soft)}
+#view.chatv .under .uc.ico{width:28px;padding:0;justify-content:center}
+#view.chatv .under #mdl-pick .mn{font-family:var(--mono);font-size:12px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.chatv .under #mdl-add{color:var(--brand-ink);background:var(--brand-soft)}
+#view.chatv .under .uc[hidden]{display:none}
+
+/* ---------- under a reply: the time sign, Next up (one-press asks that fill the box), fix-it on a reply that did not finish */
+#view.chatv .msg .took{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+#view.chatv .msg .took svg.ic{width:12px;height:12px;flex:none}
+#view.chatv .msg .keep-skill{width:26px;height:26px;color:var(--faint);opacity:.7}
+#view.chatv .msg:hover .keep-skill,#view.chatv .msg .keep-skill:focus-visible{opacity:1}
+#view.chatv .msg .next,#view.chatv .msg .fix{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.chatv .msg .next .nx{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 12px 3px 9px;font-size:13px;font-weight:400;color:var(--fg);text-align:left;background:var(--g-well);box-shadow:var(--g-well-rim);border-color:transparent;cursor:pointer}
+#view.chatv .msg .next .nx svg.ic{width:14px;height:14px;flex:none;color:var(--brand-ink)}
+#view.chatv .msg .next .nx:hover,#view.chatv .msg .fix .fx:hover{background:var(--g-sel)}
+#view.chatv .msg .fix .fx{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 12px 3px 9px;border:0;border-radius:999px;font:inherit;font-size:13px;font-weight:400;color:var(--fg);background:var(--g-well);box-shadow:var(--g-well-rim);cursor:pointer}
+#view.chatv .msg .fix .fx svg.ic{width:14px;height:14px;flex:none;color:var(--dim)}
+#view.chatv .msg .next .nx:focus-visible,#view.chatv .msg .fix .fx:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* ---------- My asks above the box: one quiet row that scrolls sideways on a narrow window */
+#view.chatv .myasks{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px}
+#view.chatv .myasks[hidden]{display:none}
+#view.chatv .myasks{width:100%;max-width:920px;margin-inline:auto;box-sizing:border-box}
+#view.chatv .msg .next .nx,#view.chatv .msg .fix .fx{max-width:100%}
+#view.chatv .myasks .ma{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:30px;max-width:260px;padding:3px 12px 3px 9px;font-size:13px;font-weight:400;color:var(--dim);background:none;border-color:color-mix(in srgb,var(--line) 70%,transparent);cursor:pointer}
+#view.chatv .myasks .ma span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.chatv .myasks .ma svg.ic{width:14px;height:14px;flex:none;color:var(--brand-ink)}
+#view.chatv .myasks .ma:hover{color:var(--fg);background:var(--g-sel)}
+/* ---------- Kept: his unsent words came back */
+#view.chatv .compose .kept{display:inline-flex;align-items:center;gap:4px;flex:none;height:24px;padding:0 9px 0 7px;border-radius:999px;font-size:12px;color:var(--dim);background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.chatv .compose .kept[hidden]{display:none}
+#view.chatv .compose .kept svg.ic{width:12px;height:12px}
+/* ---------- search over past chats, at the top of the list */
+#view.chatv .rail .rfind{width:100%;box-sizing:border-box;height:36px;margin:0 0 6px;padding:0 12px;border:0;border-radius:999px;font-size:13.5px;color:var(--fg);background:var(--g-well);box-shadow:var(--g-well-rim);flex-shrink:0}
+#view.chatv .rail .rfind:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+#view.chatv .rail .rfind-btn{display:none}
+#view.chatv .rhits{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:auto}
+#view.chatv .rhits .hit{min-height:0;align-items:flex-start}
+#view.chatv .rhits .hit .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+#view.chatv .rhits .hit .ht{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.chatv .rhits .hit small{font-size:12.5px;font-weight:400;color:var(--dim);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view.chatv .rhits .rnone{margin:6px 10px;font-size:13px}
+
+/* ---------- the rail of icon controls (one per panel group, pin, then this chat's settings below a divider) */
+#view.chatv .icorail{grid-column:4;grid-row:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 0 16px;border-left:1px solid color-mix(in srgb,var(--line) 60%,transparent);min-height:0;overflow:auto}
+#view.chatv .icorail .ib{width:44px;height:44px;background:none;box-shadow:none;color:var(--dim)}
+#view.chatv .icorail .ib:hover{color:var(--fg);background:var(--g-sel)}
+#view.chatv .icorail .ib.on,#view.chatv .icorail .panel-pin[aria-pressed="true"]{color:var(--brand-ink);background:var(--g-sel);box-shadow:var(--g-thin-rim)}
+#view.chatv .icorail .ib:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.chatv .icorail .ib svg.ic{width:20px;height:20px}
+#view.chatv .icorail .pdot[hidden]{display:none}
+#view.chatv .icorail .sp{flex:1}
+#view.chatv .icorail .dv{width:28px;height:1px;flex:none;background:var(--line-strong);margin:2px 0}
+
+/* ---------- the panel: a thick-glass drawer beside the rail, one group at a time (all of them when pinned) */
+#view.chatv .drawer{grid-column:3;grid-row:1;width:0;overflow:hidden;background:none;border:0;border-radius:0;transition:width .2s var(--ease)}
+#view.chatv .drawer.open{width:332px;border:0}
+#view.chatv .drawer.open[data-show="all"]>div{height:calc(100% - 24px)}
+/* one group (not pinned) floats over the conversation beside the rail, so nothing under it reflows; pinned, it is a column */
+#view.chatv .drawer.open:not([data-show="all"]){position:absolute;right:68px;top:0;bottom:0;z-index:3;pointer-events:none}
+#view.chatv .drawer.open:not([data-show="all"])>div{pointer-events:auto}
+#view.chatv .drawer>div{width:316px;height:auto;max-height:calc(100% - 24px);margin:12px 0 12px 4px;padding:18px 18px 16px;overflow:auto;border-radius:24px;background:var(--pop-fill);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--g-thick-rim)}
+#view.chatv .dgrp{display:flex;flex-direction:column;gap:10px}
+#view.chatv .dgrp[hidden]{display:none}
+#view.chatv .drawer[data-show="all"] .dgrp+.dgrp{margin-top:18px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+#view.chatv .dh{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+#view.chatv .dh h3{margin:0;font-size:17px;min-width:0;overflow-wrap:anywhere}
+#view.chatv .dh .ti,#view.chatv .dh-av>.av,#view.chatv .dh-av>.agav{width:34px;height:34px;border-radius:11px}#view.chatv .dh-av{display:inline-flex;flex:none}#view.chatv .dh .ti svg.ic{width:18px;height:18px}
+#view.chatv .dopt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+#view.chatv .dopt.col{flex-direction:column;align-items:stretch}
+#view.chatv .dl{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--fg);min-width:0}
+#view.chatv .dmem{gap:6px}
+#view.chatv .dgrp .who-answers{display:flex;flex-direction:column;gap:6px}
+#view.chatv .dgrp .who-answers select{margin:0}
+#view.chatv .dgrp h6{margin:6px 0 0}
+#view.chatv .dgrp .nrow{min-height:46px;font-size:14px;padding:6px 8px 6px 8px}
+#view.chatv .dgrp .nrow .ti{width:30px;height:30px;border-radius:10px}#view.chatv .dgrp .nrow .ti svg.ic{width:16px;height:16px}
+#view.chatv .dgrp .empty{padding:8px 0;font-size:13.5px}
+#view.chatv .dgrp .empty>svg.ic{width:40px;height:40px;padding:10px}
+#view.chatv .dnote{margin:-6px 0 0;font-size:12.5px;color:var(--faint)}
+#view.chatv .dbtns{gap:8px;margin-top:4px;flex-wrap:wrap}
+#view.chatv .dgrp .seg{align-self:flex-start}
+#view.chatv .panel-close{width:32px;height:32px;padding:0;justify-content:center}
+
+/* ---------- narrow windows: the list keeps its pictures, the drawer covers the conversation */
+@media (max-width:1100px){
+  #view.chatv{grid-template-columns:232px minmax(0,1fr) auto 60px}
+  #view.chatv .talk{padding:14px 18px 12px}
+  #view.chatv .icorail .ib{width:40px;height:40px}
+  #view.chatv .drawer.open,#view.chatv .drawer.open:not([data-show="all"]){position:absolute;right:60px;top:0;bottom:0;z-index:3}
+  #view.chatv .apr-top{flex-wrap:wrap}   /* over the conversation, which keeps its width */
+}
+@media (max-width:860px){
+  #view.chatv{grid-template-columns:56px minmax(0,1fr) auto 52px}
+  #view.chatv .rail{padding:12px 6px}
+  #view.chatv .rhead h3,#view.chatv .rail .who-t .st,#view.chatv .rail .who-t .chip{display:none}
+  #view.chatv .rhead{margin:0 0 6px;justify-content:center}
+  #view.chatv .rail .who-t{justify-content:center;padding:6px 2px}
+  #view.chatv .rail .rfind{display:none}#view.chatv .rail .rfind-btn{display:inline-grid}#view.chatv .rhead{flex-direction:column;gap:4px}
+  #view.chatv .msg .next,#view.chatv .msg .fix{gap:4px}
+  #view.chatv .msg .next .nx:nth-child(n+3){display:none}
+  #view.chatv .msg .next .nx,#view.chatv .msg .fix .fx{min-height:34px;padding:2px 10px 2px 8px;font-size:12.5px}
+  #view.chatv .drawer.open,#view.chatv .drawer.open:not([data-show="all"]){position:absolute;right:52px;top:0;bottom:0;z-index:3}
+  #view.chatv .msg.it{margin-left:40px;max-width:calc(100% - 40px)}#view.chatv .msg.it.wide{width:calc(100% - 40px)}
+  #view.chatv .msg.it>.who>.agav,#view.chatv .msg.it>.who>.av{left:-40px;width:30px;height:30px}
+  #view.chatv .icorail .ib{width:38px;height:38px}
+  #view.chatv .apr-av{display:none}
+}
+
+/* ---------- fall-backs: no blur, or less transparency asked for, give the drawer a solid surface; no motion when asked */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #view.chatv .drawer>div{background:var(--surface)}
+}
+@media (prefers-reduced-transparency:reduce){
+  #view.chatv .drawer>div{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+  #view.chatv .msg.it,#view.chatv .msg .card,#view.chatv .compose,#view.chatv .chips .chip{background:var(--surface)}
+}
+@media (prefers-reduced-motion:reduce){
+  #view.chatv .drawer{transition:none}
+}
+/* a mid-size window: a waiting chat keeps its orange dot; the word is its name for screen readers */
+@media (max-width:1100px){#view.chatv .rail .who-t .chip.slow{font-size:0;gap:0;width:22px;padding:0;justify-content:center}}

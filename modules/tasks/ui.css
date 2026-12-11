@@ -1,0 +1,159 @@
+/* Tasks (template t3, list + detail): the head (title, tabs, New task), three status tiles, then the jobs as rows on the left
+   and the chosen job's detail on the right; schedules and chains behind the second tab. Every rule sits under #view.tasksv
+   (the page adds the class to its view), so nothing here reaches another page. Colours come from the tokens in
+   app/ui/shell.css only. Thin glass inside the pane; nothing here blurs. */
+#view.tasksv{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:18px;height:100%;min-height:0;overflow:hidden;container:tasks/inline-size}
+#view.tasksv [hidden]{display:none!important}
+
+/* ---------- head: title and one sub-line; the tabs and the one tinted New task at the end */
+#view.tasksv .tk-head{align-items:center}
+#view.tasksv .tk-hr{gap:12px;flex-wrap:nowrap;align-items:center}
+#view.tasksv .tk-hr>.tabbar{display:flex;flex-wrap:nowrap;width:max-content;padding:4px;gap:2px;border:0;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.tasksv .tk-hr>.tabbar>button{height:36px;min-height:0;padding:0 15px;margin:0;border:0;border-radius:999px;font-size:13.5px;color:var(--dim)}
+#view.tasksv .tk-hr>.tabbar>button[aria-selected="true"]{color:var(--fg);background:var(--g-sel);box-shadow:var(--g-thin-rim)}
+#view.tasksv .tk-hr>.tabbar>button[aria-selected="true"] svg.ic{color:var(--brand-ink)}
+
+/* ---------- status tiles: icon, value and label on one line each, so the list keeps the height. They sit on the same grid
+   as the list and the detail below: tile one over the list's rows, tiles two and three over the detail's content */
+#view.tasksv .tk-tiles,#view.tasksv .tk-two{grid-template-columns:minmax(360px,5fr) minmax(0,6fr);column-gap:20px}
+#view.tasksv .tk-tiles>.vtile{margin:0 2px}
+#view.tasksv .tk-tiles2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 2px 0 24px;min-width:0}
+#view.tasksv .tk-tiles .vtile{min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:2px;align-items:center;padding:14px 18px;border-radius:20px}
+#view.tasksv .tk-tiles .vtile>.ti{grid-row:1/3;margin:0}
+#view.tasksv .tk-tiles .vtile .val{margin:0;font-size:26px;align-self:end}
+#view.tasksv .tk-tiles .vtile .lab{align-self:start;font-size:13.5px;line-height:1.25}
+
+/* ---------- the two columns: the list and the detail, each scrolls on its own and ends on the pane's edge */
+#view.tasksv .tk-two{display:grid;row-gap:0;min-height:0}
+#view.tasksv .tk-two.none{grid-template-columns:minmax(0,1fr)}
+#view.tasksv .tk-col{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto}
+#view.tasksv .tk-list{gap:16px;padding:2px 2px 16px}
+#view.tasksv .tk-two.none .tk-list{padding:0}
+#view.tasksv .tk-two.none .tk-list>.empty{flex:1;padding:24px 12px 72px}
+#view.tasksv .tk-det{gap:18px;padding:2px 2px 16px 23px;border-left:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.tasksv .tk-det>*{flex:none}
+
+/* groups: a quiet label and its number */
+#view.tasksv .tk-group{display:flex;flex-direction:column;gap:8px}
+#view.tasksv .tk-gh{display:flex;align-items:center;gap:8px;margin:2px 4px 0;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:.01em;line-height:1.3;color:var(--faint)}
+#view.tasksv .tk-house>summary>.tk-gh{margin:0}
+#view.tasksv .tk-n{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+#view.tasksv .tk-group>.card.appr{margin:0!important}
+#view.tasksv .tk-group>.btn{align-self:flex-start}
+#view.tasksv .tk-house>summary{display:flex;align-items:center;gap:8px;margin:2px 4px 0;cursor:pointer;list-style:none;border-radius:8px}
+#view.tasksv .tk-house>summary::-webkit-details-marker{display:none}
+#view.tasksv .tk-house>summary::before{content:"";width:7px;height:7px;margin:0 2px 0 1px;border-right:1.75px solid var(--faint);border-bottom:1.75px solid var(--faint);transform:rotate(-45deg);transition:transform var(--t) ease}
+#view.tasksv .tk-house[open]>summary::before{transform:rotate(45deg)}
+#view.tasksv .tk-house>summary:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+#view.tasksv .tk-house>summary>.hint{margin-left:-2px}
+
+/* a row: avatar, title, time, one status; the actions as named icon buttons at its end */
+#view.tasksv .tk-row{position:relative;display:flex;align-items:center;gap:4px;min-height:56px;padding:5px 8px 5px 5px;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim);transition:background var(--t) ease}
+#view.tasksv .tk-row:hover{background:var(--g-sel)}
+#view.tasksv .tk-row.on{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,transparent)}
+#view.tasksv .tk-pick{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:5px 6px 5px 5px;border:0;border-radius:14px;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+#view.tasksv .tk-pick:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+#view.tasksv .tk-pick>.av,#view.tasksv .tk-pick>.ti{width:34px;height:34px;border-radius:10px;flex:none}
+#view.tasksv .tk-pick>.ti svg.ic{width:18px;height:18px}
+#view.tasksv .tk-nw{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#view.tasksv .tk-nm{font-size:14.5px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+#view.tasksv .tk-when{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+#view.tasksv .tk-when:empty{display:none}
+#view.tasksv .tk-pick>.schip{flex:none}
+/* the actions keep at least one button's width, so every chip in a group ends on one edge */
+#view.tasksv .tk-acts{display:flex;align-items:center;justify-content:flex-end;gap:2px;flex:none;min-width:32px}
+#view.tasksv .tk-acts>.ib{color:var(--dim)}
+#view.tasksv .tk-acts>.ib:hover{color:var(--fg);background:var(--g-sel)}
+/* Stop on a row is a round thin-glass button, so its square reads as a stop and not as a box to tick */
+#view.tasksv .tk-acts>.ib.tk-stop{background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.tasksv .tk-row>.meter{position:absolute;left:58px;right:18px;bottom:5px;height:3px;min-width:0;box-shadow:none}
+#view.tasksv .tk-row:has(>.meter){padding-bottom:11px}
+#view.tasksv .tk-todo.done .tk-nm{text-decoration:line-through;color:var(--dim)}
+
+/* ---------- the detail: header, facts, what was asked, now / why it stopped, result, where the work went */
+#view.tasksv .tk-dh{display:flex;align-items:center;gap:16px;min-width:0}
+#view.tasksv .tk-dh>.av,#view.tasksv .tk-dh>.ti{width:56px;height:56px;border-radius:17px;flex:none}
+#view.tasksv .tk-dh>.av svg.ic,#view.tasksv .tk-dh>.ti svg.ic{width:28px;height:28px}
+#view.tasksv .tk-dh>h3{margin:0;min-width:0;font-size:26px;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+#view.tasksv .tk-dh>h3:focus{outline:none}
+#view.tasksv .tk-dh>h3:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
+#view.tasksv .tk-dh>h3.struck{text-decoration:line-through}
+#view.tasksv .tk-back{display:none}
+#view.tasksv .tk-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+#view.tasksv .tk-fact{display:flex;align-items:center;gap:12px;min-width:0;padding:14px 16px;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.tasksv .tk-fact>.ti{width:36px;height:36px;border-radius:11px}
+#view.tasksv .tk-fact>.ti svg.ic{width:18px;height:18px}
+#view.tasksv .tk-fact .fv{min-width:0;flex:1}
+#view.tasksv .tk-fact .val{font-size:15px;font-weight:500;line-height:1.3;color:var(--fg);white-space:normal;overflow-wrap:break-word}
+#view.tasksv .tk-fact .val.tk-mono{font-family:var(--mono);font-size:13.5px;white-space:normal;overflow-wrap:break-word}
+#view.tasksv .tk-fact .lb{margin-top:2px;font-size:12.5px;color:var(--dim)}
+#view.tasksv .tk-sec{display:flex;flex-direction:column;gap:8px}
+#view.tasksv .tk-sec>.lbl{margin:0 4px}
+#view.tasksv .tk-asked{max-height:170px;overflow:auto;padding:12px 16px;border-radius:16px;background:var(--g-well);box-shadow:var(--g-well-rim);font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#view.tasksv .tk-step{display:flex;align-items:center;gap:12px;padding:9px 16px 9px 9px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.tasksv .tk-step>.ti{width:34px;height:34px;border-radius:10px}
+#view.tasksv .tk-step>.ti svg.ic{width:18px;height:18px}
+#view.tasksv .tk-sw{flex:1;min-width:0;font-size:14.5px;overflow-wrap:anywhere}
+#view.tasksv .tk-pct{flex:none;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+#view.tasksv .tk-sec>.meter{flex:none;height:4px;margin:0 6px}
+#view.tasksv .tk-why .tk-sw{color:var(--dim)}
+#view.tasksv .tk-why.failed .tk-sw,#view.tasksv .tk-why.failed>.ti{color:var(--fail)}
+#view.tasksv .tk-ans{max-height:360px;overflow:auto;padding:14px 18px;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim);font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
+#view.tasksv .tk-ans>.md>:first-child{margin-top:0}#view.tasksv .tk-ans>.md>:last-child{margin-bottom:0}
+#view.tasksv .tk-da{gap:8px;flex-wrap:wrap}
+#view.tasksv .tk-da:empty{display:none}
+
+/* ---------- schedules and chains: what Flows and Schedules draws, as cards in the page grid */
+#view.tasksv .tk-sched{padding:2px 2px 16px}
+#view.tasksv .tk-sched>.stack{display:block;column-width:540px;column-gap:16px}
+#view.tasksv .tk-sched>.stack>.card{margin:0 0 16px;border-radius:22px;break-inside:avoid}
+#view.tasksv .tk-sched .line{gap:10px}
+#view.tasksv .tk-sched .line .d{color:var(--dim)}
+
+/* ---------- a narrow pane: one column; the chosen row's detail opens above the list with Back */
+@container tasks (max-width:860px){
+  #view.tasksv .tk-two{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;overflow:auto}
+  #view.tasksv .tk-col{overflow:visible}
+  #view.tasksv .tk-list{padding:2px 2px 16px}
+  #view.tasksv .tk-two.picked .tk-list{display:none}
+  #view.tasksv .tk-two.auto .tk-det{display:none}
+  #view.tasksv .tk-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  #view.tasksv .tk-tiles>.vtile{margin:0}
+  #view.tasksv .tk-tiles2{display:contents}
+  #view.tasksv .tk-tiles{padding:0 2px}
+  #view.tasksv .tk-det{padding:2px 2px 16px;border-left:0}
+  #view.tasksv .tk-back{display:inline-grid}
+  #view.tasksv .tk-sched>.stack{columns:auto}
+}
+@container tasks (max-width:560px){
+  #view.tasksv .tk-head .ptitle{font-size:30px}
+  #view.tasksv .tk-hr{width:100%;justify-content:space-between}
+  #view.tasksv .tk-hr>.tabbar>button{padding:0 12px}
+  #view.tasksv .tk-new{width:40px;padding:0;gap:0}
+  #view.tasksv .tk-new>span{display:none}
+  #view.tasksv .tk-tiles{gap:8px}
+  #view.tasksv .tk-sched .row,#view.tasksv .tk-sched .line{flex-wrap:wrap;min-width:0}
+  #view.tasksv .tk-tiles .vtile{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;padding:10px 12px;row-gap:4px}
+  #view.tasksv .tk-tiles .vtile>.ti{grid-row:auto;width:32px;height:32px;border-radius:10px}
+  #view.tasksv .tk-tiles .vtile>.ti svg.ic{width:18px;height:18px}
+  #view.tasksv .tk-tiles .vtile .val{font-size:20px}
+  #view.tasksv .tk-tiles .vtile .lab{font-size:12.5px}
+  #view.tasksv .tk-pick{gap:10px}
+}
+
+/* the shell makes a small round button 36px on a phone; the actions keep that width so the chips still end on one edge */
+@media (max-width:560px){
+  #view.tasksv .tk-acts{min-width:36px}
+}
+@media (prefers-reduced-motion:reduce){
+  #view.tasksv .tk-row,#view.tasksv .tk-house>summary::before{transition:none}
+}
+/* Fall-backs: a browser without the blur, or an owner who asks for less transparency, gets solid rows at full contrast */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #view.tasksv .tk-row,#view.tasksv .tk-fact,#view.tasksv .tk-step,#view.tasksv .tk-ans{background:var(--surface)}
+}
+@media (prefers-reduced-transparency:reduce){
+  #view.tasksv .tk-row,#view.tasksv .tk-fact,#view.tasksv .tk-step,#view.tasksv .tk-ans{background:var(--surface)}
+  #view.tasksv .tk-row.on{background:var(--brand-soft)}
+  #view.tasksv .tk-asked,#view.tasksv .tk-hr>.tabbar{background:var(--well)}
+}

@@ -1,0 +1,21 @@
+{
+  "id": "memory",
+  "number": 9,
+  "name": "Memory",
+  "description": "What the agents remember about you and your business, lessons you teach them, and a nightly tidy.",
+  "short": "What your agents remember about you, and lessons you teach",
+  "sendsOut": { "line": "Tidy-up sends notes to your model", "kind": "leaves", "items": ["saved notes to the chosen model for the nightly tidy", "notes to the model that makes them searchable"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": [],
+  "settings": [{ "id": "memory", "label": "Memory" }],
+  "agentTabs": ["memory"],
+  "tools": ["memory_remember", "memory_recall"],
+  "requires": [],
+  "npm": {},
+  "attribution": [
+    "mem0 (Apache-2.0) https://github.com/mem0ai/mem0: fact extraction and add / update / ignore prompts, ported into learn.js"
+  ],
+  "status": "works"
+}

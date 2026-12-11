@@ -1,0 +1,413 @@
+/* Models page (template t4, the board). Every rule sits under the page's own view class (.view.mdlc), or under the agent
+   tab's own card (.mdl-tab, drawn inside Agents), so nothing here reaches another page. Colours from the tokens in
+   app/ui/shell.css only; thin glass inside the pane, no blur here. */
+.view.mdlc{gap:18px}
+.view.mdlc>*{flex:none}
+.view.mdlc [hidden]{display:none!important}
+
+/* head: the title with its one sub-line, and Test all with how the last one went */
+.view.mdlc .mdl-head{display:flex;align-items:center;gap:16px 24px;flex-wrap:wrap}
+.view.mdlc .mdl-head>.phead{flex:1 1 320px;min-width:0}
+.view.mdlc .mdl-head .psub{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.view.mdlc .mdl-retest{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.view.mdlc .mdl-retest .say{font-size:13.5px;color:var(--dim)}
+.view.mdlc .mdl-retest .say .ok{color:var(--live);font-weight:500}.view.mdlc .mdl-retest .say .bad{color:var(--slow);font-weight:500}
+
+/* the compact head on every tab: the title row, then one row of facts with the cloud line at its end; then the tab bar */
+.view.mdlc .mdl-top{display:flex;flex-direction:column;gap:12px;min-width:0}
+.view.mdlc .mdl-head{min-height:0}
+.view.mdlc .mdl-hrow{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;min-width:0}
+.view.mdlc .mdl-hfacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.view.mdlc .mdl-hfacts .chip{max-width:none}
+.view.mdlc .mdl-hact{border:0;font:inherit;font-size:13px;cursor:pointer;transition:filter var(--t) ease}
+.view.mdlc .mdl-hact:hover{filter:brightness(.97)}
+.view.mdlc .mdl-cloud{margin-left:auto;display:inline-flex}
+.view.mdlc.mdl-roomed .mdl-room{visibility:hidden}   /* the tab shows the room itself; its place is kept, so the tab bar does not move */
+/* a stamp as wide as what it says; the "Unless marked" lead on a group head; where the router's messages go */
+.view.mdlc .mdl-tabbody>.stamp,.view.mdlc .mdl-boxhead>.stamp{width:fit-content;max-width:100%}
+.view.mdlc .mdl-most{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.view.mdlc .mdl-rline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.view.mdlc .mdl-nothere{display:inline-flex;align-items:center;gap:4px}
+/* Providers and keys: Active now first, then the grouped cards */
+.view.mdlc .mdl-gh{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 8px 6px}
+.view.mdlc .mdl-gh>.lbl{margin:0}
+.view.mdlc .mdl-pc{display:flex;flex-direction:column;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);min-width:0}
+.view.mdlc .mdl-pc>.mdl-pv,.view.mdlc .mdl-pcr>.mdl-pv{background:none;box-shadow:none}
+.view.mdlc .mdl-pc.open{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,transparent)}
+.view.mdlc .mdl-pc>.mdl-pv.open,.view.mdlc .mdl-pcr>.mdl-pv.open{box-shadow:none}
+.view.mdlc .mdl-pcs{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:0 10px 10px 50px;min-width:0}
+.view.mdlc .mdl-pcs .grow{flex:1}
+.view.mdlc .mdl-pcr{display:flex;align-items:center;min-width:0}.view.mdlc .mdl-pcr>.mdl-pv{flex:1;min-width:0}.view.mdlc .mdl-pcr>.sheet-i{margin-right:10px;flex:none}
+.view.mdlc .mdl-pcs .safe{font-size:12.5px}
+.view.mdlc .mdl-keyrow.held .n em{color:var(--dim)}
+.view.mdlc .mdl-host .mdl-hn .sheet-i{flex:none}
+
+/* value tiles (Usage): icon left, value and label beside it, all on one line of tiles */
+.view.mdlc .mdl-stats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.view.mdlc .mdl-stats .vtile{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:16px;row-gap:4px;min-height:0;padding:18px 20px;border-radius:22px}
+.view.mdlc .mdl-stats .vtile>.ti{grid-row:1/3;margin:0;width:48px;height:48px;border-radius:15px}
+.view.mdlc .mdl-stats .vtile .val{margin:0;font-size:26px;align-self:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view.mdlc .mdl-stats .vtile .val.mdl-mono{font-family:var(--mono);font-size:17px;font-weight:500;letter-spacing:0}
+.view.mdlc .mdl-stats .vtile .lab{font-size:13.5px;align-self:start}
+
+/* Active now: one board card per model that answers */
+.view.mdlc .mdl-acthead{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:-6px}
+/* three columns (four at 1700 and up) like the board template, fewer only when a card would go under 260 px */
+.view.mdlc .mdl-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(260px,calc((100% - 32px) / 3)),1fr));gap:16px}
+.view.mdlc .mdl-actr{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto}
+.view.mdlc .mdl-cards>.empty{grid-column:1/-1}
+.view.mdlc .mdl-ac{display:flex;flex-direction:column;gap:6px;padding:18px 20px 16px;border-radius:24px;min-width:0}
+.view.mdlc .mdl-ac .top{display:flex;align-items:center;gap:10px}
+.view.mdlc .mdl-ac .top>.sw{margin-left:auto}
+.view.mdlc .mdl-ac .top>.chip{margin-left:auto}
+.view.mdlc .mdl-ac .mono{width:44px;height:44px;border-radius:14px}
+/* a provider's name is never cut: it wraps to two lines at most */
+.view.mdlc .mdl-ac h3{margin:8px 0 0;font-size:18px;line-height:1.25;overflow:hidden;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* the quiet last card: Add a provider */
+.view.mdlc .mdl-add{align-items:center;justify-content:center;gap:12px;min-height:150px;border:1px dashed var(--line-strong);background:color-mix(in srgb,var(--g-thin) 55%,transparent);box-shadow:none;color:var(--dim);font:inherit;font-size:14.5px;cursor:pointer;transition:background var(--t) ease,color var(--t) ease}
+.view.mdlc .mdl-add:hover{background:var(--g-thin);color:var(--fg)}
+.view.mdlc .mdl-addi{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--g-thin);box-shadow:var(--g-thin-rim);color:var(--brand-ink)}
+.view.mdlc .mdl-addi svg.ic{width:20px;height:20px}
+.view.mdlc .mdl-rt{display:flex;align-items:center;gap:8px;color:var(--faint)}
+.view.mdlc .mdl-rt svg.ic{width:17px;height:17px}
+.view.mdlc .mdl-rt .metric{font-family:var(--display);font-weight:600;font-size:26px;letter-spacing:-.02em;color:var(--fg);line-height:1.1}
+.view.mdlc .mdl-rt .metric small{font-size:18px;font-weight:500}
+.view.mdlc .mdl-ac.slow .mdl-rt .metric{color:var(--slow)}
+.view.mdlc .mdl-ft{margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:var(--faint)}
+.view.mdlc .mdl-ft>code,.view.mdlc .mdl-ft>.why,.view.mdlc .mdl-ft>.said{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.view.mdlc .mdl-ft>code{font-family:var(--mono);background:none;padding:0;color:var(--faint)}
+.view.mdlc .mdl-ac .mdl-code{display:block;font-family:var(--mono);font-size:12px;background:none;padding:0;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.view.mdlc .mdl-ft>.ib{margin-left:auto}
+.view.mdlc .mdl-ft .why{color:var(--fail)}.view.mdlc .mdl-ft .why.off{color:var(--dim)}
+.view.mdlc .mdl-ft .said q{color:var(--fg)}
+.view.mdlc .mdl-ft>.chip{flex:none}
+.view.mdlc .mdl-ft>.btn{flex:none}
+.view.mdlc .mdl-ac.off .mono{filter:saturate(.4)}
+.view.mdlc .mdl-noans{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.view.mdlc .mdl-noans .lbl{margin:0}
+.view.mdlc .mdl-noans .chip{max-width:100%;white-space:normal;height:auto;min-height:26px;padding-block:4px}
+
+/* tabs and the open tab */
+.view.mdlc .mdl-area{display:flex;flex-direction:column;gap:18px;min-width:0}
+.view.mdlc .mdl-tabbody{display:flex;flex-direction:column;gap:14px;min-width:0}
+.view.mdlc .mdl-tabbody>.lbl,.view.mdlc .mdl-tabbody .mdl-boxhead .lbl{margin:0}
+.view.mdlc .mdl-boxhead{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.view.mdlc .mdl-boxhead>.lbl{margin-right:auto}
+.view.mdlc .mdl-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0;font-size:13px;color:var(--dim)}
+.view.mdlc .mdl-warn{color:var(--slow);font-size:13px;margin:0}
+.view.mdlc .mdl-empty{display:inline-flex;align-items:center;gap:8px;color:var(--dim);font-size:13.5px}
+.view.mdlc .mdl-empty>svg.ic{width:18px;height:18px;color:var(--faint)}
+.view.mdlc .mdl-link{display:inline-flex;align-items:center;gap:6px;color:var(--brand-ink);font-size:13px;text-decoration:none}
+.view.mdlc .mdl-link:hover{text-decoration:underline}
+.view.mdlc .mdl-link svg.ic{width:15px;height:15px}
+.view.mdlc .mdl-facts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.view.mdlc .mdl-facts .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.view.mdlc .mdl-nm{overflow-wrap:anywhere}
+
+/* Providers: the list of rows (a name and one status) beside the open one */
+.view.mdlc .mdl-split{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:18px;align-items:start}
+.view.mdlc .mdl-list{display:flex;flex-direction:column;gap:16px;min-width:0}
+.view.mdlc .mdl-grp>.lbl{margin:0 0 8px 6px}
+.view.mdlc .mdl-rows{display:flex;flex-direction:column;gap:6px}
+.view.mdlc .mdl-pv{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 10px 8px 8px;border:0;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);color:var(--fg);text-align:left;font-size:14.5px;min-width:0}
+.view.mdlc button.mdl-pv{cursor:pointer;transition:background var(--t) ease}
+.view.mdlc button.mdl-pv:hover{background:var(--g-sel)}
+.view.mdlc .mdl-pv.open{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,transparent)}
+.view.mdlc .mdl-pv .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view.mdlc .mdl-pv .chev{display:grid;color:var(--brand-ink)}.view.mdlc .mdl-pv .chev svg.ic{width:16px;height:16px}
+.view.mdlc .mdl-pv>.chip{flex:none}
+.view.mdlc .mdl-inrow{padding:8px 0 4px}
+
+/* the open provider: head with name, facts and status; Keys and Models side by side */
+.view.mdlc .mdl-work{border-radius:24px;background:var(--g-thin);box-shadow:var(--g-thin-rim);border:0}
+.view.mdlc .mdl-work>.work-head{background:none;border-bottom:1px solid var(--line);padding:18px 20px;gap:14px;flex-wrap:nowrap}
+.view.mdlc .mdl-work>.work-head .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.view.mdlc .mdl-work>.work-head h3{margin:0;font-size:20px}
+.view.mdlc .mdl-work>.work-head>.chip{flex:none;align-self:flex-start}
+.view.mdlc .mdl-work>.work-body{padding:16px}
+.view.mdlc .mdl-wb{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.view.mdlc .mdl-wb>.box{gap:12px;border:0;background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.mdlc .mdl-keyrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:14px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.view.mdlc .mdl-keyrow.ok{background:var(--live-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--live) 30%,transparent)}
+.view.mdlc .mdl-keyrow.fail{background:var(--stop-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fail) 30%,transparent)}
+.view.mdlc .mdl-tick{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:var(--g-well);box-shadow:var(--g-well-rim);color:var(--on-brand)}
+.view.mdlc .mdl-tick svg.ic{width:15px;height:15px;stroke-width:2.2}
+.view.mdlc .mdl-keyrow.ok .mdl-tick{background:var(--live);box-shadow:none}
+.view.mdlc .mdl-keyrow.fail .mdl-tick{background:var(--fail);box-shadow:none}
+.view.mdlc .mdl-keyrow .n{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.view.mdlc .mdl-keyrow .kn{font-size:14px;font-weight:500}
+.view.mdlc .mdl-keyrow .n em{font-style:normal;color:var(--dim);overflow-wrap:anywhere}
+.view.mdlc .mdl-keyrow.ok .n em{color:var(--live)}.view.mdlc .mdl-keyrow.fail .n em{color:var(--fail)}.view.mdlc .mdl-keyrow.run .n em{color:var(--info)}
+.view.mdlc .mdl-kact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.view.mdlc .mdl-kact .seg button{min-height:28px;padding:0 10px;font-size:12.5px}
+.view.mdlc .mdl-pool{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.view.mdlc .mdl-pool .mdl-note{display:inline}
+.view.mdlc .mdl-pool{flex-wrap:wrap}
+.view.mdlc .mdl-pool .n{display:flex;align-items:center;gap:8px;min-width:0}
+.view.mdlc .mdl-pool .n .sub{color:var(--dim);font-size:12px}
+.view.mdlc .mdl-rot button{min-height:28px;padding:0 9px}
+.view.mdlc .mdl-rot button svg{width:15px;height:15px}
+.view.mdlc p.mdl-quiet{color:var(--dim);font-size:12.5px;display:flex;flex-wrap:nowrap;gap:6px;align-items:flex-start}
+.view.mdlc p.mdl-quiet>span{min-width:0}
+.view.mdlc p.mdl-quiet svg{flex:none;width:14px;height:14px;margin-top:2px}
+.view.mdlc .mdl-addrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.view.mdlc .mdl-data{padding-top:4px;flex-direction:column;align-items:flex-start;gap:6px}
+.view.mdlc .mdl-data .safe{align-items:flex-start}.view.mdlc .mdl-data .safe svg.ic{margin-top:1px}
+.view.mdlc .mdl-opt{display:flex;align-items:center;gap:12px}
+.view.mdlc .mdl-opt .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.view.mdlc .mdl-opt .n .on{display:inline-flex;align-items:center;gap:6px;font-weight:500}
+
+/* forms (template t5): the label on the left, the control on the right and no wider than it needs */
+.view.mdlc .mdl-form{display:flex;flex-direction:column;gap:10px;padding:4px 0}
+.view.mdlc .mdl-f,.mdl-tab .mdl-f{display:grid;grid-template-columns:minmax(96px,150px) minmax(0,340px);align-items:center;gap:12px}
+.view.mdlc .mdl-f>span:first-child,.mdl-tab .mdl-f>span:first-child{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--dim)}
+.view.mdlc .mdl-f input,.view.mdlc .mdl-f select{width:100%;min-width:0}
+.view.mdlc .mdl-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-left:162px}
+.view.mdlc .mdl-frow{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr);align-items:center;gap:12px;min-height:40px}
+.view.mdlc .mdl-frow .fl{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.view.mdlc .mdl-frow .fc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.view.mdlc .mdl-addr{width:320px;max-width:100%;min-width:0}
+.view.mdlc .mdl-pw{width:280px;max-width:100%;min-width:0}
+.view.mdlc .mdl-small{max-width:560px}
+.view.mdlc .mdl-small .mdl-f{grid-template-columns:minmax(150px,200px) minmax(0,340px)}
+
+/* the Default model box */
+.view.mdlc .mdl-mbox{display:flex;flex-direction:column;gap:8px}
+.view.mdlc .mdl-def{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.view.mdlc .mdl-defv{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.view.mdlc .mdl-def code{font-family:var(--mono);color:var(--fg);overflow-wrap:anywhere;min-width:0;background:none}
+.view.mdlc .mdl-minfo{font-size:12.5px;color:var(--faint)}
+.view.mdlc .mdl-needkey{color:var(--slow)}
+.view.mdlc .mdl-mq{width:100%;min-width:0}
+.view.mdlc .mdl-mlist{max-height:260px;overflow:auto;border-radius:14px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.mdlc .mdl-mopt{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg)}
+.view.mdlc .mdl-mopt:last-child{border-bottom:0}
+.view.mdlc .mdl-mopt[aria-selected=true]{background:var(--brand-soft);font-weight:500;box-shadow:inset 3px 0 0 var(--brand)}
+.view.mdlc .mdl-mopt[aria-selected=true] .mdl-mid{color:var(--brand-ink)}
+.view.mdlc .mdl-mid{flex:1;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:12.5px}
+.view.mdlc .mdl-none{display:flex;align-items:center;gap:8px;padding:10px 12px}
+
+/* rows of the other tabs (.line): a name, its facts, and the action on the right */
+.view.mdlc .mdl-tabbody .line{gap:12px;padding:12px 14px;border:0;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);margin-bottom:6px}
+.view.mdlc .mdl-tabbody .line>div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.view.mdlc .mdl-tabbody .line>div:first-child>b{font-weight:500}
+.view.mdlc .mdl-tabbody .line .d{overflow-wrap:anywhere}
+.view.mdlc .mdl-hn{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:500}
+.view.mdlc .mdl-hn .ti{width:32px;height:32px;border-radius:10px}.view.mdlc .mdl-hn .ti svg.ic{width:17px;height:17px}
+.view.mdlc .mdl-test{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;max-width:260px;flex:0 1 220px}
+.view.mdlc .mdl-test .chip{white-space:normal;height:auto;min-height:26px;padding-block:3px}
+.view.mdlc .mdl-reason{font-size:12px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+
+/* local models: the engine card, My own models, Ollama */
+.view.mdlc .mdl-eng{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border-radius:24px;margin-bottom:4px}
+.view.mdlc .mdl-ehead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.view.mdlc .mdl-ehead h3{margin:0;font-size:18px}
+.view.mdlc .mdl-ehead .ti{width:36px;height:36px;border-radius:12px}.view.mdlc .mdl-ehead .ti svg.ic{width:19px;height:19px}
+.view.mdlc .mdl-ehead .grow{flex:1}
+.view.mdlc .mdl-eng .sub{overflow-wrap:anywhere;font-size:13px}
+.view.mdlc .mdl-eng select{flex:0 1 420px;max-width:100%;min-width:0}
+.view.mdlc .mdl-eng-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.view.mdlc .mdl-safe{gap:8px 18px}
+.view.mdlc .mdl-dl{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.mdlc .mdl-dlhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.view.mdlc .mdl-dl-title{flex:1;min-width:0;font-weight:500}
+.view.mdlc .mdl-dl .meter{flex:none;width:100%}
+.view.mdlc .mdl-prog{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:160px}
+.view.mdlc .mdl-prog .meter{width:100%}
+.view.mdlc .mdl-folder{display:flex;align-items:center;gap:8px;min-width:0;color:var(--dim)}
+.view.mdlc .mdl-folder>svg.ic{width:17px;height:17px;flex:none}
+.view.mdlc .mdl-path{font-family:var(--mono);font-size:12.5px;min-width:0;flex:0 1 auto}   /* the whole path, wrapped at its folders (never cut with an ellipsis) */
+.view.mdlc .mdl-oll .line{background:var(--g-well);box-shadow:var(--g-well-rim)}
+
+/* Downloads */
+.view.mdlc .mdl-start{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border-radius:24px}
+.view.mdlc .mdl-startrow{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.view.mdlc .mdl-startrow>div,.view.mdlc .mdl-hubfiles .mdl-fampick>div{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.view.mdlc .mdl-startrow input{margin-top:3px;flex-shrink:0}
+.view.mdlc .mdl-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.view.mdlc .mdl-dlrow{align-items:flex-start}
+.view.mdlc .mdl-fampick{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0 8px 12px;border-left:2px solid var(--line);margin:6px 0}
+.view.mdlc .mdl-fampick[data-suggested="true"]{border-left-color:var(--live)}
+.view.mdlc .mdl-famlabel{font-weight:500}
+
+/* Find more models */
+.view.mdlc .mdl-hub{display:flex;flex-direction:column;gap:6px}
+.view.mdlc .mdl-hubfiles{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.view.mdlc .mdl-hubrow .d,.view.mdlc .mdl-startrow .d{overflow-wrap:anywhere}
+
+/* Per agent */
+.view.mdlc .mdl-agents{width:100%}
+.view.mdlc .mdl-agents td{vertical-align:middle}
+.view.mdlc .mdl-agents select{width:100%;max-width:340px;min-width:0;text-overflow:ellipsis}
+.view.mdlc .mdl-agents td.mk{width:90px}
+.view.mdlc .mdl-agent{font-weight:500}
+
+/* the agent tab "Model" (inside Agents): the same form rows */
+.mdl-tab{display:flex;flex-direction:column;gap:12px}
+/* label, control, saved mark: the two choices share one width and one right edge */
+.mdl-tab .mdl-f.mdl-f3{grid-template-columns:minmax(96px,150px) minmax(0,340px) minmax(24px,auto)}
+.mdl-tab .mdl-fm{display:inline-flex;align-items:center;min-width:24px}
+.mdl-tab h3{display:flex;align-items:center;gap:8px;margin:0}
+.mdl-tab .mdl-f select{width:100%;min-width:0;text-overflow:ellipsis}
+.mdl-tab .mdl-fc{display:flex;align-items:center;gap:8px;min-width:0}
+.mdl-tab .mdl-warn{color:var(--slow);font-size:13px;margin:0}
+.mdl-tab .mdl-tabtest{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+@media (min-width:1700px){.view.mdlc .mdl-split{grid-template-columns:400px minmax(0,1fr)}.view.mdlc .mdl-cards{grid-template-columns:repeat(auto-fill,minmax(max(260px,calc((100% - 48px) / 4)),1fr))}}
+@media (max-width:1240px){.view.mdlc .mdl-wb{grid-template-columns:1fr}}
+@media (max-width:820px){.view.mdlc .mdl-split{grid-template-columns:1fr}}
+@media (max-width:600px){
+  .view.mdlc .mdl-retest{width:auto;max-width:100%;border-radius:18px;flex-wrap:wrap}
+  .view.mdlc .mdl-head{gap:10px 12px}.view.mdlc .mdl-head>.phead{flex-basis:200px}.view.mdlc .mdl-head .ptitle{font-size:28px}
+  .view.mdlc .mdl-retest{padding:4px}.view.mdlc .mdl-retest .say{display:none}
+  .view.mdlc .mdl-head{position:relative}.view.mdlc .mdl-head>.phead{flex-basis:100%}.view.mdlc .mdl-head .ptitle{line-height:44px;padding-right:124px}
+  .view.mdlc .mdl-head>.mdl-retest{position:absolute;top:0;right:0}
+  .view.mdlc .mdl-cloud{margin-left:0}.view.mdlc .mdl-hrow{gap:8px}.view.mdlc .mdl-hfacts{display:contents}
+  .view.mdlc .mdl-note>.mdl-link{min-height:36px}
+  .view.mdlc .mdl-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .view.mdlc .mdl-stats .vtile{padding:12px 14px;column-gap:10px}.view.mdlc .mdl-stats .vtile>.ti{width:36px;height:36px;border-radius:12px}
+  .view.mdlc .mdl-stats .vtile .val{font-size:20px}.view.mdlc .mdl-stats .vtile .lab{font-size:12.5px}
+  .view.mdlc .mdl-cards{grid-template-columns:1fr}
+  .view.mdlc .mdl-f,.view.mdlc .mdl-frow,.mdl-tab .mdl-f,.mdl-tab .mdl-f.mdl-f3{grid-template-columns:1fr;gap:6px}
+  .view.mdlc .mdl-save{padding-left:0}
+  .view.mdlc .mdl-tabbody .line{flex-wrap:wrap}.view.mdlc .mdl-tabbody .line>div:first-child{flex:1 1 100%}
+  .view.mdlc .mdl-agents td.mk{width:auto}
+}
+@media (prefers-reduced-motion:reduce){.view.mdlc button.mdl-pv,.view.mdlc .mdl-add,.view.mdlc .mdl-hact{transition:none}}
+@media (prefers-reduced-transparency:reduce){.view.mdlc .mdl-pc,.view.mdlc .mdl-pv,.view.mdlc .mdl-work,.view.mdlc .mdl-retest,.view.mdlc .mdl-keyrow,.view.mdlc .mdl-tabbody .line{background:var(--surface)}}
+.view.mdlc .mdl-wait{display:flex;align-items:center;gap:6px}.view.mdlc .mdl-wait svg.ic{width:15px;height:15px}
+.view.mdlc [data-apd=hw-drive]{display:inline-flex;align-items:center;gap:6px}.view.mdlc [data-apd=hw-drive] svg.ic{width:15px;height:15px}
+.view.mdlc .mdl-wl{display:inline-flex;align-items:center;gap:6px}
+.view.mdlc .mdl-small .mdl-f>span:first-child label{cursor:pointer}
+
+/* Your kit (ui-kit.js): the first tab. A head and the stamp, one row per need (need, now, Minimum and Recommended), the
+   optional needs folded into one row, and the footer with the one brand button. Its widths follow the view (a container). */
+.view.mdlc.mdl-kiton .mdl-retest [data-apd="test-all"]{background:var(--g-thin);color:var(--fg);box-shadow:var(--g-thin-rim)}
+.view.mdlc .yk{container-type:inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
+.view.mdlc .yk-head{display:flex;align-items:center;gap:14px;min-width:0}
+.view.mdlc .yk-head>.ti{width:44px;height:44px;border-radius:14px;flex:none}.view.mdlc .yk-head>.ti svg.ic{width:22px;height:22px}
+.view.mdlc .yk-t{margin:0;font-size:24px;line-height:1.2}
+.view.mdlc .yk-sub{margin:2px 0 0;font-size:13.5px;color:var(--dim)}
+.view.mdlc .yk-list{display:flex;flex-direction:column;min-width:0}
+.view.mdlc .yk-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(150px,1fr) minmax(0,4.4fr);gap:10px 16px;align-items:center;padding:14px 2px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);min-width:0}
+.view.mdlc .yk-list>.yk-row:first-child{border-top:0;padding:4px 2px 6px}
+.view.mdlc .yk-colh{font-size:12.5px;font-weight:500;color:var(--faint)}
+.view.mdlc .yk-colh .yk-main>span{display:inline-flex;align-items:center;gap:6px;padding-left:12px}
+.view.mdlc .yk-need{display:flex;align-items:center;gap:10px;min-width:0}
+.view.mdlc .yk-need>.ti{width:36px;height:36px;border-radius:12px;flex:none;color:var(--faint);background:var(--g-well)}
+.view.mdlc .yk-need>.ti.brand{color:var(--brand-ink);background:var(--brand-soft)}
+.view.mdlc .yk-need>.ti svg.ic{width:18px;height:18px}
+.view.mdlc .yk-n{font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.view.mdlc .yk-now{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.view.mdlc .yk-now>.safe{flex-basis:100%}
+.view.mdlc .yk-day{opacity:.85}
+.view.mdlc .yk-cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.view.mdlc .yk-span,.view.mdlc .yk-parts{grid-column:1/-1}
+.view.mdlc .yk-span{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
+.view.mdlc .yk-parts{display:flex;flex-direction:column;gap:12px;min-width:0}
+.view.mdlc .yk-part{display:flex;flex-direction:column;gap:6px;min-width:0}
+.view.mdlc .yk-pn{font-size:12.5px;font-weight:500;color:var(--faint)}
+.view.mdlc .yk-pick{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);min-width:0}
+.view.mdlc .yk-pick.can{cursor:pointer}
+.view.mdlc .yk-pick.on{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1.5px color-mix(in srgb,var(--brand) 55%,transparent)}
+.view.mdlc .yk-pick>input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--brand);cursor:pointer}
+.view.mdlc .yk-box{width:18px;flex:none}
+@media (max-width:600px){.view.mdlc .yk-pick{min-height:36px}.view.mdlc .yk-pick>input{width:20px;height:20px}.view.mdlc .yk-box{width:20px}}
+.view.mdlc .yk-pb{display:flex;flex-direction:column;gap:7px;min-width:0}
+.view.mdlc .yk-nm{font-family:var(--mono);font-size:13.5px;color:var(--fg);overflow-wrap:anywhere}
+.view.mdlc .yk-facts{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.view.mdlc .yk-cap{display:none;font-size:12px;font-weight:500;color:var(--faint)}
+.view.mdlc .yk-only .yk-cap{display:none}
+.view.mdlc .yk-only>.yk-pick{flex:0 1 calc(50% - 6px);min-width:240px}
+.view.mdlc .yk-note{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
+.view.mdlc .yk-note svg.ic{width:15px;height:15px;flex:none}
+/* the Online providers: one even row each across both pick columns, name and mark at the left, state or Add key at the right edge */
+.view.mdlc .yk-provs{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.view.mdlc .yk-prov{display:flex;align-items:center;flex-wrap:nowrap;gap:8px 12px;min-height:44px;padding:6px 8px 6px 14px;border-radius:16px;background:var(--g-thin);box-shadow:var(--g-thin-rim);min-width:0}
+.view.mdlc .yk-prov>.safe{min-width:0}
+.view.mdlc .yk-pend{margin-left:auto;display:flex;flex:none}
+.view.mdlc .yk-prov.off{background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 80%,transparent)}
+.view.mdlc .yk-pv{font-size:14px;font-weight:500;flex:none}
+.view.mdlc .yk-pm{display:flex}
+.view.mdlc .yk-row.opt{grid-template-columns:minmax(150px,1fr) minmax(150px,1fr) minmax(0,4.4fr)}
+.view.mdlc .yk-row.off .yk-n{color:var(--dim)}
+.view.mdlc .yk-fold .fold-b{padding:0 2px}
+.view.mdlc .yk-foot{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding:12px 12px 12px 20px;border-radius:22px;background:var(--g-thin);box-shadow:var(--g-thin-rim);min-width:0}
+.view.mdlc .yk-tot{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex:1 1 260px;min-width:0}
+.view.mdlc .yk-tot>.meter{flex:0 1 220px;min-width:120px}
+.view.mdlc .yk-sum{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}.view.mdlc .yk-sum b{font-weight:500;color:var(--fg)}
+.view.mdlc .yk-foot>.btn{margin-left:auto}
+.view.mdlc .yk-fail{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;font-size:13px;color:var(--dim)}
+@container (max-width:980px){
+  .view.mdlc .yk-row,.view.mdlc .yk-row.opt{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+  .view.mdlc .yk-row>.yk-main{grid-column:1/-1}
+  .view.mdlc .yk-colh>span{display:none}
+}
+@container (max-width:560px){
+  .view.mdlc .yk-row,.view.mdlc .yk-row.opt{grid-template-columns:minmax(0,1fr)}
+  .view.mdlc .yk-cells{grid-template-columns:minmax(0,1fr)}
+  .view.mdlc .yk-colh .yk-main>span:first-child{display:none}
+  .view.mdlc .yk-colh .yk-main>span{padding-left:0}
+  .view.mdlc .yk-cap{display:block}
+  .view.mdlc .yk-only>.yk-pick{flex-basis:100%;min-width:0}
+  .view.mdlc .yk-foot{padding:12px 14px}
+  .view.mdlc .yk-foot>.btn{margin-left:0;flex:1 1 100%}
+  .view.mdlc .yk-prov{flex-wrap:wrap}
+}
+@media (prefers-reduced-transparency:reduce){.view.mdlc .yk-pick,.view.mdlc .yk-prov,.view.mdlc .yk-foot{background:var(--surface)}.view.mdlc .yk-pick.on{background:var(--brand-soft)}}
+
+/* Downloads (ui-downloads.js): the kinds grid and the stamp at the top of the view, in the flow (they scroll away with the page);
+   once they are out of sight the bar shows the chosen group's row and the stamp. The bar hangs from a sticky holder of no
+   height, so it covers the list (on a solid fill) and moves nothing when it comes or goes. Then On this PC and Online, each a
+   section head and one column of cards on the page grid. */
+.view.mdlc .dlv{container-type:inline-size;display:flex;flex-direction:column;gap:16px;min-width:0}
+.view.mdlc .dlv-docked{padding-right:392px}
+.view.mdlc .dlv-top{display:flex;flex-direction:column;gap:12px;min-width:0}
+.view.mdlc .dlv-top .stamp,.view.mdlc .dlv-bar .stamp{position:static}
+@container (min-width:561px){.view.mdlc .dlv-top .kinds-b{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container (min-width:1400px){.view.mdlc .dlv-top .kinds-b{grid-template-columns:repeat(5,minmax(0,232px));justify-content:start}}
+.view.mdlc .dlv-pin{position:sticky;top:-24px;z-index:3;height:0;margin:-16px 0 0;min-width:0}
+@media (max-width:860px){.view.mdlc .dlv-pin{top:-14px}}
+@media (min-width:1700px){.view.mdlc .dlv-pin{top:-28px}}
+.view.mdlc .dlv-bar{position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;gap:8px;padding:12px 0 10px;background:var(--surface);box-shadow:0 10px 14px -12px color-mix(in srgb,var(--fg) 45%,transparent)}
+.view.mdlc .dlv-bar[hidden]{display:none}
+.view.mdlc .dlv-bar .kinds-g{align-items:center}
+.view.mdlc .dlv-bar .kinds-l{padding-top:0}
+.view.mdlc .dlv-bar .kinds-b{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:max-content;overflow-x:auto;padding:9px 8px 4px 0;margin-top:-9px;scrollbar-width:thin}
+.view.mdlc .dlv-list *{scroll-margin-top:150px}
+.view.mdlc .dlv-hw,.view.mdlc .dlv-ki,.view.mdlc .dlv-oll{display:inline-flex;align-items:center;gap:6px}
+.view.mdlc .dlv-hw{font-size:13px;color:var(--dim)}.view.mdlc .dlv-hw>svg.ic{width:15px;height:15px}
+.view.mdlc .dlv-list{display:flex;flex-direction:column;gap:22px;min-width:0}
+.view.mdlc .dlv-sec{display:flex;flex-direction:column;gap:10px;min-width:0}
+.view.mdlc .dlv-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:32px;min-width:0}
+.view.mdlc .dlv-hl{font-size:13px;font-weight:500;color:var(--faint)}
+.view.mdlc .dlv-hs{font-size:12.5px;color:var(--faint)}
+.view.mdlc .dlv-c{display:flex;flex-direction:column;gap:9px;padding:12px 14px 12px 16px;border-radius:18px;background:var(--g-thin);box-shadow:var(--g-thin-rim);min-width:0}
+.view.mdlc .dlv-r1{display:flex;align-items:center;gap:8px;min-height:32px;min-width:0}
+.view.mdlc .dlv-nm{font-family:var(--mono);font-size:14px;color:var(--fg);overflow-wrap:anywhere;min-width:0}
+.view.mdlc .dlv-act{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none;max-width:100%}
+.view.mdlc .dlv-r2{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.view.mdlc .dlv-r2:empty{display:none}
+.view.mdlc .dlv-prog{display:flex;align-items:center;gap:8px}.view.mdlc .dlv-prog .meter{width:120px}
+.view.mdlc .dlv-sz{max-width:100%;min-width:0}
+.view.mdlc .dlv-fl{display:inline-flex}
+.view.mdlc .dlv-fold .fold-b{padding:0}
+.view.mdlc .dlv-g{display:flex;flex-direction:column;gap:8px;min-width:0}
+.view.mdlc .dlv-gh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:36px;padding:2px 2px 0;min-width:0}
+.view.mdlc .dlv-gn{font-size:14px;font-weight:500}
+.view.mdlc .dlv-gp{font-size:12.5px;color:var(--dim)}
+.view.mdlc .dlv-note,.view.mdlc .dlv-off{margin:0;font-size:13px;color:var(--dim);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.view.mdlc .dlv-none{display:flex}
+.view.mdlc .dlv-ocr{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 14px;border-radius:16px;background:var(--g-well);min-width:0}
+.view.mdlc .dlv-ol{display:flex;align-items:center;gap:10px;font-size:13.5px;min-width:0;flex-wrap:wrap}
+.view.mdlc .dlv-ol select{max-width:100%;min-width:0}
+@container (max-width:560px){
+  .view.mdlc .dlv-act .btn .dlv-bt,.view.mdlc .dlv-gh .btn .dlv-bt{display:none}
+  .view.mdlc .dlv-c{padding:12px}
+}
+@media (max-width:560px){
+  .view.mdlc .dlv-top .kinds{gap:6px}
+  .view.mdlc .dlv-top .kinds-b{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:max-content;overflow-x:auto;padding:8px 6px 4px 0;margin-top:-8px;scrollbar-width:thin}
+  .view.mdlc .dlv-bar .stamp-t,.view.mdlc .dlv-bar [data-apd=dl-hw],.view.mdlc .dlv-bar .dlv-ki{display:none}
+}
+@media (prefers-reduced-transparency:reduce){.view.mdlc .dlv-c{background:var(--surface)}}

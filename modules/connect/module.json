@@ -1,0 +1,23 @@
+{
+  "id": "connect",
+  "number": 26,
+  "name": "Outside tools",
+  "description": "Add MCP servers (a program or a web address). Their tools become tools your agents can use, when you tick them.",
+  "short": "Add tool servers your agents may use",
+  "sendsOut": { "line": "Tool calls go to their servers", "kind": "leaves", "items": ["tool calls and their inputs to the servers you add", "tool lookups to apify.com", "list reads from the official registry and the list addresses you add, when you open Find or press Refresh"],
+    "also": [{ "line": "Each start and connect asks first", "kind": "asks" }] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "connect", "label": "Outside tools", "order": 111 }],
+  "pages": ["connect"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["mcp_call"],
+  "requires": [],
+  "npm": { "@modelcontextprotocol/sdk": "^1.32.2" },
+  "attribution": [
+    "@modelcontextprotocol/sdk (MIT) https://github.com/modelcontextprotocol/typescript-sdk: the MCP client",
+    "@modelcontextprotocol/server-filesystem (MIT) https://github.com/modelcontextprotocol/servers: the reference server used for the check, fetched with npx"
+  ],
+  "status": "works"
+}

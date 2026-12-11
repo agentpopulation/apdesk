@@ -1,0 +1,20 @@
+/* Desktop control: the agent's Desktop tab (.dkt) and the band shown in every desk window while a session runs
+   (#apd-desktop-band). Colours come from the tokens in app/ui/shell.css only; thin glass, nothing here blurs. */
+.dkt{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dkt .dkt-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.dkt .dkt-prog{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.dkt .dkt-prog>.sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40ch}
+.dkt .dkt-goal{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkt .dkt-sign{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dkt .dkt-oh{display:flex;align-items:center;gap:8px}
+.dkt .dkt-online{display:flex;flex-direction:column;gap:8px}
+.dkt .dkt-text{max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12.5px}
+.dkt .dkt-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.dkt .dkt-step,.dkt .dkt-past{display:flex;align-items:center;gap:10px;min-height:30px;padding:4px 10px;border-radius:var(--r-s);background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.dkt .dkt-at{flex:none;min-width:5.5ch;color:var(--dim);font-variant-numeric:tabular-nums;font-size:12.5px}
+.dkt .dkt-marks{display:flex;gap:16px;flex-wrap:wrap}
+#apd-desktop-band{display:flex;align-items:center;gap:8px;flex:none;min-height:30px;padding:3px 16px;font-size:13px;color:var(--slow);background:var(--slow-soft);border-bottom:1px solid var(--line)}
+#apd-desktop-band[hidden]{display:none}
+#apd-desktop-band>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#apd-desktop-band svg.ic{width:16px;height:16px;flex:none}
+@media (max-width:600px){.dkt .dkt-prog>.sub{max-width:22ch}.dkt .dkt-at{min-width:4.5ch}}

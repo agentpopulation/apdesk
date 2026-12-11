@@ -1,0 +1,19 @@
+{
+  "id": "flows",
+  "number": 12,
+  "name": "Schedules",
+  "description": "Schedules that run on time in your zone, the morning brief, and chains of agents. Every run shows in Tasks.",
+  "short": "Timed runs, a morning brief, and agents working in turn",
+  "sendsOut": { "line": "Runs go to the chosen model", "kind": "leaves", "items": ["each run's ask to the agent's model", "brief topics to the search sites"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": ["flows"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["schedule_create", "schedule_list", "flow_create"],
+  "requires": [],
+  "npm": { "croner": "^11.0.0" },
+  "attribution": ["croner (MIT) https://github.com/Hexagon/croner"],
+  "status": "works"
+}

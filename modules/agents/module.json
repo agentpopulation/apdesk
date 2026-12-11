@@ -1,0 +1,19 @@
+{
+  "id": "agents",
+  "number": 8,
+  "name": "Agents",
+  "description": "Hire and retire agents, their profile, skills and which tools each may use.",
+  "short": "Hire your team, teach skills, choose what each may use",
+  "sendsOut": { "line": "A skill draft asks you first", "kind": "asks", "items": ["your ask and the reply of one chat turn to the chosen model, to draft a skill, after your yes when that model is online"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": ["agents"],
+  "settings": [],
+  "agentTabs": ["profile", "tools"],
+  "tools": ["agent_update"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

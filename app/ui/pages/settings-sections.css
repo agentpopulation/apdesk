@@ -1,0 +1,143 @@
+/* The Settings sections that modules draw (Files folder, Backup, Memory, Accounts and lock, Keys and logins, Channels
+   and mail, Payments and spend, Page reading, Voice, Phone approvals, the Safety part of Security), built to template t5
+   so they read as one page with the core sections. The head, the row and the kept line are the core ones (settings.css);
+   this file adds only what these sections need. Every rule sits under .view.stg and the sections' own class .ss; colours
+   from the tokens in app/ui/shell.css only; thin glass inside the pane, no blur here. */
+
+/* a card of rows: the same edges as the core cards */
+.view.stg .ss{display:flex;flex-direction:column;scroll-margin-top:12px}
+.view.stg .ss>.stg-ch+.line,.view.stg .ss>.stg-ch+.stg-keep+.line,.view.stg .ss>.stg-ch+div>.line:first-child{border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.view.stg .ss .line{flex-wrap:nowrap}
+.view.stg .ss .line>.lk b{white-space:normal}
+.view.stg .ss .line>.field{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.view.stg .ss .line.wrap{flex-wrap:wrap}
+.view.stg .ss .line.wrap>.lk{flex:1 1 240px}
+.view.stg .ss .line.wrap>.field{margin-left:auto}
+.view.stg .ss .line .val{white-space:normal;text-align:right}
+.view.stg .ss .stg-keep{padding-top:2px}
+.view.stg .ss .stg-keep .safe{font-size:13px}
+.view.stg .ss .ss-sub{margin:2px 0 0;color:var(--dim);font-size:13px;line-height:1.4}
+.view.stg .ss h4{margin:12px 0 2px;font-family:var(--display);font-size:15.5px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.view.stg .ss .field>input[type=password],.view.stg .ss .field>input[type=text],.view.stg .ss .field>input[type=url],.view.stg .ss .field>input[type=search]{width:220px;max-width:100%}
+.view.stg .ss .field>input[type=number]{width:96px}
+.view.stg .ss .field>select{width:auto;max-width:300px}
+.view.stg .ss .field>.saved{min-width:0}
+/* an empty save mark takes no room, so a switch or a select ends on the same right edge as the buttons; it stays in the
+   page (a live region) and takes its place at the end when it shows Saving, the tick or the reason */
+.view.stg .ss .field>.saved:empty{width:0;margin-left:-8px;overflow:hidden}
+/* a key's state in quiet body type; mono only for a real masked value */
+.view.stg .ss .ss-state{color:var(--faint);font-size:13px}
+.view.stg .ss a.ib{text-decoration:none}
+.view.stg .ss .ss-path{display:block;font-family:var(--mono);font-size:12.5px;line-height:1.5;color:var(--dim);white-space:normal;overflow-wrap:anywhere;text-align:left}
+.view.stg .ss code.ss-path{background:none;padding:0}
+.view.stg .ss .ss-mono{font-family:var(--mono);font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.view.stg .ss .ss-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0 10px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.view.stg .ss .ss-foot>.grow{flex:1}
+.view.stg .ss .ss-status:empty{display:none}
+.view.stg .ss .ss-status{color:var(--dim);font-size:13px}
+
+/* one item of a list: an icon, the name, one fact or status, a short time, the actions as named icon buttons */
+.view.stg .ss .fitem{gap:12px;min-height:58px}
+.view.stg .ss .fitem>.ti{width:34px;height:34px;border-radius:11px}.view.stg .ss .fitem>.ti svg.ic{width:17px;height:17px}
+.view.stg .ss .fitem .fi-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.view.stg .ss .fitem .fi-n{font-size:14.5px;font-weight:500;color:var(--fg);overflow-wrap:anywhere}
+.view.stg .ss .fitem .fi-f{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.view.stg .ss .fitem .fi-w{flex:none;font-size:12.5px;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.view.stg .ss .fitem .fi-a{display:inline-flex;align-items:center;gap:6px;flex:none}
+.view.stg .ss .fitem>.chip,.view.stg .ss .fitem>.sw{flex:none}
+.view.stg .ss .ib.danger{color:var(--fail)}
+:root[data-theme="light"] .view.stg .ss .ib.danger{color:var(--stop)}
+.view.stg .ss .ib.danger:hover:not(:disabled){color:var(--fail)}
+.view.stg .ss .card .empty,.view.stg .ss>.empty,.view.stg .ss .ss-list>.empty{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:10px 0 12px;text-align:left}
+.view.stg .ss>.empty>svg.ic,.view.stg .ss .ss-list>.empty>svg.ic{width:40px;height:40px;padding:10px;flex:none}
+.view.stg .ss>.empty>p,.view.stg .ss .ss-list>.empty>p{margin:0}
+.view.stg .ss .ss-list>.fitem:first-child{border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+
+/* a short answer box (checked, cannot be used, switched): a soft tint of its kind */
+.view.stg .ss .ss-say{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px;padding:14px 16px;border-radius:16px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.stg .ss .ss-say.warn{background:var(--slow-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--slow) 35%,transparent)}
+.view.stg .ss .ss-say.ok{background:var(--live-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--live) 30%,transparent)}
+.view.stg .ss .ss-say>b{font-weight:500;display:flex;align-items:center;gap:8px}
+.view.stg .ss .ss-say.warn>b{color:var(--slow)}.view.stg .ss .ss-say.ok>b{color:var(--live)}
+.view.stg .ss .ss-say>b svg.ic{width:17px;height:17px;flex:none}
+.view.stg .ss .ss-say p{margin:0}
+.view.stg .ss .ss-say .row{gap:8px;flex-wrap:wrap}
+.view.stg .ss .ss-warnline{color:var(--slow)}
+.view.stg .ss .ss-failline{color:var(--fail)}
+:root[data-theme="light"] .view.stg .ss .ss-failline{color:var(--stop)}
+
+/* Files folder: the space by kind two by two when there is room, the total and the free space under them */
+.view.stg .ss-space .ss-kinds{display:grid;grid-template-columns:minmax(0,1fr);column-gap:28px}
+.view.stg .ss-space .ss-kinds>.line .val{font-variant-numeric:tabular-nums}
+.view.stg .ss-space .ss-total b,.view.stg .ss-space .ss-total .val{color:var(--fg);font-weight:500}
+@container stgbody (min-width:900px){.view.stg .ss-space .ss-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.view.stg .ss-space .ss-total{grid-column:1/-1}
+.view.stg .ss-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:stretch}
+.view.stg .ss-cols>.card{margin:0}
+@container stgbody (min-width:900px){.view.stg .ss-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.view.stg .ss-space .ss-where .lk,.view.stg .ss-folder .ss-where .lk{flex:0 0 auto}
+.view.stg .ss-space .ss-where .field,.view.stg .ss-folder .ss-where .field{flex:1 1 auto;justify-content:flex-end}
+.view.stg .ss-space .ss-where .ss-path,.view.stg .ss-folder .ss-where .ss-path{text-align:right;max-width:620px}
+.view.stg .ss-folder .ss-where:not(.same) .field{flex-direction:column;align-items:flex-end;gap:2px}
+.view.stg .ss-folder .ss-where .ss-count{color:var(--dim);font-size:13px}
+.view.stg .ss-folder .ss-move>.field{flex:1 1 360px}
+.view.stg .ss-folder .ss-move>.field>input{flex:1 1 220px;width:auto;max-width:420px;font-family:var(--mono);font-size:13px}
+
+/* Backup: the activity log's filters on one line under the head; the log as a quiet table */
+.view.stg .ss-log .ss-filters{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 10px}
+.view.stg .ss-log .ss-filters>input{width:220px;max-width:100%}
+.view.stg .ss-log .ss-filters>select{width:auto}
+.view.stg .ss table{font-size:13.5px}
+.view.stg .ss details{padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.view.stg .ss details>summary{cursor:pointer;font-weight:500;padding:6px 0}
+.view.stg .ss-upd ul{margin:6px 0 0;padding-left:20px}
+
+/* Accounts, Keys: the PIN and secret fields no wider than a PIN or a key needs */
+.view.stg .ss-acc .field>input[type=password],.view.stg .ss-acc .field>input[inputmode=numeric]{width:150px}
+.view.stg .ss-acc .ss-secret{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere;text-align:right}
+.view.stg .ss-acc .ss-uri{font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere;text-align:right;max-width:420px}
+.view.stg .ss-keys .fi-f.ss-mono{font-size:12.5px}
+.view.stg .ss-keys .ss-reveal:empty{display:none}
+
+/* Channels: allowed chats as small chips with their remove button */
+.view.stg .ss-chan .ss-chats{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.view.stg .ss-chan .ss-names{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 12px}
+
+/* Payments: the amount fields right-aligned with the currency code before them, the meters no wider than a phrase */
+.view.stg .ss-pay .field>input{width:120px;text-align:right;font-variant-numeric:tabular-nums}
+.view.stg .ss-pay .ss-cur{color:var(--dim);font-size:13px}
+.view.stg .ss-pay .meter{width:200px;max-width:40vw}
+
+/* Phone approvals: the one-time code, large */
+.view.stg .ss-phone .ss-code{font-family:var(--display);font-size:28px;font-weight:600;letter-spacing:.2em;font-variant-numeric:tabular-nums;margin:6px 0 2px}
+
+/* Security, the Safety part: the Fine-tune table with the level in use marked */
+.view.stg .ss-safe table th.now{color:var(--brand-ink)}
+.view.stg .ss-safe table td.now{background:var(--brand-soft)}
+.view.stg .ss-safe table td:first-child{white-space:nowrap}
+.view.stg .ss-safe table td:first-child .hint{margin-left:4px;vertical-align:middle}
+.view.stg .ss-safe textarea{width:100%;max-width:720px;min-height:76px}
+
+/* Voice */
+.view.stg .ss-voice .ss-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 12px;margin-top:-4px;color:var(--dim);font-size:13px}
+.view.stg .ss-voice .ss-note .btn{flex:none}
+.view.stg .ss-voice .seg{flex:none}
+.view.stg .ss-voice .ss-consent{display:flex;align-items:flex-start;gap:8px;font-size:13.5px}
+
+/* a narrow pane: a row's controls go under its label; the actions of a list item stay on its line */
+@media (max-width:760px){
+  .view.stg .ss .line:not(.fitem){flex-wrap:wrap}
+  .view.stg .ss .line:not(.fitem)>.field{flex:1 1 100%;justify-content:flex-start}
+  .view.stg .ss .ss-where .ss-path{text-align:left}
+  .view.stg .ss-folder .ss-where:not(.same) .field{align-items:flex-start}
+}
+@media (max-width:560px){
+  .view.stg .ss .fitem{flex-wrap:wrap}
+  .view.stg .ss .fitem .fi-t{flex:1 1 60%}
+  .view.stg .ss .line>.field>input[type=text],.view.stg .ss .line>.field>input[type=password],.view.stg .ss .line>.field>input[type=url],.view.stg .ss .line>.field>select{flex:1 1 100%;width:100%;max-width:none}
+  .view.stg .ss-pay .meter{width:140px}
+}
+.view.stg .ss .ss-headend{display:inline-flex;align-items:center;gap:10px;color:var(--faint);font-size:12.5px;white-space:nowrap}
+.view.stg .ss-mem .ss-add{gap:8px;padding:2px 0 12px;flex-wrap:wrap}
+.view.stg .ss-mem .ss-add>input{flex:1 1 260px;max-width:520px}
+.view.stg .ss-mem .stg-ch input[type=search]{width:220px;max-width:40vw}

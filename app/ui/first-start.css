@@ -1,0 +1,188 @@
+/* First start: what a new owner sees before anything else. Step one (the welcome, his place, his main use) and step two
+   (what he does, his company, his team, a local model, what may be spent). Linked by the first-start code in shell.js.
+   Colours come from the tokens in shell.css only. The box itself is the thick glass shell.css gives `.onb .card`; nothing
+   here blurs. Rows, tiles and wells are thin glass. */
+
+/* ---- the box: two columns on a wide window, one on a narrow one; both columns end on one edge */
+.onb .card.fs{max-width:1040px;width:100%;max-height:calc(100% - 8px);overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;row-gap:18px;align-items:stretch;padding:34px 36px;border-radius:30px;background-image:var(--g-sheen)}
+.onb .card.fs.fs-one{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);column-gap:44px;padding:40px 40px 36px}
+.fs-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fs-head,.onb .card.fs>.fs-foot,.onb .card.fs>p[role=status]{grid-column:1/-1}
+.onb .card.fs>p[role=status]:empty{display:none}
+
+/* first start is a page of its own, not a box over whatever the desk opened on: while it is up the pane and the foot are
+   out of sight, so the box sits on the desk's own colour field. The bar stays above it: its places rest, Panic stays live. */
+.onb:has(>.card.fs){background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:92px}
+.win:has(>.onb:not([hidden])>.card.fs)>.pane,.win:has(>.onb:not([hidden])>.card.fs)>.foot{visibility:hidden}
+.win:has(>.onb:not([hidden])>.card.fs)>.bar{z-index:7}
+.win:has(>.onb:not([hidden])>.card.fs)>.bar>:not(:last-child),.win:has(>.onb:not([hidden])>.card.fs)>.bar>:last-child>:not(#panic){opacity:.4}
+/* a wide window: the welcome grows with it, so the page does not look like a small box in a large room */
+@media (min-width:1500px) and (min-height:860px){.onb .card.fs.fs-one{max-width:1200px;padding:52px 52px 46px;column-gap:56px}.onb .card.fs-one .fs-hero{font-size:50px}.fs-one .fs-brand .mark{width:52px;height:52px}}
+@media (max-width:860px){.onb:has(>.card.fs){padding-top:16px;background:var(--field);background-color:var(--desk)}.win:has(>.onb:not([hidden])>.card.fs)>.bar{z-index:auto}}
+:root[data-theme="light"] .onb .card.fs{background-color:color-mix(in srgb,var(--surface) 62%,transparent)}
+
+/* ---- step one: the welcome on the left */
+.fs .hello{display:flex;flex-direction:column;gap:18px;flex:1}
+.fs-brand{display:flex;align-items:center;gap:12px}
+.fs-brand .mark{width:44px;height:44px;flex:none;border-radius:13px;box-shadow:var(--g-shade)}
+/* sized from the box, not the window; it breaks only between its phrases (each one is a no-wrap span) */
+.onb .card .fs-hero{margin:0;font-family:var(--display);font-weight:600;font-size:40px;line-height:1.1;letter-spacing:-.025em;color:var(--fg);text-wrap:balance}
+.fs-glow{background:linear-gradient(100deg,var(--brand-ink),var(--brand) 45%,var(--brand-2));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+@media (forced-colors:active){.fs-glow{background:none;color:inherit}}
+.fs .hello-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-size:13.5px;color:var(--dim)}
+.fs .hello-lines>li{display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:10px;align-items:start;line-height:1.45}
+.fs .hello-lines>li>svg.ic{width:18px;height:18px;margin-top:1px;color:var(--brand-ink)}
+.fs .hello-lines>li>div{min-width:0}
+.fs .hello-lines>li[data-apd=hello-found]{display:block}
+.fs .hello-lines .d{display:block;font-size:12.5px;color:var(--faint)}
+.fs .hello-lines .hint{vertical-align:middle;margin-left:4px}
+.fs .hello-lines>li>div>.fs-say{flex-wrap:nowrap;gap:6px}
+/* the folder: a short label and its own short name in one line (the whole path is its hover text and in its "i") */
+.fs .hello-lines .fs-lbl{flex:none;color:var(--dim)}
+.fs .hello-path{min-width:0;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the ask: one quiet button at the foot of the left column, level with Skip for now on the right */
+.fs .hello-ask{display:flex;align-items:center;min-height:56px;margin:auto 0 0;padding:0;border:0;background:none;box-shadow:none}
+.fs .hello-ask>.btn{color:var(--fg)}
+.fs .hello-ask>.btn>svg.ic{color:var(--brand-ink)}
+
+/* ---- a section head: an icon tile and a short display title, with an "i" where the title needs one */
+.fs-sec{display:flex;align-items:center;gap:10px;margin-top:4px}
+.fs-sec .ti{width:32px;height:32px;border-radius:10px}.fs-sec .ti svg.ic{width:18px;height:18px}
+.onb .card .fs-sec h3{margin:0;font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:-.015em;color:var(--fg)}
+.fs-block{display:flex;flex-direction:column;gap:12px}
+
+/* ---- the place: one row (label and one short value, Change on the right); Change opens form rows, one control a line */
+.fs .fs-place{padding:4px 6px 4px 16px;border:0;border-radius:18px;font-size:13.5px}
+.fs-place>.fs-row{min-height:48px;border:0;padding:0}
+.fs-nw{white-space:nowrap}
+.fs-place .d{color:var(--dim)}
+/* Change and Done (and the folder's Change) are the same quiet capsule in both states */
+.fs .btn.fs-change,.fs .btn.fs-change[aria-expanded="true"]{flex:none;min-height:36px;padding:0 14px;border-radius:999px;background:none;box-shadow:none;color:var(--brand-ink);font-weight:500}
+.fs .btn.fs-change:hover:not(:disabled){background:var(--g-sel);color:var(--brand-ink)}
+.fs .hello-lines .btn.fs-change{padding:0 10px;margin-left:2px;font-size:13px}
+.fs-place .placeedit{display:flex;flex-direction:column;gap:0;margin:0 10px 8px 0}
+.fs-place .placeedit>label{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;column-gap:12px;min-height:50px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--fg);min-width:0}
+.fs-place .placeedit select{width:100%;min-width:0;min-height:38px}
+.fs-place .placeedit .tzpick{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
+.fs-place .placeedit .tzpick>*{flex:none}
+.fs-place .placeedit .tzpick .tzfind{width:100%;min-width:0;min-height:38px}
+
+/* ---- the roles: a grid of thin-glass tiles, icon and name; each saves its role at once */
+.fs .roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fs .role{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px 10px 10px;border:0;border-radius:18px;text-align:left;color:var(--fg);font-size:14.5px;font-weight:500;cursor:pointer;transition:background var(--t) ease,transform var(--t) var(--ease),box-shadow var(--t) ease}
+.fs .role .ti{width:42px;height:42px;border-radius:13px}
+.fs .role .nm{font-size:15px;line-height:1.25;min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.fs .role:hover{background:var(--g-sel);transform:translateY(-2px)}
+.fs .role:active{transform:scale(.98)}
+.fs .role:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.fs-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+/* step one: Skip at the foot of the right column, level with the bottom of the ask on the left */
+.onb .card.fs-one .fs-col>.fs-foot{margin-top:auto;min-height:56px}
+
+/* ---- form rows (step two): a label on the left, the control on the right, hairlines between */
+.fs-rows{display:flex;flex-direction:column;padding:2px 16px;border-radius:20px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+.fs-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;color:var(--fg);cursor:pointer}
+.fs-rows>.fs-row:first-child,.fs-rows>:first-child .fs-row,.fs-look>.fs-row{border-top:0}
+.fs-rows>.fs-look{border-top:1px solid var(--line);padding-bottom:12px}
+.fs-row>.fs-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fs-agent .d{font-size:12.5px;color:var(--slow)}
+.fs-field{cursor:default}
+.fs-field>input,.fs-field>select{flex:0 1 58%;width:auto!important;min-width:0;min-height:38px}
+.fs textarea#onb-about{width:100%;min-height:72px;resize:vertical}
+.fs-say{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fs-agent .av.sm,.fs-agent .ti.sm{flex:none}
+.fs .ti.sm{width:32px;height:32px;border-radius:10px}.fs .ti.sm svg.ic{width:18px;height:18px}
+.fs-agent.blocked{cursor:default}.fs-agent.blocked>.fs-l{color:var(--dim)}
+.fs-agent .chip{flex:none}
+/* Always on and To hire are icon chips: the words are their name and hover text */
+.fs-agent .chip.fs-ichip{width:26px;padding:0;justify-content:center}
+/* the Manager's toggle cannot be changed: the chip says "Always on"; the checkbox stays for Save and screen readers, out of sight */
+.fs-agent.always{cursor:default}
+.fs-agent.always>.fs-sw{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);opacity:0}
+/* the last block of each column takes the room left, so both columns end on one edge */
+.fs-col>.fs-last{flex:1 1 auto}
+.fs-col>.fs-last>.fs-rows,.fs-col>.fs-last>.localbox{flex:1 1 auto}
+
+/* a tick drawn as the 44 x 26 toggle (still a real checkbox for keyboard and screen readers) */
+.fs .fs-sw{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:44px;height:26px;margin:0;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim),inset 0 0 0 1px var(--line);cursor:pointer;transition:background var(--t) ease}
+.fs .fs-sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--knob);box-shadow:var(--g-shade);transition:transform var(--t) var(--ease)}
+.fs .fs-sw:checked{background:var(--live);box-shadow:inset 0 1px 0 var(--hi-soft)}
+.fs .fs-sw:checked::after{transform:translateX(18px)}
+.fs .fs-sw:disabled{cursor:default;opacity:.55}
+.fs .fs-sw:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* ---- the local model: the download, its size and what it needs stay in sight */
+.fs .localbox{padding:6px 16px 10px;border:0;border-radius:20px}
+.fs .localbox .fs-lm{display:flex;align-items:flex-start;gap:12px;padding:10px 0 6px;cursor:pointer}
+.fs .localbox .fs-lm>.ti{width:32px;height:32px;border-radius:10px;margin-top:2px}.fs .localbox .fs-lm>.ti svg.ic{width:18px;height:18px}
+.fs .localbox .fs-lm>.fs-sw{margin-top:4px}
+.fs .localbox .fs-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fs .localbox b{font-weight:500;font-size:14px}
+.fs .localbox .d{display:block;font-size:12.5px;color:var(--dim)}
+.fs .localbox .fs-what{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fs .localbox .fs-what>.d{display:inline}
+.fs .localbox .fs-what .hint{width:22px;height:22px;min-width:22px}
+.fs .localbox .d.safe{display:flex;align-items:center;gap:6px;color:var(--live)}
+.fs .localbox .d[data-apd=local-model-warn],.fs .localbox .d[data-apd=local-model-free]{color:var(--slow)}
+/* plan.note (why this model) and where the larger models are chosen: behind the "i" after the model's name and size */
+.fs .localbox .d[data-apd=local-model-note],.fs .localbox .d[data-apd=local-model-more]{display:none}
+.fs .localbox .fs-links{padding-left:44px;gap:4px 12px;flex-wrap:wrap}
+.fs .localbox .fs-links:not(:has(>:not([hidden]):not(:empty))){display:none}
+.fs .localbox .choices{padding-left:44px}
+.fs .localbox.off .fs-lm>.ti{opacity:.6}
+
+/* ---- the free-model note and the spend line */
+.fs .fs-note{border:0;border-radius:18px;padding:10px 14px;background:var(--info-soft);color:var(--fg)}
+.fs .fs-note>.fs-say>svg.ic{width:18px;height:18px;color:var(--info)}
+.fs .fs-spend{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;line-height:1.45;color:var(--slow)}
+.fs .fs-spend>svg.ic,.fs .fs-spend>.hint{flex:none}
+
+/* ---- step two: the head, a body that scrolls when the window is short, and the buttons in the same glass under a hairline */
+.fs-head{display:flex;align-items:center;gap:12px}
+.fs-head .mark{width:36px;height:36px;flex:none;border-radius:11px}
+.onb .card .fs-head h2{margin:0;font-family:var(--display);font-weight:600;font-size:30px;letter-spacing:-.02em}
+.onb .card.fs.step2{display:flex;flex-direction:column;gap:14px;overflow:hidden;padding:26px 32px 20px}
+.fs.step2>.fs-body{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:stretch;padding:4px;margin:-4px}
+.fs.step2>.fs-body>.fs-col{gap:12px}
+/* (the shell's older rule makes this row a sticky solid band; here it is a plain row in the same glass) */
+.onb .card.fs.step2>.fs-foot{position:static;flex:none;margin:0;padding:14px 0 0;background:none;border-top:1px solid var(--line);border-radius:0}
+.fs.step2>p[role=status]{margin:0}
+/* the spend line in the button row: always in sight, on the left of Skip for now and Save */
+.onb .card.fs.step2>.fs-foot{flex-wrap:wrap;row-gap:8px}
+.fs.step2>.fs-foot>.fs-spend{flex:0 1 auto;min-width:0}
+
+/* ---- narrow windows: one column; at phone width the tiles stay two across */
+@media (min-width:901px){
+  /* a wide window is used with a pointer: the folder's Change keeps to the height of its line (36 px at phone width) */
+  .fs .hello-lines .btn.fs-change{min-height:28px}
+}
+@media (max-width:900px){
+  /* the bottom 84px stays clear of the floating voice buttons (as the voice module asks of the first-start box) */
+  .onb .card.fs,.onb .card.fs.fs-one{grid-template-columns:minmax(0,1fr);padding:24px 20px 84px;column-gap:0}
+  .onb .card.fs.step2{padding:22px 20px 84px}
+  .fs.step2>.fs-body{grid-template-columns:minmax(0,1fr);row-gap:14px}
+  .fs.step2>.fs-foot>.fs-spend{flex:1 1 100%}
+  .onb .card .fs-hero{font-size:30px}
+  .fs .hello-ask{margin-top:0}
+  .onb .card.fs-one .fs-col>.fs-foot{min-height:0}
+}
+@media (max-width:560px){
+  .onb .card .fs-hero{font-size:26px}
+  /* two tiles across at phone width: a long role name ("Entrepreneur") keeps to one line instead of breaking inside the word */
+  .fs .role{gap:10px;padding:10px}.fs .role .ti{width:36px;height:36px;border-radius:12px}.fs .role .nm{font-size:14px;overflow-wrap:normal}
+  .fs-field{flex-wrap:wrap}.fs-field>input,.fs-field>select{flex:1 1 100%}
+  .fs-place .placeedit{margin-right:0}
+  .fs-place .placeedit>label{grid-template-columns:minmax(0,1fr);row-gap:6px}
+}
+@media (prefers-reduced-motion:reduce){
+  .fs .role,.fs .fs-sw,.fs .fs-sw::after{transition:none}
+  .fs .role:hover,.fs .role:active{transform:none}
+}
+/* fall-backs: no blur, or less transparency asked for: the box is solid, as the shell's own fall-backs make it */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root[data-theme="light"] .onb .card.fs{background:var(--surface)}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root[data-theme="light"] .onb .card.fs{background:var(--surface)}
+  :root[data-theme="light"] .onb:has(>.card.fs){background:var(--desk)}
+}

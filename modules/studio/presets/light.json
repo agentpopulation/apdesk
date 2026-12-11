@@ -1,0 +1,10 @@
+{
+  "note": "Light: the time of day or the lamps, said as plain prompt words.",
+  "items": [
+    { "id": "light-golden", "name": "Golden hour", "sign": "sun", "kinds": ["picture", "edit", "video"], "words": "golden hour light, long warm shadows" },
+    { "id": "light-overcast", "name": "Soft day", "sign": "eye", "kinds": ["picture", "edit", "video"], "words": "overcast soft daylight, even shadows" },
+    { "id": "light-night", "name": "Night street", "sign": "moon", "kinds": ["picture", "edit", "video"], "words": "night street, lamp and shop light, wet reflections" },
+    { "id": "light-studio", "name": "Studio", "sign": "bulb", "kinds": ["picture", "edit"], "words": "clean studio light on a plain backdrop" },
+    { "id": "light-candle", "name": "Candle", "sign": "spark", "kinds": ["picture", "edit", "video"], "words": "warm candle and oil lamp light, deep shadows" }
+  ]
+}

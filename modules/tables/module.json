@@ -1,0 +1,19 @@
+{
+  "id": "tables",
+  "number": 35,
+  "name": "Table watch",
+  "description": "Watch a list on a public page, such as an event's attendee list. Find the table once, then refresh only that table and keep the CRM up to date. Nothing is sent from here.",
+  "short": "Follow a list on a public page; update your CRM",
+  "sendsOut": { "line": "Reads the public pages you name", "kind": "leaves", "items": ["page requests to the sites you watch", "plain reads of the data feeds you pick, with no key and no cookies"] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [{ "id": "tables", "label": "Table watch", "order": 119 }],
+  "pages": ["tables"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": ["read_saved_table"],
+  "requires": ["search", "sales"],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

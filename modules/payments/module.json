@@ -1,0 +1,20 @@
+{
+  "id": "payments",
+  "number": 24,
+  "name": "Payments",
+  "description": "Spend limits per item, day and month, what was spent, and a log of every spend request. The desk never pays by itself.",
+  "short": "Spend limits, what was spent, and every spend request",
+  "sendsOut": { "line": "Never buys by itself", "kind": "safe", "items": ["paid model calls, only while Paid model calls is on, counted against your limits at list price", "a spend over a limit to you, for a yes"],
+    "also": [{ "line": "Paid models only while switched on", "kind": "cost" }] },
+  "kind": "switch-on",
+  "defaultOn": false,
+  "menu": [],
+  "pages": [],
+  "settings": [{ "id": "payments", "label": "Payments" }],
+  "agentTabs": [],
+  "tools": ["spend_request"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

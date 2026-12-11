@@ -1,0 +1,20 @@
+{
+  "id": "meetings",
+  "number": 41,
+  "name": "Meeting notes",
+  "description": "Record or paste a meeting; get notes, tasks for the team and follow-up drafts that wait for your approval. Each item shows the meeting line it comes from; the wording is the model's, so read each line.",
+  "short": "Notes, tasks and follow-up drafts from your meetings",
+  "sendsOut": { "line": "Meeting text goes to your model", "kind": "leaves", "items": ["meeting text to the model that writes the notes", "a recording to the speech engine you chose in Voice", "follow-ups to people, only after your yes"],
+    "also": [{ "line": "Recording may go to ElevenLabs", "kind": "leaves" }] },
+  "kind": "switch-on",
+  "defaultOn": true,
+  "menu": [{ "id": "meetings", "label": "Meetings", "order": 122 }],
+  "pages": ["meetings"],
+  "settings": [{ "id": "meetings", "label": "Meeting notes" }],
+  "agentTabs": [],
+  "tools": ["meeting_notes"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

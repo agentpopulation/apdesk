@@ -1,0 +1,19 @@
+{
+  "id": "chat",
+  "number": 1,
+  "name": "Chat",
+  "description": "Chats with one agent or a group. The Manager answers, uses tools and hands work to the agent that owns it. Modules can add commands you type with a slash.",
+  "short": "Talk with your agents, one at a time or together",
+  "sendsOut": { "line": "Chats go to the chosen model", "kind": "leaves", "items": ["your messages to the model that answers", "what an agent looks up to the search sites"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": ["chat"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": {},
+  "attribution": ["marked (MIT) https://github.com/markedjs/marked", "DOMPurify (Apache-2.0 or MPL-2.0) https://github.com/cure53/DOMPurify"],
+  "status": "works"
+}

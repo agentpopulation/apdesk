@@ -1,0 +1,156 @@
+/* Research (template t2, conversation): the title and the capsule tabs, one column holding the owner's question, the work
+   and the report, ONE composer at its foot with the choices that change cost and time and the line on what leaves the PC,
+   and earlier work as a slim list beside it (a pop-over behind "history" below 1280px). The column and the list are one
+   pair, capped together and centred, the same on every tab, so the head never moves; the Council panel starts on the
+   same edge and runs to the pane's right edge (its seats need the room to name their model in full).
+   Every rule sits under #view.researchv (the page adds the class to its view), so nothing here reaches another page.
+   Colours come from the tokens in app/ui/shell.css only. Thin glass inside the pane; only the two pop-overs blur. */
+#view.researchv{display:grid;grid-template-columns:1fr minmax(0,1000px) 1fr;grid-template-rows:minmax(0,1fr);padding:0;gap:0;height:100%;min-height:0;overflow:hidden;position:relative}
+#view.researchv .rs-main{grid-column:2;grid-row:1}
+#view.researchv .rs-main.rs-wide{grid-column:2/-1}
+@media (min-width:1280px){#view.researchv{grid-template-columns:1fr minmax(0,1000px) minmax(260px,340px) 1fr}#view.researchv .rs-side:not(.pop){grid-column:3;grid-row:1}#view.researchv .rs-main.rs-wide{padding-right:10px}}
+#view.researchv [hidden]{display:none!important}
+
+/* ---------- one column: the head, the feed and the composer share the same two edges at every width */
+#view.researchv .rs-main{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0;padding:26px 30px 18px}
+#view.researchv .rs-head,#view.researchv .rs-col,#view.researchv .rs-dock{width:100%;box-sizing:border-box}
+#view.researchv .rs-head{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;flex:none}
+#view.researchv .rs-head .phead{flex:none}
+#view.researchv .rs-head .phead>.t{flex:none;min-width:0}
+#view.researchv .rs-head>.tabbar{display:flex;flex-wrap:nowrap;width:max-content;max-width:100%;overflow-x:auto;padding:4px;gap:2px;border:0;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.researchv .rs-head>.tabbar>button{height:36px;min-height:0;padding:0 15px;font-size:13.5px;color:var(--dim)}
+#view.researchv .rs-head>.tabbar>button[aria-selected="true"]{color:var(--fg)}
+#view.researchv .rs-head>.tabbar>button[aria-selected="true"] svg.ic{color:var(--brand-ink)}
+#view.researchv .rs-tools{display:flex;align-items:center;gap:8px}
+#view.researchv .rs-body{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;min-width:0}
+#view.researchv .rs-feed{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+#view.researchv .rs-col{display:flex;flex-direction:column;gap:16px;padding:6px 2px 10px;flex:1}
+#view.researchv .rs-col>.empty{flex:1;justify-content:center}
+#view.researchv .rs-council{flex:1;min-height:0;overflow:auto}
+
+/* ---------- the web search chip and its pop-over (each service's last outcome, Check now) */
+#view.researchv .rs-popw{position:relative}
+#view.researchv .rs-sch{height:34px;padding:0 13px;cursor:pointer}
+#view.researchv .rs-sch:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.researchv .rs-pop{position:absolute;z-index:40;top:calc(100% + 10px);right:0;width:min(360px,calc(100vw - 48px));padding:14px 16px;border-radius:18px;background:var(--pop-fill);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent),var(--g-shade)}
+#view.researchv .rs-ph{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--fg);margin-bottom:10px}
+#view.researchv .rs-ph svg.ic{width:17px;height:17px;color:var(--brand-ink)}
+#view.researchv .rs-plist{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#view.researchv .rs-plist .schip{max-width:100%;white-space:normal;height:auto;min-height:26px;padding:3px 11px}
+
+/* ---------- the owner's question: brand tint with a rim, never the brand fill */
+#view.researchv .rs-ask{align-self:flex-end;max-width:78%;padding:12px 18px;border-radius:20px 20px 6px 20px;font-size:15px;line-height:1.45;color:var(--fg);background:var(--brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 35%,transparent);overflow-wrap:anywhere}
+
+/* ---------- the work in progress: the live step, the time, Stop, the meter and the steps as short rows */
+#view.researchv .rs-run{display:flex;flex-direction:column;gap:12px;padding:18px 22px;border-radius:24px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.researchv .rs-rh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+#view.researchv .rs-rh>svg.ic{width:20px;height:20px;color:var(--fail);flex:none}
+#view.researchv .rs-end.stopped .rs-rh>svg.ic{color:var(--dim)}
+#view.researchv .rs-live{min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#view.researchv .rs-when{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#view.researchv .rs-when svg.ic{width:15px;height:15px}
+#view.researchv .rs-run>.meter{flex:none;height:6px}
+#view.researchv .rs-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+#view.researchv .rs-step{display:flex;align-items:center;gap:12px;min-height:42px;padding:4px 2px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.researchv .rs-step:first-child{border-top:0}
+#view.researchv .rs-step .si{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.researchv .rs-step .si svg.ic{width:15px;height:15px}
+#view.researchv .rs-step .si .dot{width:6px;height:6px;border-radius:50%;background:var(--faint)}
+#view.researchv .rs-step.done .si{color:var(--live);background:var(--live-soft);box-shadow:none}
+#view.researchv .rs-step.now .si{background:var(--brand-soft);box-shadow:none}
+#view.researchv .rs-step .nm{flex:none;width:150px;font-size:14px;font-weight:500;color:var(--fg)}
+#view.researchv .rs-step.next .nm{color:var(--faint);font-weight:400}
+#view.researchv .rs-step .st{flex:1;min-width:0;text-align:right;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.researchv .rs-end .rs-rh b{font-weight:500}
+#view.researchv .rs-end .rs-why{margin:0;font-size:14px;color:var(--dim);white-space:pre-wrap}
+
+/* swarm parts: thin wells in a grid, a name, its part, one line of state and its meter */
+#view.researchv .swg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+#view.researchv .swg .tile{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;border:0;border-radius:16px;font-size:13px;background:var(--g-well);box-shadow:var(--g-well-rim);animation:none}
+#view.researchv .swg .tile b{font-size:13.5px;font-weight:500;color:var(--fg)}
+#view.researchv .swg .tile .tt{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.researchv .swg .tile .td{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.researchv .swg .tile .meter{margin-top:6px;flex:none}
+
+/* ---------- the report: title, findings with a source marker after each sourced line, the sources as chips, actions */
+#view.researchv .rs-report{display:flex;flex-direction:column;gap:12px;padding:22px 26px;border:0;border-radius:24px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.researchv .rs-title{margin:0;font-family:var(--display);font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+#view.researchv .rs-report .md{font-size:14.5px;line-height:1.6;color:var(--fg)}
+#view.researchv .rs-report .md>:first-child{margin-top:0}
+#view.researchv .rs-report .md p{max-width:none}
+#view.researchv .rs-report .md h1,#view.researchv .rs-report .md h2,#view.researchv .rs-report .md h3,#view.researchv .rs-report .md h4{margin:18px 0 6px;font-family:var(--display);font-size:16px;font-weight:600;letter-spacing:-.01em}
+#view.researchv .rs-report .md ul{padding-left:20px;margin:6px 0}
+#view.researchv .rs-report .md li{margin:3px 0}
+#view.researchv .rs-report .md>p>i:only-child{color:var(--dim);font-size:13.5px}
+/* the source marker sits right after its value, a small brand-coloured number as in the template (no pill, no gap) */
+#view.researchv .rs-report sup{margin-left:1px;padding:0;font-size:11px;font-weight:500;line-height:0;vertical-align:.45em;color:var(--brand-ink)}
+#view.researchv .rs-report .nc{font-style:normal;font-size:12.5px;color:var(--faint);white-space:nowrap}
+#view.researchv .rs-srch{display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.researchv .rs-lb{font-size:12.5px;font-weight:500;color:var(--faint)}
+#view.researchv .rs-cnt{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+#view.researchv .rs-srcs{display:flex;flex-wrap:wrap;gap:8px}
+#view.researchv .rs-src{display:inline-flex;align-items:center;gap:7px;height:30px;max-width:240px;padding:0 12px 0 5px;font-size:13px;text-decoration:none;color:var(--fg)}
+#view.researchv .rs-src .k{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:500;color:var(--brand-ink);background:var(--brand-soft)}
+#view.researchv .rs-src .hn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.researchv .rs-src.quiet{padding-left:12px;color:var(--dim)}
+#view.researchv .rs-src:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.researchv .rs-none{margin:0;font-size:13.5px;color:var(--dim)}
+#view.researchv .rs-also>summary{cursor:pointer;font-size:12.5px;color:var(--faint);margin-bottom:8px}
+#view.researchv .rs-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px}
+#view.researchv .rs-by{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim)}
+#view.researchv .rs-by svg.ic{width:15px;height:15px}
+
+/* ---------- the composer: the question, one tinted start; the cost and time facts and what leaves the PC under it */
+#view.researchv .rs-dock{display:flex;flex-direction:column;gap:10px;flex:none}
+#view.researchv .rs-compose{display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 7px 6px 20px;border-radius:999px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.researchv .rs-compose:focus-within{box-shadow:var(--g-thin-rim),0 0 0 3px color-mix(in srgb,var(--brand) 38%,transparent)}
+#view.researchv .rs-compose>svg.ic{width:20px;height:20px;flex:none;color:var(--brand-ink)}
+#view.researchv .rs-compose input{flex:1;min-width:0;height:46px;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;font-size:15.5px;color:var(--fg)}
+#view.researchv .rs-compose input:focus,#view.researchv .rs-compose input:focus-visible{outline:none;box-shadow:none}
+#view.researchv .rs-compose .btn{min-height:46px;padding:0 20px;flex:none}
+#view.researchv .rs-compose .btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.researchv .rs-under{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:0 10px}
+#view.researchv .rs-under .chip{height:30px}
+#view.researchv .rs-n{gap:8px;padding:0 12px;cursor:default}
+#view.researchv .rs-n b{font-weight:500;color:var(--fg);font-variant-numeric:tabular-nums;min-width:62px}
+#view.researchv .rs-n input[type=range]{width:120px;height:18px;margin:0;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--brand)}
+
+/* ---------- earlier research: a slim list beside the column; below 1280px a pop-over under the history button */
+#view.researchv .rs-side{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;overflow:auto;padding:30px 20px 20px 18px;border-left:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.researchv .rs-side>.lbl{margin:6px 6px 2px}
+#view.researchv .rs-side .nrows{gap:6px}
+#view.researchv .rs-side .nrow{min-height:48px;font-size:14px}
+#view.researchv .rs-side .nrow .schip{flex:none}
+#view.researchv .rs-side .nrow:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.researchv .rs-side.pop{position:absolute;z-index:40;top:86px;right:28px;width:min(340px,calc(100% - 56px));max-height:calc(100% - 120px);padding:14px;border:0;border-radius:22px;background:var(--pop-fill);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent),var(--g-shade)}
+
+/* ---------- smaller windows */
+@media (max-width:900px){
+  #view.researchv .rs-main{padding:18px 16px 14px}
+  #view.researchv .rs-step .nm{width:120px}
+  #view.researchv .rs-ask{max-width:90%}
+}
+/* phone width: the start becomes a round icon button (its name and title stay), so the question keeps the room; the search
+   chip and history sit on the title's line, the tabs under it, so the report gets the height */
+@media (max-width:600px){
+  #view.researchv .rs-head{gap:10px}
+  #view.researchv .rs-head .ptitle{font-size:28px}
+  #view.researchv .rs-head>.grow{display:none}
+  #view.researchv .rs-tools{order:1;margin-left:auto}
+  #view.researchv .rs-head>.tabbar{order:2}
+  #view.researchv .rs-compose{padding-left:16px}
+  #view.researchv .rs-compose .btn{width:46px;padding:0;gap:0;font-size:0;justify-content:center;border-radius:50%}
+  #view.researchv .rs-compose .btn svg.ic{width:18px;height:18px}
+}
+
+/* ---------- fall-backs: less transparency asked for gives solid surfaces; no motion when asked */
+@media (prefers-reduced-transparency:reduce){
+  #view.researchv .rs-run,#view.researchv .rs-report,#view.researchv .rs-compose{background:var(--surface)}
+  #view.researchv .rs-pop,#view.researchv .rs-side.pop{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #view.researchv .rs-pop,#view.researchv .rs-side.pop{background:var(--surface)}
+}
+@media (prefers-reduced-motion:reduce){
+  #view.researchv .swg .tile,#view.researchv .rs-src,#view.researchv .rs-sch{animation:none;transition:none}
+}

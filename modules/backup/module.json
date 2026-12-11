@@ -1,0 +1,20 @@
+{
+  "id": "backup",
+  "number": 15,
+  "name": "Backup",
+  "description": "Back up the database and the workspace into one file outside the data folder, sealed with a password if you set one; restore it, read the activity log, and see the version, folders and licences.",
+  "short": "Save and restore your data and workspace as one file",
+  "sendsOut": { "line": "Stays on this PC", "kind": "here", "items": ["the backup file to the folder you choose"],
+    "also": [{ "line": "Keys only with a password", "kind": "safe" }] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": [],
+  "settings": [{ "id": "folder", "label": "Files folder" }, { "id": "backup", "label": "Backup" }],
+  "agentTabs": [],
+  "tools": ["backup_now"],
+  "requires": [],
+  "npm": { "adm-zip": "^0.6.1" },
+  "attribution": ["adm-zip (MIT) https://github.com/cthackers/adm-zip"],
+  "status": "works"
+}

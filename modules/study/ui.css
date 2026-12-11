@@ -1,0 +1,46 @@
+/* Study: the maker and the sets on the left, the open set (cards or guide) on the right; one column under 900px.
+   Every rule sits under #view.studyv. Colours come from the tokens in app/ui/shell.css only; thin glass inside the pane. */
+#view.studyv{display:flex;flex-direction:column;gap:18px;padding:26px 30px 18px;min-height:0;height:100%;overflow:auto;box-sizing:border-box}
+#view.studyv .st-body{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:20px;align-items:start;max-width:1200px;width:100%}
+#view.studyv .st-side,#view.studyv .st-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+#view.studyv .st-main{padding:18px 20px;border-radius:var(--r-l);background:var(--g-thin);box-shadow:var(--g-thin-rim);min-height:420px}
+#view.studyv .st-make{display:flex;flex-direction:column;gap:12px}
+#view.studyv .st-f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--dim);min-width:0}
+#view.studyv .st-f select,#view.studyv .st-f input{width:100%;box-sizing:border-box}
+#view.studyv .st-pages{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#view.studyv .st-act{gap:10px;align-items:center;flex-wrap:wrap}
+#view.studyv .st-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);min-height:20px}
+#view.studyv .st-status:empty{display:none}
+#view.studyv .st-list{display:flex;flex-direction:column;gap:6px}
+#view.studyv .st-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:var(--r);text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);cursor:pointer;transition:background var(--t) ease,border-color var(--t) ease}
+#view.studyv .st-row:hover{background:var(--thin-hi)}
+#view.studyv .st-row.on{background:var(--g-sel);border-color:var(--line)}
+#view.studyv .st-row:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#view.studyv .st-rn{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.studyv .st-rf{font-size:12.5px;color:var(--dim)}
+#view.studyv .st-sethead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#view.studyv .st-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+#view.studyv .st-t h3{margin:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.studyv .st-left{display:inline-flex;align-items:center;gap:4px}
+#view.studyv .st-pane{display:flex;flex-direction:column;gap:12px;min-height:0}
+#view.studyv .st-deck{display:flex;flex-direction:column;align-items:center;gap:14px;padding:8px 0}
+#view.studyv .st-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:min(560px,100%);min-height:240px;padding:34px 28px;box-sizing:border-box;border-radius:22px;border:1px solid var(--thin-edge);background:var(--g-thick);box-shadow:var(--g-thick-rim),var(--g-shade);color:var(--fg);cursor:pointer;text-align:center;transition:transform var(--t) var(--ease)}
+#view.studyv .st-card:hover{transform:translateY(-1px)}
+#view.studyv .st-card:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+#view.studyv .st-card[aria-pressed="true"]{background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.studyv .st-front{font-family:var(--display);font-size:22px;line-height:1.3}
+#view.studyv .st-back{font-size:18px;line-height:1.4}
+#view.studyv .st-card .st-pg{position:absolute;top:12px;right:14px}
+#view.studyv .st-pg{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;color:var(--brand-ink);background:var(--brand-soft);white-space:nowrap}
+#view.studyv .st-q{display:block;font-size:13px;color:var(--dim);line-height:1.45;quotes:"\201C" "\201D"}
+#view.studyv .st-marks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+#view.studyv .st-count{font-size:13px;color:var(--dim);min-width:56px;text-align:center}
+#view.studyv .st-deck .meter{width:min(560px,100%)}
+#view.studyv .st-guide{margin:0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:14px}
+#view.studyv .st-guide li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
+#view.studyv .st-guide .st-pt{font-size:14.5px;line-height:1.45}
+#view.studyv .st-guide .st-q{grid-column:1/-1}
+#modal .st-kv{display:grid;grid-template-columns:70px 1fr;gap:10px;font-size:14px}
+#modal .st-kv>span{color:var(--dim)}
+#modal .st-kv>b{font-weight:500}
+@media (max-width:900px){#view.studyv{padding:18px 16px}#view.studyv .st-body{grid-template-columns:1fr}#view.studyv .st-main{min-height:0;padding:14px}#view.studyv .st-main.has{order:-1}#view.studyv .st-card{min-height:200px;padding:30px 18px}#view.studyv .st-front{font-size:19px}}

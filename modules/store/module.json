@@ -1,0 +1,19 @@
+{
+  "id": "store",
+  "number": 16,
+  "name": "Module Store",
+  "description": "Every module as a card: what each does, whether it is on, what it adds, its honest status and its open-source parts. Switch the optional ones on and off here.",
+  "short": "Switch features on or off, and add new ones",
+  "sendsOut": { "line": "Reads skill lists online", "kind": "leaves", "items": ["skill list requests to GitHub and the sources you add", "your Build form to the model you pick, when you ask it to write", "what you ask a model to write for a skill or an agent, to the model you pick"] },
+  "kind": "core",
+  "defaultOn": true,
+  "menu": [],
+  "pages": [],
+  "settings": [{ "id": "modules", "label": "Modules" }],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": { "adm-zip": "^0.6.1" },
+  "attribution": ["adm-zip (MIT) https://github.com/cthackers/adm-zip"],
+  "status": "works"
+}

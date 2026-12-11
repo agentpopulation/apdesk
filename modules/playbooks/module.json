@@ -1,0 +1,20 @@
+{
+  "id": "playbooks",
+  "number": 39,
+  "name": "Playbooks",
+  "description": "One-click jobs for a small business: a weekly competitor watch, chasing unpaid invoices, a Monday pipeline review and more. Run one now or on a schedule; the agent whose work fits does it. Write your own and share them as a file.",
+  "short": "One-click jobs for a small business, now or scheduled",
+  "sendsOut": { "line": "Runs go to the chosen model", "kind": "leaves", "items": ["each run's steps to the agent's model", "what the run's tools send, as your security level allows"],
+    "also": [{ "line": "An agent's start asks you first", "kind": "asks" }] },
+  "kind": "switch-on",
+  "defaultOn": true,
+  "menu": [{ "id": "playbooks", "label": "Playbooks", "order": 120 }],
+  "pages": ["playbooks"],
+  "settings": [{ "id": "playbooks", "label": "Playbooks" }],
+  "agentTabs": [],
+  "tools": ["playbook_list", "playbook_run"],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

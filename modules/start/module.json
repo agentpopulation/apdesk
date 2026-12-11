@@ -1,0 +1,18 @@
+{
+  "id": "start",
+  "number": 36,
+  "name": "Add more",
+  "description": "One page that lists what you can add to the desk when you want: a model online or on this PC, a search key, your mailbox and more. Each row says what this desk can do without it and with it, and goes to the place where it is added. Nothing on it is required, and it never adds, downloads or switches on anything by itself.",
+  "short": "What else the desk can do, with and without it",
+  "kind": "switch-on",
+  "defaultOn": true,
+  "menu": [{ "id": "start", "label": "Add more", "order": 124 }],
+  "pages": ["start"],
+  "settings": [],
+  "agentTabs": [],
+  "tools": [],
+  "requires": [],
+  "npm": {},
+  "attribution": [],
+  "status": "works"
+}

@@ -1,0 +1,154 @@
+/* Agents (template t3, list + detail): the team as rows on the left, the chosen agent on the right with its header, its facts
+   and capsule tabs. Every rule sits under #view.agentsv (the page adds the class to its view), so nothing here reaches another
+   page. Colours come from the tokens in app/ui/shell.css only. Thin glass inside the pane; nothing here blurs. */
+#view.agentsv{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0;gap:0;height:100%;min-height:0;overflow:hidden}
+
+/* ---------- the list: title, count and the one tinted Hire; a row is an avatar, a name and one status */
+#view.agentsv .ag-left{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;padding:28px 18px 20px 26px;border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#view.agentsv .ag-head{display:flex;align-items:center;gap:10px;margin:0 0 14px 4px;flex:none;min-height:44px}
+#view.agentsv .ag-head .ptitle{font-size:34px}
+#view.agentsv .ag-count{font-variant-numeric:tabular-nums}
+/* Hire: a quiet row closing the team, clear with a rim, its plus in brand ink on a small well (not a fill) */
+#view.agentsv .btn.hire{flex:none;justify-content:flex-start;gap:14px;width:100%;min-height:66px;padding:10px 12px 10px 10px;border-radius:20px;font-size:15px;font-weight:500;background:none;color:var(--fg);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--line-strong) 70%,transparent)}
+#view.agentsv .btn.hire>svg.ic{box-sizing:content-box;width:20px;height:20px;padding:12px;border-radius:13px;color:var(--brand-ink);background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.agentsv .btn.hire:hover:not(:disabled){filter:none;background:var(--g-sel)}
+#view.agentsv .nrows{flex:none}
+#view.agentsv .acard{min-height:66px;gap:14px;padding:10px 12px 10px 10px;border-radius:20px;font-size:15px;font-weight:500}
+#view.agentsv .acard>.av,#view.agentsv .acard>.agav{width:44px;height:44px;border-radius:13px}
+#view.agentsv .acard>.av svg.ic{width:22px;height:22px}
+#view.agentsv .acard>.chip{flex:none}
+#view.agentsv #a-off{margin-top:10px;gap:8px}
+#view.agentsv #a-off>.lbl{margin:2px 6px}
+#view.agentsv .offc{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--line-strong) 60%,transparent);color:var(--dim)}
+#view.agentsv .offc>.ib{margin-left:2px;color:var(--brand-ink)}
+
+/* ---------- the detail: header, facts, tabs, the open tab; the column scrolls on its own and ends on the pane's edge */
+#view.agentsv .ag-det{display:flex;flex-direction:column;gap:20px;min-width:0;min-height:0;overflow:auto;padding:28px 32px 26px;container-type:inline-size}
+#view.agentsv .ag-det>*{flex:none}
+#view.agentsv .work-head{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+#view.agentsv .work-head>.av.lg,#view.agentsv .work-head>.agav.l{width:68px;height:68px;border-radius:20px}
+#view.agentsv .work-head>.av.lg svg.ic{width:34px;height:34px}
+#view.agentsv .wh-t{display:flex;flex-direction:column;gap:6px;min-width:0}
+#view.agentsv .wh-t h3{margin:0;font-size:30px;line-height:1.1;letter-spacing:-.025em;overflow-wrap:anywhere}
+#view.agentsv .wh-s{display:flex;align-items:center;gap:10px;min-width:0}
+#view.agentsv .wh-s[hidden]{display:none}
+#view.agentsv .wh-s .sub{font-size:14.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view.agentsv .wh-a{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#view.agentsv .wh-a>.row{gap:8px;flex-wrap:nowrap}
+
+#view.agentsv .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px}
+#view.agentsv .fact{display:flex;align-items:center;gap:14px;min-width:0;padding:16px 18px;border-radius:20px;background:var(--g-thin);box-shadow:var(--g-thin-rim)}
+#view.agentsv .fact .fv{min-width:0;flex:1}
+#view.agentsv .fact .val{font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
+#view.agentsv .fact .val.code{font-family:var(--mono);font-weight:500;font-size:16px;letter-spacing:0}
+#view.agentsv .fact .val.own{font-family:inherit;font-weight:400;font-size:14.5px;letter-spacing:0}
+#view.agentsv .fact .lb{margin-top:3px;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#view.agentsv #a-det>.tabbar{display:flex;flex-wrap:nowrap;align-self:flex-start;width:max-content;max-width:100%;overflow-x:auto;padding:4px;gap:2px;border:0;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+#view.agentsv #a-det>.tabbar>button{height:36px;min-height:0;padding:0 15px;font-size:13.5px;color:var(--dim)}
+#view.agentsv #a-det>.tabbar>button[aria-selected="true"]{color:var(--fg)}
+#view.agentsv #a-det>.tabbar>button[aria-selected="true"] svg.ic{color:var(--brand-ink)}
+#view.agentsv #a-det>.work-body{display:flex;flex-direction:column;gap:16px;min-width:0;padding:0}
+
+/* ---------- inside a tab: cards of rows, label left and value right, the edit button at the end */
+#view.agentsv .pgrid,#view.agentsv .tgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+#view.agentsv .work-body .box{padding:6px 20px;border-radius:22px}
+#view.agentsv .pf{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+#view.agentsv .box>.pf:first-child,#view.agentsv .box>.bh+div>.pf:first-child,#view.agentsv .skl>.pf:first-child{border-top:0}
+#view.agentsv .pf-l{flex:0 0 160px;display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--dim)}
+#view.agentsv .pf-v{flex:1;min-width:0;font-size:14.5px;overflow-wrap:anywhere}
+#view.agentsv .pf-v.none{color:var(--faint)}
+#view.agentsv .pf-v.long{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view.agentsv .pf>.ib{color:var(--faint)}
+#view.agentsv .pf>.ib:hover:not(:disabled){color:var(--brand-ink)}
+#view.agentsv .pf .saved:empty{display:none}
+#view.agentsv .pf.editing{flex-wrap:wrap;padding:12px 0}
+#view.agentsv .pf.editing>.pf-l{flex:1 1 auto}
+#view.agentsv .pf.editing>input,#view.agentsv .pf.editing>textarea{flex:1 1 100%;width:100%}
+#view.agentsv .pf.editing>.pf-act{flex:1 1 100%;gap:8px}
+
+/* how it looks: the colour dots in one row, "Change" opens the grid of drawings */
+#view.agentsv .avhues{display:flex;flex-wrap:nowrap;gap:8px;padding:2px 2px 14px}
+#view.agentsv .avhue{flex:none;width:24px;height:24px;padding:0;border:0;border-radius:50%;box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1px color-mix(in srgb,var(--fg) 10%,transparent);transition:transform var(--t) var(--ease)}
+#view.agentsv .avhue:hover{transform:scale(1.1)}
+#view.agentsv .avhue[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--brand)}
+#view.agentsv .avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;padding:2px 0 12px}
+#view.agentsv .avgrid[hidden]{display:none}
+#view.agentsv .avpick{display:grid;place-items:center;padding:3px;border:0;border-radius:14px;background:none;box-shadow:none;transition:background var(--t) ease}
+#view.agentsv .avpick:hover{background:var(--g-sel)}
+#view.agentsv .avpick[aria-pressed="true"]{background:var(--brand-soft);box-shadow:0 0 0 2px var(--brand)}
+#view.agentsv .avpick>.agav{width:36px;height:36px;border-radius:11px;font-size:13px}
+
+#view.agentsv .work-body .hr{margin:4px 0}
+#view.agentsv .work-body .box>.lbl{display:flex;align-items:center;padding:12px 0 8px}
+#view.agentsv .chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px}
+#view.agentsv .chips>.chip.plain{height:30px;padding:0 12px;font-size:13.5px}
+#view.agentsv .jls{display:flex;flex-direction:column;gap:8px;padding:0 0 14px}
+#view.agentsv .jl{display:flex;align-items:center;gap:10px;min-width:0}
+#view.agentsv .jl-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view.agentsv .jl-w{font-variant-numeric:tabular-nums}
+#view.agentsv .jl-none{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+#view.agentsv .jl-none svg.ic{width:18px;height:18px;color:var(--faint)}
+
+/* Tools and skills */
+#view.agentsv .bh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:12px 0 8px}
+#view.agentsv .bh>.lbl{margin:0}
+#view.agentsv .work-body .box>.safe{margin:0 0 4px}
+#view.agentsv .trow{min-height:48px}
+/* the tools a module gives: the switch's description; in sight under the name while the switch has keyboard focus */
+#view.agentsv .trow .tnames{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#view.agentsv .trow:has(.sw:focus-visible) .tnames{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;display:block;margin-top:2px;font-size:12.5px;color:var(--dim)}
+#view.agentsv .work-body .box .empty{padding:18px 8px}
+
+/* a narrow detail: one column of cards */
+@container (max-width:760px){
+  #view.agentsv .pgrid,#view.agentsv .tgrid{grid-template-columns:minmax(0,1fr)}
+  #view.agentsv .facts{gap:10px}
+  #view.agentsv .fact{gap:10px;padding:12px;border-radius:18px}
+  #view.agentsv .fact .ti{width:34px;height:34px;border-radius:11px}
+  #view.agentsv .fact .ti svg.ic{width:18px;height:18px}
+  #view.agentsv .fact .val{font-size:16px}
+  #view.agentsv .fact .val.code{font-size:14px}
+  #view.agentsv .fact .val.own{font-size:13.5px}
+  #view.agentsv .fact .lb{font-size:12px}
+  /* the tab bar stays one row: the open tab keeps its words, the others are their icons (named by aria-label and title) */
+  #view.agentsv #a-det>.tabbar>button[aria-selected="false"]{padding:0 12px}
+  #view.agentsv #a-det>.tabbar>button[aria-selected="false"]>.tl{display:none}
+}
+@container (max-width:520px){
+  #view.agentsv .pf-l{flex-basis:118px}
+  #view.agentsv .facts{grid-template-columns:minmax(0,1fr)}
+}
+
+/* a small window: a narrower list leaves the detail room */
+@media (max-width:1200px){
+  #view.agentsv{grid-template-columns:minmax(280px,320px) minmax(0,1fr)}
+  #view.agentsv .ag-left{padding:24px 14px 18px 20px}
+  #view.agentsv .ag-det{padding:24px 24px 22px}
+}
+/* a phone or a small window: the team is one swipeable row, the chosen agent right under it, the view scrolls as one */
+@media (max-width:860px){
+  #view.agentsv{display:flex;flex-direction:column;overflow:auto;height:100%}
+  #view.agentsv>.ag-left,#view.agentsv>.ag-det{flex:none;min-height:auto}
+  #view.agentsv .ag-left{overflow:visible;border-right:0;padding:16px 16px 4px}
+  #view.agentsv .ag-det{overflow:visible;padding:12px 16px 20px}
+  #view.agentsv .alist,#view.agentsv #a-off{flex-direction:row;overflow-x:auto;gap:10px;padding-bottom:4px;scrollbar-width:thin}
+  #view.agentsv .alist>.acard,#view.agentsv #a-off>.offc{flex:0 0 240px}
+  #view.agentsv .btn.hire{min-height:52px;width:auto;align-self:flex-start;padding-right:20px}
+  #view.agentsv #a-off>.lbl{display:none}
+}
+@media (max-width:560px){
+  #view.agentsv .ag-head .ptitle{font-size:28px}
+  #view.agentsv .work-head>.av.lg,#view.agentsv .work-head>.agav.l{width:56px;height:56px;border-radius:16px}
+  #view.agentsv .wh-t h3{font-size:22px}
+  #view.agentsv .wh-a{align-items:flex-start}
+  #view.agentsv #a-det>.tabbar>button{padding:0 11px}
+  #view.agentsv .work-body .box{padding:4px 14px}
+}
+@media (prefers-reduced-motion:reduce){
+  #view.agentsv .avhue,#view.agentsv .avpick{transition:none}
+  #view.agentsv .avhue:hover{transform:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  #view.agentsv .fact{background:var(--surface)}
+}

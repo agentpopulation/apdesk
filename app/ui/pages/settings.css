@@ -1,0 +1,175 @@
+/* Settings (template t5, the form). Every rule sits under the page's own view class (.view.stg), so nothing here reaches
+   another page; the shared parts (card, line, sub line, buttons, inputs) take this look only inside Settings, and the
+   sections that modules add read as one page with the core ones. Colours from the tokens in app/ui/shell.css only; thin
+   glass inside the pane, no blur here. */
+.view.stg [hidden]{display:none!important}
+
+/* the frame: the section list on the left, the open section on the right; both share the pane's top edge */
+.view.stg .stg-wrap{display:grid;grid-template-columns:264px minmax(0,1fr);gap:0 34px;align-items:start}
+.view.stg .stg-nav{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 20px 16px 0;border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);max-height:calc(100vh - 176px);overflow-y:auto;scrollbar-width:thin}
+.view.stg .stg-title{font-size:30px;margin:4px 0 18px 12px}
+.view.stg .stg-nav .nav{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 14px;border-radius:999px;font-size:14.5px;text-align:left;flex:none}
+.view.stg .stg-nav .nav svg.ic{width:19px;height:19px;flex:none}
+.view.stg .stg-nav .nav .nm{min-width:0;white-space:normal;line-height:1.25;overflow-wrap:break-word}
+.view.stg .stg-nav .nav{padding-block:6px}
+.view.stg .stg-nav .nav[aria-current="page"]{color:var(--fg)}
+/* a pointer over a row is a faint tint, clearly lighter than the chosen pill */
+.view.stg .stg-nav .nav:not([aria-current="page"]):hover{background:color-mix(in srgb,var(--fg) 3%,transparent);box-shadow:none}
+.view.stg .stg-nav .nav[aria-current="page"] svg.ic{color:var(--brand-ink)}
+.view.stg .stg-nav .nav:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+
+.view.stg .stg-main{display:flex;flex-direction:column;gap:18px;min-width:0;max-width:1480px}
+.view.stg .stg-head{display:flex;align-items:center;gap:14px;padding-top:2px;min-height:52px}
+.view.stg .stg-head>.ti{width:46px;height:46px;border-radius:14px}.view.stg .stg-head>.ti svg.ic{width:23px;height:23px}
+.view.stg .stg-head .t{display:flex;flex-direction:column;gap:5px;min-width:0}
+.view.stg .stg-head .ptitle{font-size:32px;overflow-wrap:anywhere}
+.view.stg .stg-head .psub{margin:0;color:var(--dim);font-size:13.5px}
+.view.stg .stg-body{gap:16px;container-type:inline-size;container-name:stgbody}
+
+/* General: You and This desk side by side when there is room, ending on one edge; Where you are under both, as wide as
+   the two together, its four lists two by two (label above, list below) */
+.view.stg .stg-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:stretch}
+.view.stg .stg-cols>[data-apd="set-where"]{grid-column:1/-1}
+@container stgbody (min-width:900px){
+  .view.stg .stg-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .view.stg [data-apd="set-where"]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-content:start}
+  .view.stg [data-apd="set-where"]>.stg-ch{grid-column:1/-1}
+}
+
+/* cards: thin glass, a head with its icon tile, then rows split by a hairline */
+.view.stg .card{border-radius:24px;padding:6px 22px 10px}
+.view.stg .card>h3:first-child{padding:16px 0 10px}
+/* Appearance: the Look head is set like the Rest screen head under it (title and "i", no tile) */
+.view.stg .card.stg-look>h3:first-child{padding:12px 0 8px;font-size:17px}
+.view.stg .card h3{font-family:var(--display);font-size:18px;font-weight:600;letter-spacing:-.015em}
+.view.stg .card>.sub,.view.stg .card>p.sub{margin:0 0 10px;font-size:13.5px}
+.view.stg .stg-ch{display:flex;align-items:center;gap:12px;padding:14px 0 10px;min-height:64px}
+.view.stg .stg-ch>.ti{width:36px;height:36px;border-radius:11px}.view.stg .stg-ch>.ti svg.ic{width:19px;height:19px}
+.view.stg .stg-ch .saved{margin-left:auto}
+
+/* a row: the label on the left, the control on the right, no wider than it needs */
+.view.stg .line{min-height:56px;gap:10px 16px;padding:10px 0;border-bottom:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.view.stg .card>.line:first-child,.view.stg .stg-keep+.line:not(:has(.lk)){border-top-color:transparent}
+.view.stg .line>div:first-child>b,.view.stg .line .lk b{font-weight:500;font-size:14.5px}
+.view.stg .line .d{margin-top:2px;font-size:13px;line-height:1.4}
+.view.stg .line .lk{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.view.stg .line .lk .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view.stg .line .lk .stg-who{flex:none;color:var(--faint);font-size:12.5px;white-space:nowrap}
+.view.stg .line .val{white-space:nowrap;font-size:13.5px}
+.view.stg .line>.field{flex:none;flex-wrap:nowrap}
+.view.stg .line select,.view.stg .line input[type=text],.view.stg .line input[type=search],.view.stg .line input[type=email],.view.stg .line input[type=url],.view.stg .line input[type=number],.view.stg .line input[type=password]{max-width:300px}
+.view.stg .line>.field>input[type=text],.view.stg .line>.field>select{width:240px}
+.view.stg .tzpick{flex-wrap:nowrap}.view.stg .tzpick .tzfind{width:9em}.view.stg .tzpick select{width:240px}
+/* Where you are: the label above its list, the list as wide as the card, so a country, currency, zone or style shows whole */
+.view.stg [data-apd="set-where"] .line{flex-direction:column;align-items:stretch;gap:8px;padding:12px 0 14px}
+.view.stg [data-apd="set-where"] .line>.field{width:100%;flex-wrap:nowrap;justify-content:flex-start}
+/* each list is as wide as the value it shows (at least a comfortable width, never wider than its column) */
+.view.stg [data-apd="set-where"] .line>.field>select{flex:0 1 auto;width:100%;max-width:500px;min-width:0}
+@supports (field-sizing:content){.view.stg [data-apd="set-where"] .line>.field>select,.view.stg [data-apd="set-where"] .tzpick select{field-sizing:content;width:auto;min-width:min(100%,300px);max-width:100%}}
+.view.stg [data-apd="set-where"] .tzpick{display:flex;flex:1 1 auto;min-width:0}
+.view.stg [data-apd="set-where"] .tzpick .tzfind{flex:none;width:9em}
+.view.stg [data-apd="set-where"] .tzpick select{flex:0 1 auto;width:100%;min-width:0;max-width:360px}
+.view.stg .line.about{align-items:flex-start}
+.view.stg .line.about .lk{padding-top:10px}
+.view.stg .line.about .field{justify-content:flex-end;margin-top:0}
+.view.stg .line.about textarea{margin-top:0;width:260px;min-height:76px;max-width:100%}
+.view.stg #desk-address{font-family:var(--mono);font-size:13px;color:var(--dim);white-space:nowrap}
+
+/* the lines that stay in sight under a row: safety, privacy, reassurance, a plain fact such as the notification state */
+.view.stg .stg-keep{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 12px;margin-top:-4px}
+.view.stg .stg-ch+.stg-keep{margin-top:-6px}
+.view.stg .stg-foot{padding:10px 0 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.view.stg .stg-foot .stg-keep{padding:0;margin:0}
+
+/* small parts inside Settings: icon buttons, empty states, the custom tag */
+.view.stg .ib:disabled{opacity:.35;cursor:not-allowed}
+.view.stg .card .empty{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:10px 0 12px;text-align:left}
+.view.stg .card .empty>svg.ic{width:40px;height:40px;padding:10px;flex:none}
+.view.stg .card .empty>p{margin:0}
+.view.stg .card.stg-off{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 22px 18px}
+.view.stg .tag-custom{border-radius:999px;padding:0 8px}
+
+/* Security: the level chooser as three cards, one line each, the chosen one marked */
+.view.stg .levels{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:2px 0 14px}
+.view.stg .level{position:relative;display:flex;flex-direction:column;gap:4px;min-height:96px;padding:16px 44px 16px 18px;border:0;border-radius:18px;text-align:left;color:var(--fg);transition:background var(--t) ease,box-shadow var(--t) ease}
+.view.stg .level:hover{background:var(--g-sel)}
+.view.stg .level b{margin:0;font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:-.01em}
+.view.stg .level span:not(.lv-mark){color:var(--dim);font-size:13.5px;line-height:1.4}
+.view.stg .level[aria-pressed="true"]{background:var(--brand-soft);box-shadow:inset 0 1px 0 var(--hi-soft),inset 0 0 0 1.5px var(--brand)}
+.view.stg .lv-mark{position:absolute;top:15px;right:15px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.view.stg .level[aria-pressed="true"] .lv-mark{color:var(--brand-ink);background:var(--g-sel);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.view.stg .lv-mark svg.ic{width:14px;height:14px;stroke-width:2.2}
+.view.stg .level:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.view.stg .line>.field .chip{flex:none}
+.view.stg .stg-log .line{min-height:50px}
+.view.stg .paircode{border:0;border-radius:16px;background:var(--g-well);box-shadow:var(--g-well-rim);margin:0 0 12px;padding:12px 14px}
+
+/* Menu: one row per place, the grip drawn as an icon, the name, the move arrows and the switch on one line */
+.view.stg .mrow{gap:10px;min-height:54px;padding:8px 0;border-bottom:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);flex-wrap:nowrap}
+.view.stg .mrow>input{flex:0 1 260px;min-width:110px}
+.view.stg .mrow .grip{display:inline-grid;place-items:center;width:24px;height:32px;padding:0;letter-spacing:0;color:var(--faint);cursor:grab}
+.view.stg .mrow .grip svg.ic{width:18px;height:18px}
+.view.stg .mbtns{display:inline-flex;gap:6px}
+/* the last slot of every row is one width, so the arrows of every row line up whatever the slot holds */
+.view.stg .mslot{display:inline-flex;justify-content:flex-end;align-items:center;flex:none;width:124px}
+.view.stg .mslot:has([data-place-off]){width:auto;max-width:260px}
+.view.stg .mslot [data-place-off]{white-space:normal;text-align:right}
+/* the menu card is no wider than its rows need: the names and their controls share one edge */
+.view.stg .card.stg-menu{max-width:760px}
+.view.stg .mkeep{display:inline-flex;align-items:center;gap:6px;min-width:44px;font-size:12.5px;white-space:nowrap}
+.view.stg .mkeep svg.ic{width:14px;height:14px}
+.view.stg .mrow.drag{opacity:.4}
+
+/* Modules (when the Store does not draw the section) and People: a lead tile or avatar, the name, one status */
+.view.stg .stg-mods .line>.ti{width:36px;height:36px;border-radius:11px}.view.stg .stg-mods .line>.ti svg.ic{width:18px;height:18px}
+.view.stg label.f{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:14.5px;font-weight:500;color:var(--fg)}
+.view.stg label.f>.pinf{flex:none;width:200px;font-size:18px;padding:6px 12px}
+.view.stg .stg-ch>.pav.big{width:44px;height:44px;font-size:22px}
+.view.stg .line .picks{justify-content:flex-end;max-width:420px;margin:0}
+.view.stg .pk{border:0;border-radius:12px;background:var(--g-well);box-shadow:var(--g-well-rim)}
+.view.stg .pk.on{background:var(--brand-soft);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.view.stg .perr:empty{display:none}
+
+/* a middling pane: a narrower list */
+@media (max-width:1200px){.view.stg .stg-wrap{grid-template-columns:216px minmax(0,1fr);gap:0 24px}.view.stg .stg-nav{padding-right:14px}}
+/* narrower panes: the section list becomes a row of icon tabs above the section */
+@media (max-width:900px){
+  .view.stg .stg-wrap{grid-template-columns:minmax(0,1fr);gap:16px}
+  .view.stg .stg-nav{position:static;flex-direction:row;overflow-x:auto;gap:2px;padding:4px;border-right:0;border-radius:999px;background:var(--g-well);box-shadow:var(--g-well-rim);scrollbar-width:none}
+  .view.stg .stg-title{display:none}
+  .view.stg .stg-nav .nav{width:auto;padding:0 13px}
+  .view.stg .stg-nav .nav .nm{white-space:nowrap}
+  .view.stg .levels{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .view.stg .stg-nav .nav:not([aria-current="page"]) .nm{display:none}
+  .view.stg .stg-nav .nav{padding:0 11px}
+  .view.stg .line{flex-wrap:wrap}
+  .view.stg .line>.field{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}
+  .view.stg .line>.field>input[type=text],.view.stg .line>.field>select,.view.stg .line.about textarea{width:100%;max-width:none}
+  .view.stg .mrow{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){.view.stg .level,.view.stg .stg-nav .nav{transition:none}}
+/* a pressed choice among small clear buttons (Auto-approve Off) */
+.view.stg .btn.ghost[aria-pressed="true"]{color:var(--brand-ink);background:var(--brand-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--brand) 55%,transparent)}
+/* a text box a module draws outside a row is no wider than a long name needs */
+.view.stg input[type=text],.view.stg input[type=search],.view.stg input[type=url],.view.stg input[type=email]{max-width:520px}
+.view.stg textarea{max-width:720px}
+.view.stg .card>.line:first-child{padding-top:14px}
+.view.stg .card>p.sub:first-child,.view.stg .card>.row:first-child{margin-top:12px}
+.view.stg .card>div:first-child>.line:first-child{border-top-color:transparent}
+.view.stg .stg-body>div:empty{display:none}
+/* the rest screen card on Appearance is finished as it is: the row look above is put back to the shared one inside it */
+.view.stg .rest-card .line{min-height:0;border-top:0;border-bottom:1px solid var(--line)}
+.view.stg .rest-card .line:last-child{border-bottom:0}
+.view.stg .rest-card .line>div:first-child>b{font-weight:600;font-size:inherit}
+.view.stg .rest-card .line>.field>select{width:auto}
+/* Security › Fine-tune: one sign per cell (icon and word), the marks of each note in sight */
+.view.stg .ss-safe .sign{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.view.stg .ss-safe .sign svg.ic{width:15px;height:15px;flex:none}
+.view.stg .ss-safe .sign.live svg.ic{color:var(--live)}
+.view.stg .ss-safe .sign.slow svg.ic{color:var(--slow)}
+.view.stg .ss-safe .ss-legend-i{display:inline-flex}
+.view.stg .ss-safe .ss-marks{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 14px;font-size:13px;color:var(--dim)}
+/* narrow: the action name wraps so the three signs come into sight */
+@media (max-width:560px){.view.stg .ss-safe table tbody td:first-child{white-space:normal;min-width:9em}.view.stg .ss-safe td .sign .w{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}

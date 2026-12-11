@@ -1,0 +1,4 @@
+{
+ "about": "Public keys this desk trusts for signed updates (contracts/UPDATES.md), one line per key. With an empty list, new versions come as a download.",
+ "keys": []
+}

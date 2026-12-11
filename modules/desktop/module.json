@@ -1,0 +1,19 @@
+{
+  "id": "desktop",
+  "number": 44,
+  "name": "Desktop",
+  "description": "An agent uses one program window on this PC for one goal and one time limit. You allow each session at the desk; Panic stops it.",
+  "short": "An agent uses one program window you allow",
+  "sendsOut": { "line": "Window text leaves after your yes", "kind": "asks", "items": ["the text of the one window you allow to the model on this PC or on your network", "that window's text to the online service named, only after your yes for that session"], "also": [{ "line": "Each session asks at the desk", "kind": "asks" }] },
+  "platforms": ["win32", "darwin"],
+  "kind": "switch-on",
+  "defaultOn": false,
+  "boot": true,
+  "menu": [],
+  "pages": [],
+  "settings": [],
+  "agentTabs": ["desktop"],
+  "tools": ["desktop_task"],
+  "requires": ["agents"],
+  "status": "works"
+}
